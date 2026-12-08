@@ -114,7 +114,7 @@ function siteReport(d: Detail, since: number) {
 
 /** Rapport de maintenance d'un site, lisible par le client : état, corrections de la période, recommandations. */
 export function siteMaintenanceReport(db: Db, siteId: number, days = 30, now = Date.now()) {
-  const detail = siteDetail(db, siteId);
+  const detail = siteDetail(db, siteId, now);
   if (!detail) return null;
   return {
     client: detail.client,

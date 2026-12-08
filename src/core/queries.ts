@@ -258,7 +258,8 @@ export function pageSpeedView(run: ReturnType<typeof latestPageSpeed> extends Ma
   };
 }
 
-export function siteDetail(db: Db, id: number) {
+/** `now` : instant de référence pour la fenêtre des corrections récentes (injecté par le rapport et les tests). */
+export function siteDetail(db: Db, id: number, now = Date.now()) {
   const site = db.select().from(sites).where(eq(sites.id, id)).get();
   if (!site) return null;
   const client = db.select().from(clients).where(eq(clients.id, site.clientId)).get()!;
@@ -315,7 +316,7 @@ export function siteDetail(db: Db, id: number) {
       latest: c.latest,
     })),
     findings: listFindings(db, { siteId: id, status: 'all' }).filter(
-      (f) => f.status !== 'fixed' || Date.now() - Date.parse(f.lastSeenAt) < 90 * 24 * 3600 * 1000,
+      (f) => f.status !== 'fixed' || now - Date.parse(f.lastSeenAt) < 90 * 24 * 3600 * 1000,
     ),
     scans: history.map((s) => ({
       id: s.id,
