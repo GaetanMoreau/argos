@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import type { Fetch } from '../src/core/http.ts';
 import type { Component } from '../src/core/types.ts';
-import { findRelease, queryEndOfLife, queryWordPressCore } from '../src/core/vulns/eol.ts';
+import { findMajorRelease, findRelease, queryEndOfLife, queryWordPressCore } from '../src/core/vulns/eol.ts';
 
 const c = (ecosystem: Component['ecosystem'], name: string, version: string, isDev = false): Component => ({
   ecosystem,
@@ -23,6 +23,20 @@ describe('findRelease', () => {
     expect(findRelease(list, '8.1.27')?.name).toBe('8.1');
     expect(findRelease(list, '3.21.0')?.name).toBe('3');
     expect(findRelease(list, '9.0')).toBeNull();
+  });
+});
+
+describe('findMajorRelease', () => {
+  const list = [
+    { name: '3.5', isEol: false, eolFrom: null },
+    { name: '3.4', isEol: true, eolFrom: '2024-09-03' },
+    { name: '2.7', isEol: true, eolFrom: '2023-12-31' },
+    { name: '2.6', isEol: true, eolFrom: '2022-07-01' },
+  ];
+  it('agrège les mineures : terminée seulement si toutes le sont, à la dernière date', () => {
+    expect(findMajorRelease(list, '2.6.14')).toEqual({ name: '2', isEol: true, eolFrom: '2023-12-31' });
+    expect(findMajorRelease(list, '3.4.0')).toEqual({ name: '3', isEol: false, eolFrom: null });
+    expect(findMajorRelease(list, '4.0.0')).toBeNull();
   });
 });
 
@@ -60,6 +74,58 @@ describe('queryEndOfLife', () => {
       ['EOL-SOON-kirby-4', 'medium', '5.6.1'],
     ]);
     expect(matches[1].vulnerability.summary).toBe('Kirby 4 : fin de support le 28/11/2026');
+  });
+});
+
+describe('queryEndOfLife : frameworks JavaScript', () => {
+  const now = Date.parse('2026-10-23');
+  const direct = (name: string, version: string, isDev = false): Component => ({ ...c('npm', name, version, isDev), direct: true });
+  const fetcher = fakeFetch({
+    'https://endoflife.date/api/v1/products/react/': releases([
+      { name: '19', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '19.2.1' } },
+      { name: '17', isEol: true, isMaintained: false, eolFrom: '2022-03-29' },
+    ]),
+    'https://endoflife.date/api/v1/products/nextjs/': releases([
+      { name: '16', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '16.1.0' } },
+      { name: '14', isEol: true, isMaintained: false, eolFrom: '2025-10-21' },
+    ]),
+    'https://endoflife.date/api/v1/products/angular/': releases([
+      { name: '21', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '21.0.3' } },
+      { name: '18', isEol: true, isMaintained: false, eolFrom: '2025-11-21' },
+    ]),
+    'https://endoflife.date/api/v1/products/svelte/': releases([
+      { name: '5', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '5.40.0' } },
+      { name: '3', isEol: true, isMaintained: false, eolFrom: '2023-12-31' },
+    ]),
+    'https://endoflife.date/api/v1/products/vue/': releases([
+      { name: '3.5', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '3.5.22' } },
+      { name: '3.4', isEol: true, isMaintained: false, eolFrom: '2024-09-03' },
+      { name: '2.7', isEol: true, isMaintained: false, eolFrom: '2023-12-31' },
+      { name: '2.6', isEol: true, isMaintained: false, eolFrom: '2022-07-01' },
+    ]),
+  });
+  const ids = async (components: Component[]) =>
+    (await queryEndOfLife(openDb(':memory:'), fetcher, components, now)).matches.map((m) => [m.vulnerability.id, m.fixedIn]);
+
+  it('signale React, Next.js, Angular et Svelte en fin de support', async () => {
+    expect(
+      await ids([direct('react', '17.0.2'), direct('next', '14.2.3'), direct('@angular/core', '18.2.0'), direct('svelte', '3.59.2')]),
+    ).toEqual([
+      ['EOL-react-17', '19.2.1'],
+      ['EOL-nextjs-14', '16.1.0'],
+      ['EOL-angular-18', '21.0.3'],
+      ['EOL-svelte-3', '5.40.0'],
+    ]);
+  });
+
+  it('ignore les frameworks indirects ou de développement', async () => {
+    expect(await ids([c('npm', 'react', '17.0.2'), direct('svelte', '3.59.2', true)])).toEqual([]);
+  });
+
+  it('Vue : alerte pour une majeure terminée, rien pour une mineure dépassée de la branche 3', async () => {
+    const { matches } = await queryEndOfLife(openDb(':memory:'), fetcher, [direct('vue', '2.6.14'), direct('vue', '3.4.21')], now);
+    expect(matches.map((m) => [m.vulnerability.id, m.vulnerability.severity, m.fixedIn])).toEqual([['EOL-vue-2', 'high', '3.5.22']]);
+    expect(matches[0].vulnerability.summary).toBe("Vue 2 n'est plus maintenu depuis le 31/12/2023");
   });
 });
 
