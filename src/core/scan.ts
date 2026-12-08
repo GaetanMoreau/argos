@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { detectAdapters } from './adapters/index.ts';
 import type { Db } from './db/index.ts';
 import { components, findings, httpChecks, scans, sites, vulnerabilities } from './db/schema.ts';
+import { npmFixPaths } from './lockfiles/fix-path.ts';
 import { phpFromReport, resolvePhp } from './php.ts';
 import { markDirect, withLatestVersions } from './updates.ts';
 import { runHttpCheck, type HttpReport } from './web/check.ts';
@@ -113,6 +114,17 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
     const kev = await loadKev(db, fetcher);
     const now = new Date();
 
+    // Dépendance npm indirecte avec un correctif : une simple mise à jour du lockfile suffit-elle ?
+    const groups = groupMatches(matches);
+    const indirect = groups.filter((g) => g.match.component.ecosystem === 'npm' && !g.direct && g.match.fixedIn);
+    const paths = await npmFixPaths(
+      db,
+      fetcher,
+      site.path,
+      indirect.map((g) => ({ name: g.match.component.name, versions: [...g.versions], fixedIn: g.match.fixedIn! })),
+    );
+    const fixPaths = new Map(indirect.map((g, i) => [g, paths[i]]));
+
     const result = db.transaction((tx) => {
       tx.update(sites).set({ stack: inv.stack.join(',') }).where(eq(sites.id, site.id)).run();
       if (inv.components.length) {
@@ -139,7 +151,9 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       const opened: Finding[] = [];
       const fixAvailable: Finding[] = [];
 
-      for (const { match, versions, isDev, direct } of groupMatches(matches)) {
+      for (const group of groups) {
+        const { match, versions, isDev, direct } = group;
+        const fixPath = fixPaths.get(group);
         const values = {
           siteId: site.id,
           ecosystem: match.component.ecosystem,
@@ -149,6 +163,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
           isDev,
           direct,
           fixedIn: match.fixedIn,
+          fixPath: fixPath ? JSON.stringify(fixPath) : null,
           lastSeenAt: now,
         };
         const key = keyOf(values);

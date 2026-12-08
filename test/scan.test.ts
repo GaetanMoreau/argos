@@ -23,7 +23,10 @@ function fakeOsv(vulnerable: Record<string, string[]>, fixed: string | null = '3
       id,
       summary: `Faille ${id}`,
       database_specific: { severity: 'HIGH' },
-      affected: [{ package: { ecosystem: 'npm', name: 'nuxt' }, ranges: [{ events: [{ introduced: '0' }, ...(fixed ? [{ fixed }] : [])] }] }],
+      affected: [...new Set(Object.keys(vulnerable).map((k) => k.slice(0, k.lastIndexOf('@'))))].map((name) => ({
+        package: { ecosystem: 'npm', name },
+        ranges: [{ events: [{ introduced: '0' }, ...(fixed ? [{ fixed }] : [])] }],
+      })),
     });
   }) as Fetch;
 }
@@ -110,6 +113,31 @@ describe('scanSite', () => {
     await scanSite(db, site, { fetcher });
     const direct = Object.fromEntries(db.select().from(findings).all().map((f) => [f.componentName, f.direct]));
     expect(direct).toEqual({ nuxt: true, h3: false, ufo: true });
+  });
+
+  it('dépendance indirecte : enregistre si une simple mise à jour suffit à la corriger', async () => {
+    // fakeOsv : correctif en 3.12.4 pour toutes les failles.
+    const fetcher = fakeOsv({ 'nuxt@3.10.0': ['GHSA-1'], 'h3@3.10.0': ['GHSA-2'], 'ufo@3.10.0': ['GHSA-3'] });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^3' } }));
+    writeFileSync(
+      join(dir, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { dependencies: { nuxt: '^3' } },
+          'node_modules/nuxt': { version: '3.10.0', dependencies: { h3: '^3.10.0', ufo: '~3.10.0' } },
+          'node_modules/h3': { version: '3.10.0' },
+          'node_modules/ufo': { version: '3.10.0' },
+        },
+      }),
+    );
+    await scanSite(db, site, { fetcher });
+    const paths = Object.fromEntries(db.select().from(findings).all().map((f) => [f.componentName, f.fixPath && JSON.parse(f.fixPath)]));
+    expect(paths).toEqual({
+      nuxt: null,
+      h3: { by: 'update', manager: 'npm' },
+      ufo: { by: 'parent', manager: 'npm', blockers: [{ name: 'nuxt', range: '~3.10.0' }] },
+    });
   });
 
   it('signale les failles ouvertes dont un correctif vient d’être publié', async () => {

@@ -13,7 +13,7 @@ const npm = (name: string, version: string, isDev: boolean): Component => ({
 });
 
 /** Emplacement d'un paquet tel que Node le résout depuis `from` : node_modules de chaque dossier parent. */
-function resolveLocation(packages: Record<string, any>, from: string, name: string): string | null {
+export function resolveLocation(packages: Record<string, any>, from: string, name: string): string | null {
   const parts = from ? from.split('/') : [];
   for (let i = parts.length; i >= 0; i--) {
     if (i > 0 && parts[i - 1] === 'node_modules') continue;
@@ -90,7 +90,7 @@ export function parsePackageLock(text: string, workspace?: string): Component[] 
 }
 
 /** Découpe une clé pnpm (`/@scope/a@1.0.0(peer@2)`, `a@1.0.0`, `/a/1.0.0`) en nom et version. */
-function splitPnpmKey(key: string): { name: string; version: string } | null {
+export function splitPnpmKey(key: string): { name: string; version: string } | null {
   const clean = key.replace(/^\//, '').replace(/\(.*$/, '');
   const at = clean.indexOf('@', 1);
   if (at > 0) return { name: clean.slice(0, at), version: clean.slice(at + 1) };

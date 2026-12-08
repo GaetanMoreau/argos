@@ -31,9 +31,30 @@ const groups = computed(() => {
       ecosystem: items[0].ecosystem,
       isDev: items[0].isDev,
       target: highestVersion(items.map((i) => i.fixedIn)),
+      fixPath: fixPathOf(items),
     },
   }));
 });
+
+/** Indication de la faille ouverte qui demande la version la plus haute : c'est elle qui décide. */
+function fixPathOf(items: FindingItem[]) {
+  const target = highestVersion(items.filter((i) => i.status === 'open').map((i) => i.fixedIn));
+  return items.find((i) => i.status === 'open' && i.fixedIn === target)?.fixPath ?? null;
+}
+
+type FixPath = NonNullable<FindingItem['fixPath']>;
+const UPDATE_COMMANDS: Record<FixPath['manager'], (name: string) => string | null> = {
+  npm: (name) => `npm update ${name}`,
+  pnpm: (name) => `pnpm update ${name}`,
+  yarn: (name) => `yarn up -R ${name}`,
+  'yarn-classic': () => null,
+};
+const OVERRIDES: Record<FixPath['manager'], string> = {
+  npm: 'overrides',
+  pnpm: 'pnpm.overrides',
+  yarn: 'resolutions',
+  'yarn-classic': 'resolutions',
+};
 
 function highestVersion(versions: (string | null)[]): string | null {
   return versions.filter((v): v is string => Boolean(v)).sort(compareVersions).at(-1) ?? null;
@@ -95,6 +116,20 @@ async function update(id: number, status: 'open' | 'ignored') {
           Mettre à jour <ArrowRight :size="13" aria-hidden="true" />
           <span class="mono">{{ group.head.target }}</span>
         </div>
+        <p v-if="group.head.fixPath?.by === 'update'" class="fix-path small muted">
+          Dépendance indirecte, corrigeable par une simple mise à jour (le paquet parent accepte déjà la version corrigée) :
+          <code v-if="UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)">{{
+            UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)
+          }}</code>
+          <template v-else>supprimer l’entrée {{ group.head.component }} du yarn.lock, puis <code>yarn install</code></template>
+        </p>
+        <p v-else-if="group.head.fixPath?.by === 'parent'" class="fix-path small muted">
+          Dépendance indirecte : nécessite une mise à jour de
+          <template v-for="(b, i) in group.head.fixPath.blockers" :key="b.name + b.range">
+            <template v-if="i">, </template><strong>{{ b.name }}</strong> (demande <span class="mono">{{ b.range }}</span>)
+          </template>
+          ou un forçage de version (<code>{{ OVERRIDES[group.head.fixPath.manager] }}</code> dans package.json).
+        </p>
       </div>
 
       <ul class="items">
@@ -190,6 +225,14 @@ async function update(id: number, status: 'open' | 'ignored') {
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px 20px 4px;
+}
+.fix-path {
+  flex-basis: 100%;
+  margin: 0;
+  max-width: 80ch;
+}
+.fix-path code {
+  font-size: 0.95em;
 }
 .component {
   display: flex;

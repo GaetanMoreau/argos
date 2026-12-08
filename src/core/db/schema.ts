@@ -71,6 +71,8 @@ export const findings = sqliteTable(
     direct: integer({ mode: 'boolean' }).notNull().default(false),
     vulnerabilityId: text('vulnerability_id').notNull().references(() => vulnerabilities.id),
     fixedIn: text('fixed_in'),
+    /** Dépendance npm indirecte : `FixPath` en JSON (simple mise à jour ou parent bloquant), recalculé à chaque scan. */
+    fixPath: text('fix_path'),
     firstSeenAt: integer('first_seen_at', { mode: 'timestamp' }).notNull().default(now),
     lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }).notNull().default(now),
     status: text({ enum: ['open', 'ignored', 'fixed'] }).notNull().default('open'),

@@ -6,6 +6,7 @@ import { clients, components, findings, httpChecks, scans, sites, vulnerabilitie
 import type { Severity } from './types.ts';
 import { updateLag } from './version.ts';
 import { lastPageSpeedScores, latestPageSpeed, type PageSpeedResult } from './pagespeed.ts';
+import type { FixPath } from './lockfiles/fix-path.ts';
 import { classifyFinding, type Priority } from './priority.ts';
 import type { HttpReport } from './web/check.ts';
 
@@ -229,6 +230,7 @@ const findingColumns = {
   version: findings.version,
   isDev: findings.isDev,
   fixedIn: findings.fixedIn,
+  fixPath: findings.fixPath,
   status: findings.status,
   note: findings.note,
   firstSeenAt: findings.firstSeenAt,
@@ -273,6 +275,7 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
     .map((f) => ({
       ...f,
       priority: classifyFinding(f),
+      fixPath: f.fixPath ? (JSON.parse(f.fixPath) as FixPath) : null,
       aliases: f.aliases ? f.aliases.split(',') : [],
       firstSeenAt: f.firstSeenAt.toISOString(),
       lastSeenAt: f.lastSeenAt.toISOString(),
