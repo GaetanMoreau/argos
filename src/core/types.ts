@@ -13,7 +13,9 @@ export interface Component {
 }
 
 export interface StackAdapter {
-  id: 'nuxt' | 'kirby' | 'wordpress';
+  id: 'nuxt' | 'kirby' | 'wordpress' | 'javascript';
+  /** Adaptateur de repli : essayé seulement si aucun autre ne reconnaît le projet. */
+  fallback?: boolean;
   detect(dir: string): Promise<boolean>;
   inventory(dir: string): Promise<Component[]>;
 }

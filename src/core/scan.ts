@@ -1,5 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { detectAdapters } from './adapters/index.ts';
+import { readPackageJson } from './adapters/javascript.ts';
+import { detectFrameworks } from './frameworks.ts';
 import type { Db } from './db/index.ts';
 import { components, findings, httpChecks, scans, sites, vulnerabilities } from './db/schema.ts';
 import { npmFixPaths } from './lockfiles/fix-path.ts';
@@ -51,11 +53,13 @@ async function runOnlineChecks(db: Db, fetcher: Fetch, report: HttpReport, stack
   return { exposures, domain, email };
 }
 
-async function inventory(site: Site): Promise<{ stack: string[]; components: Component[] }> {
+async function inventory(site: Site): Promise<{ stack: string[]; framework: string | null; components: Component[] }> {
   const found = await detectAdapters(site.path);
   if (!found.length) throw new Error(`Aucune stack reconnue dans ${site.path}`);
   const lists = await Promise.all(found.map((a) => a.inventory(site.path)));
-  return { stack: found.map((a) => a.id), components: dedupe(lists.flat()) };
+  const stack = found.map((a) => a.id);
+  const framework = stack.includes('javascript') ? detectFrameworks(await readPackageJson(site.path)).join(',') || null : null;
+  return { stack, framework, components: dedupe(lists.flat()) };
 }
 
 /**
@@ -126,7 +130,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
     const fixPaths = new Map(indirect.map((g, i) => [g, paths[i]]));
 
     const result = db.transaction((tx) => {
-      tx.update(sites).set({ stack: inv.stack.join(',') }).where(eq(sites.id, site.id)).run();
+      tx.update(sites).set({ stack: inv.stack.join(','), framework: inv.framework }).where(eq(sites.id, site.id)).run();
       if (inv.components.length) {
         tx.insert(components)
           .values(inv.components.map((c, i) => ({ ...c, latest: withLatest[i].latest, scanId: scan.id, untracked: untracked.has(c) })))

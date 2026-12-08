@@ -72,7 +72,7 @@ const pathState = computed(() => {
     return { tone: 'neutral', text: 'Monorepo : chaque projet est suivi comme un site à part. Choisissez-en un :' };
   }
   if (!i.stack.length) {
-    return { tone: 'warning', text: 'Aucune stack reconnue : Argos lit les projets Nuxt, Kirby et WordPress' };
+    return { tone: 'warning', text: 'Aucune stack reconnue : Argos lit les projets WordPress, Kirby et JavaScript (package.json)' };
   }
   return { tone: 'ok', text: `${i.stack.map((s) => STACK_LABELS[s] ?? s).join(' + ')} détecté` };
 });

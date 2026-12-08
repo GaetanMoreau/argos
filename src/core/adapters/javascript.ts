@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJsonIfExists } from '../json.ts';
 import { locateNpmLockfile, readNpmLockfile } from '../lockfiles/npm.ts';
-import type { Component } from '../types.ts';
+import type { Component, StackAdapter } from '../types.ts';
 
 /**
  * Ce qui est commun aux projets JavaScript (Nuxt et les autres) : dépendances du lockfile npm, pnpm ou yarn (celui du
@@ -46,3 +46,29 @@ export const readPackageJson = (dir: string) => readJsonIfExists(join(dir, 'pack
 export function declares(pkg: any, name: string): boolean {
   return Boolean(pkg?.dependencies?.[name] || pkg?.devDependencies?.[name]);
 }
+
+/**
+ * Racine d'un monorepo (champ `workspaces` ou pnpm-workspace.yaml) : ce n'est pas un site, ses workspaces en sont
+ * (voir `discoverSites`).
+ */
+function isMonorepoRoot(dir: string, pkg: any): boolean {
+  return Boolean(pkg?.workspaces) || existsSync(join(dir, 'pnpm-workspace.yaml'));
+}
+
+/**
+ * Tout projet JavaScript (React, Next.js, Vue, Svelte, Astro…) que les autres adaptateurs ne reconnaissent pas :
+ * un package.json qui déclare des dépendances. Sans lockfile, le projet est reconnu mais son scan échoue avec un
+ * message explicite.
+ */
+export const javascript: StackAdapter = {
+  id: 'javascript',
+  fallback: true,
+
+  async detect(dir) {
+    const pkg = await readPackageJson(dir);
+    if (!pkg || isMonorepoRoot(dir, pkg)) return false;
+    return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length > 0;
+  },
+
+  inventory: javascriptInventory,
+};

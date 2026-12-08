@@ -82,7 +82,7 @@ const stats = computed(() => {
     <div v-if="!data.totals.sites && !adding" class="panel empty">
       <h2>Aucun site pour l'instant</h2>
       <p class="muted">
-        Indiquez le dossier local d'un projet Nuxt, Kirby ou WordPress : Argos inventorie ses composants et surveille
+        Indiquez le dossier local d'un projet WordPress, Kirby ou JavaScript : Argos inventorie ses composants et surveille
         leurs failles.
       </p>
       <div>

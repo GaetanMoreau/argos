@@ -16,6 +16,8 @@ export const sites = sqliteTable('site', {
   path: text().notNull().unique(),
   url: text(),
   stack: text(), // adaptateurs détectés, séparés par des virgules
+  /** Projet JavaScript générique : frameworks reconnus (`next`, `astro,react`…), recalculés à chaque scan. */
+  framework: text(),
   hosting: text(),
   /** Version de PHP du serveur, saisie à la main ; prime sur l'estimation et sur la production. */
   phpVersion: text('php_version'),

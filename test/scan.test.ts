@@ -157,6 +157,18 @@ describe('scanSite', () => {
     expect(third.fixAvailable).toEqual([]);
   });
 
+  it('projet JavaScript : enregistre le framework, recalculé à chaque scan', async () => {
+    const fetcher = fakeOsv({});
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { next: '^16', react: '^19' } }));
+    writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/next': { version: '16.1.0' } } }));
+    await scanSite(db, site, { fetcher });
+    expect(db.select().from(sites).where(eq(sites.id, site.id)).get()).toMatchObject({ stack: 'javascript', framework: 'next' });
+
+    writeProject(dir, '3.10.0'); // devient un projet Nuxt
+    await scanSite(db, site, { fetcher });
+    expect(db.select().from(sites).where(eq(sites.id, site.id)).get()).toMatchObject({ stack: 'nuxt', framework: null });
+  });
+
   it('enregistre l’erreur sans toucher aux failles', async () => {
     const result = await scanSite(db, site, { fetcher: fakeOsv({}) });
     expect(result.error).toMatch(/Aucune stack reconnue/);
