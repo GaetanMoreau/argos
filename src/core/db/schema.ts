@@ -67,6 +67,8 @@ export const findings = sqliteTable(
     componentName: text('component_name').notNull(),
     version: text().notNull(), // versions installées concernées, séparées par des virgules
     isDev: integer('is_dev', { mode: 'boolean' }).notNull().default(false),
+    /** Au moins une des versions concernées est une dépendance directe du projet (voir `markDirect`). */
+    direct: integer({ mode: 'boolean' }).notNull().default(false),
     vulnerabilityId: text('vulnerability_id').notNull().references(() => vulnerabilities.id),
     fixedIn: text('fixed_in'),
     firstSeenAt: integer('first_seen_at', { mode: 'timestamp' }).notNull().default(now),

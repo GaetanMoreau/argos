@@ -55,17 +55,21 @@ async function inventory(site: Site): Promise<{ stack: string[]; components: Com
   return { stack: found.map((a) => a.id), components: dedupe(lists.flat()) };
 }
 
-/** Regroupe les correspondances par (écosystème, paquet, faille) : plusieurs versions installées → une seule ligne. */
+/**
+ * Regroupe les correspondances par (écosystème, paquet, faille) : plusieurs versions installées → une seule ligne,
+ * de dev seulement si toutes le sont, directe si au moins une l'est.
+ */
 function groupMatches(matches: Match[]) {
-  const groups = new Map<string, { match: Match; versions: Set<string>; isDev: boolean }>();
+  const groups = new Map<string, { match: Match; versions: Set<string>; isDev: boolean; direct: boolean }>();
   for (const m of matches) {
     const key = `${m.component.ecosystem}|${m.component.name}|${m.vulnerability.id}`;
     const group = groups.get(key);
     if (group) {
       group.versions.add(m.component.version);
       group.isDev &&= m.component.isDev;
+      group.direct ||= Boolean(m.component.direct);
     } else {
-      groups.set(key, { match: m, versions: new Set([m.component.version]), isDev: m.component.isDev });
+      groups.set(key, { match: m, versions: new Set([m.component.version]), isDev: m.component.isDev, direct: Boolean(m.component.direct) });
     }
   }
   return [...groups.values()];
@@ -132,7 +136,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       const seen = new Set<string>();
       const opened: Finding[] = [];
 
-      for (const { match, versions, isDev } of groupMatches(matches)) {
+      for (const { match, versions, isDev, direct } of groupMatches(matches)) {
         const values = {
           siteId: site.id,
           ecosystem: match.component.ecosystem,
@@ -140,6 +144,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
           vulnerabilityId: match.vulnerability.id,
           version: [...versions].join(','),
           isDev,
+          direct,
           fixedIn: match.fixedIn,
           lastSeenAt: now,
         };

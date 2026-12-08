@@ -91,6 +91,27 @@ describe('scanSite', () => {
     expect(db.select().from(vulnerabilities).where(eq(vulnerabilities.id, 'GHSA-1')).get()?.isKev).toBe(true);
   });
 
+  it('enregistre si la faille touche une dépendance directe (une des versions regroupées suffit)', async () => {
+    const fetcher = fakeOsv({ 'nuxt@3.10.0': ['GHSA-1'], 'h3@1.0.0': ['GHSA-2'], 'ufo@1.0.0': ['GHSA-3'], 'ufo@2.0.0': ['GHSA-3'] });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^3', ufo: '^2' } }));
+    writeFileSync(
+      join(dir, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': {},
+          'node_modules/nuxt': { version: '3.10.0' },
+          'node_modules/h3': { version: '1.0.0' },
+          'node_modules/ufo': { version: '2.0.0' },
+          'node_modules/nuxt/node_modules/ufo': { version: '1.0.0' },
+        },
+      }),
+    );
+    await scanSite(db, site, { fetcher });
+    const direct = Object.fromEntries(db.select().from(findings).all().map((f) => [f.componentName, f.direct]));
+    expect(direct).toEqual({ nuxt: true, h3: false, ufo: true });
+  });
+
   it('enregistre l’erreur sans toucher aux failles', async () => {
     const result = await scanSite(db, site, { fetcher: fakeOsv({}) });
     expect(result.error).toMatch(/Aucune stack reconnue/);
