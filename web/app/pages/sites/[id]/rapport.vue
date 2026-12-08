@@ -137,6 +137,11 @@ const print = () => window.print();
               }}
             </p>
           </template>
+          <p v-if="site.watched.total" class="small muted">
+            {{ plural(site.watched.total, 'faille surveillée', 'failles surveillées') }}, sans correctif publié à ce jour
+            ({{ site.watched.components.slice(0, 5).join(', ') }}{{ site.watched.components.length > 5 ? '…' : '' }}) :
+            elles seront corrigées dès qu’une mise à jour paraîtra.
+          </p>
           <p v-if="site.ignored" class="small muted">
             {{ plural(site.ignored, 'point écarté', 'points écartés') }} après analyse (sans risque pour ce site).
           </p>

@@ -121,7 +121,7 @@ const stats = computed(() => {
           <table class="table">
             <thead>
               <tr>
-                <th class="col-state"><span class="sr-only">État</span></th>
+                <th class="col-state" title="Configuration du site en ligne et dépendances de la copie locale, chacune avec son état">État</th>
                 <th class="col-site">Site</th>
                 <th class="col-stack hide-sm">Stack</th>
                 <th class="col-components hide-sm num">Composants</th>
@@ -138,7 +138,7 @@ const stats = computed(() => {
                 class="clickable"
                 @click="navigateTo(`/sites/${site.id}`)"
               >
-                <td><StatusDot :status="site.status" /></td>
+                <td><SiteIndicators :indicators="site.indicators" /></td>
                 <td>
                   <NuxtLink :to="`/sites/${site.id}`" class="site-name" @click.stop>{{ site.name }}</NuxtLink>
                   <div v-if="site.url" class="subtle small host">{{ displayUrl(site.url) }}</div>
@@ -311,7 +311,7 @@ const stats = computed(() => {
   min-width: 860px;
 }
 .col-state {
-  width: 44px;
+  width: 120px;
 }
 .col-site {
   width: 22%;

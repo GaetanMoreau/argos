@@ -33,7 +33,7 @@ const isUrgent = (f: Finding) => f.priority === 'urgent';
  * corrige par une mise à jour : on regroupe donc par composant plutôt que de lister chaque faille.
  */
 function recommendations(d: Detail): string[] {
-  const open = d.findings.filter((f) => f.status === 'open' && !f.isDev);
+  const open = d.findings.filter((f) => f.status === 'open' && !f.isDev && f.priority !== 'waiting');
   const out: string[] = [];
 
   for (const f of open.filter((f) => /^(TLS-|DOMAIN-)|^WEB-NO-HTTPS$/.test(f.vulnId))) out.push(f.summary ?? f.vulnId);
@@ -66,7 +66,9 @@ function recommendations(d: Detail): string[] {
 }
 
 function siteReport(d: Detail, since: number) {
-  const open = d.findings.filter((f) => f.status === 'open' && !f.isDev);
+  // Sans correctif publié, une faille n'est pas un problème ouvert : elle est surveillée.
+  const open = d.findings.filter((f) => f.status === 'open' && !f.isDev && f.priority !== 'waiting');
+  const watched = d.findings.filter((f) => f.status === 'open' && f.priority === 'waiting');
   const fixed = d.findings.filter((f) => f.status === 'fixed' && !f.isDev && Date.parse(f.lastSeenAt) >= since);
   const technologies = d.site.stack.map((s) => {
     const [label, ecosystem, name] = STACK_NAMES[s] ?? [s, '', ''];
@@ -106,6 +108,8 @@ function siteReport(d: Detail, since: number) {
         .slice(0, 8)
         .map((f) => ({ component: friendly(f.component), summary: f.summary ?? f.vulnId, severity: f.severity })),
     },
+    /** Failles connues, surveillées, sans correctif publié à ce jour. */
+    watched: { total: watched.length, components: [...new Set(watched.map((f) => friendly(f.component)))] },
     ignored: d.findings.filter((f) => f.status === 'ignored').length,
     updates: { total: updates.length, major: updates.filter((c) => updateLag(c.version, c.latest) === 'major').length },
     recommendations: recommendations(d),

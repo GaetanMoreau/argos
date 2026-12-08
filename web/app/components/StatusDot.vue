@@ -1,16 +1,19 @@
 <script setup lang="ts">
-defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' }>();
+/** `none` : rien de vérifié (ex. configuration d'un site sans URL), à ne pas confondre avec « à jour ». */
+const props = defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' | 'none'; label?: string }>();
 
 const LABELS = {
   critical: 'Action urgente',
   warning: 'À surveiller',
   ok: 'À jour',
   unknown: 'Non scanné',
+  none: 'Non vérifié',
 };
+const text = computed(() => props.label ?? LABELS[props.status]);
 </script>
 
 <template>
-  <span class="dot" :class="status" :title="LABELS[status]" role="img" :aria-label="LABELS[status]" />
+  <span class="dot" :class="status" :title="text" role="img" :aria-label="text" />
 </template>
 
 <style scoped>
@@ -36,5 +39,9 @@ const LABELS = {
 .unknown {
   background: transparent;
   border: 1.5px solid var(--unknown);
+}
+.none {
+  background: transparent;
+  border: 1.5px dashed var(--unknown);
 }
 </style>

@@ -7,10 +7,10 @@ type Vuln = typeof vulnerabilities.$inferInsert;
 type Row = { vuln: Vuln; ecosystem?: string; fixedIn?: string | null; isDev?: boolean; status?: 'open' | 'ignored' | 'fixed' };
 
 /** Un site scanné avec succès et les findings donnés. */
-function siteWith(rows: Row[]) {
+function siteWith(rows: Row[], url: string | null = null) {
   const db = openDb(':memory:');
   const client = db.insert(clients).values({ name: 'Client' }).returning().get();
-  const site = db.insert(sites).values({ clientId: client.id, name: 'site', path: '/tmp/argos-inexistant' }).returning().get();
+  const site = db.insert(sites).values({ clientId: client.id, name: 'site', path: '/tmp/argos-inexistant', url }).returning().get();
   db.insert(scans).values({ siteId: site.id, status: 'ok' }).run();
   for (const [i, r] of rows.entries()) {
     db.insert(vulnerabilities).values(r.vuln).onConflictDoNothing().run();
@@ -92,5 +92,35 @@ describe('état des sites', () => {
     const { db, siteId } = siteWith([{ vuln: osv('GHSA-W', 'high'), fixedIn: null }, { vuln: osv('GHSA-M', 'medium') }]);
     const byId = Object.fromEntries(siteDetail(db, siteId)!.findings.map((f) => [f.vulnId, f.priority]));
     expect(byId).toEqual({ 'GHSA-W': 'waiting', 'GHSA-M': 'action' });
+  });
+});
+
+describe('indicateurs configuration et dépendances', () => {
+  const web = (id: string, severity: Vuln['severity']): Row => ({
+    vuln: { id, source: 'http', severity },
+    ecosystem: 'web',
+    fixedIn: null,
+  });
+
+  it('chacun son état, l’état global est le plus grave des deux', () => {
+    const { db, siteId, view } = siteWith([web('WEB-NO-HTTPS-REDIRECT', 'medium'), { vuln: osv('GHSA-H', 'high') }], 'https://a.fr');
+    expect(view().indicators).toEqual({ config: 'warning', deps: 'critical' });
+    expect(view().status).toBe('critical');
+    expect(siteDetail(db, siteId)!.site.indicators).toEqual({ config: 'warning', deps: 'critical' });
+  });
+
+  it('configuration urgente, dépendances en attente de correctif', () => {
+    const { view } = siteWith([web('TLS-EXPIRED', 'critical'), { vuln: osv('GHSA-W', 'critical'), fixedIn: null }], 'https://a.fr');
+    expect(view().indicators).toEqual({ config: 'critical', deps: 'ok' });
+  });
+
+  it('site sans URL : configuration non vérifiée', () => {
+    expect(siteWith([]).view().indicators).toEqual({ config: null, deps: 'ok' });
+  });
+
+  it('site jamais scanné : les deux inconnus', () => {
+    const { db } = siteWith([], 'https://a.fr');
+    db.delete(scans).run();
+    expect(overview(db).clients[0].sites[0].indicators).toEqual({ config: 'unknown', deps: 'unknown' });
   });
 });

@@ -61,8 +61,8 @@ Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, 
 
 `argos serve` compile l'interface au premier lancement (et après chaque modification du code), puis l'ouvre dans le navigateur.
 
-- **Sites** : tous les sites groupés par client, avec leur état, leur note HTTP, leur performance et ce qu'il reste à traiter.
-- **Fiche site** : failles groupées par composant avec la version cible, composants et mises à jour, sécurité en ligne, performance, historique des scans, rapport de maintenance.
+- **Sites** : tous les sites groupés par client, avec deux indicateurs d'état (configuration du site en ligne, dépendances de la copie locale), leur note HTTP, leur performance et ce qu'il reste à traiter. Rouge : action urgente ; orange : à planifier ; vert : rien à faire dans l'immédiat, même si des failles sans correctif publié sont surveillées.
+- **Fiche site** : failles groupées par composant avec la version cible (celles sans correctif publié à part, « En attente de correctif »), composants et mises à jour, sécurité en ligne, performance, historique des scans, rapport de maintenance.
 - **Failles** : vue globale filtrable (statut, sévérité, site, dépendances de dev).
 
 Thème clair ou sombre, utilisable sur mobile.

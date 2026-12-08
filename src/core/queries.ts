@@ -34,6 +34,18 @@ const emptyCounts = (): SeverityCounts => ({
   urgent: 0, action: 0, info: 0, waiting: 0, dev: 0, total: 0,
 });
 
+/**
+ * Failles ouvertes d'un site, en tout et par indicateur : configuration (écosystème `web` : HTTPS, TLS, fichiers
+ * exposés, domaine, e-mail, que je maîtrise entièrement) et dépendances (tout le reste).
+ */
+interface SiteCounts {
+  all: SeverityCounts;
+  config: SeverityCounts;
+  deps: SeverityCounts;
+}
+
+const emptySiteCounts = (): SiteCounts => ({ all: emptyCounts(), config: emptyCounts(), deps: emptyCounts() });
+
 /** Failles à traiter : ni en attente de correctif, ni de dev. */
 const toHandle = (c: SeverityCounts) => c.urgent + c.action + c.info;
 
@@ -56,17 +68,19 @@ function openCounts(db: Db, siteIds?: number[]) {
     .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
     .where(and(eq(findings.status, 'open'), siteIds ? inArray(findings.siteId, siteIds) : undefined))
     .all();
-  const bySite = new Map<number, SeverityCounts>();
+  const bySite = new Map<number, SiteCounts>();
   for (const r of rows) {
-    const c = bySite.get(r.siteId) ?? emptyCounts();
-    bySite.set(r.siteId, c);
-    c.total++;
+    const site = bySite.get(r.siteId) ?? emptySiteCounts();
+    bySite.set(r.siteId, site);
     const priority = classifyFinding(r);
-    c[priority]++;
-    if (priority === 'dev' || priority === 'waiting') continue;
-    c[r.severity]++;
-    if (r.isKev) c.kev++;
-    if (r.lifecycle) c.lifecycle++;
+    for (const c of [site.all, r.ecosystem === 'web' ? site.config : site.deps]) {
+      c.total++;
+      c[priority]++;
+      if (priority === 'dev' || priority === 'waiting') continue;
+      c[r.severity]++;
+      if (r.isKev) c.kev++;
+      if (r.lifecycle) c.lifecycle++;
+    }
   }
   return bySite;
 }
@@ -98,6 +112,11 @@ function statusOf(scan: typeof scans.$inferSelect | undefined, counts: SeverityC
   if (!scan || scan.status !== 'ok') return 'unknown';
   if (counts.urgent) return 'critical';
   return counts.action ? 'warning' : 'ok';
+}
+
+/** État de chaque indicateur ; sans URL, la configuration n'est pas vérifiée (`null`), ce qui n'est pas « à jour ». */
+function indicatorsOf(scan: typeof scans.$inferSelect | undefined, counts: SiteCounts, url: string | null) {
+  return { config: url ? statusOf(scan, counts.config) : null, deps: statusOf(scan, counts.deps) };
 }
 
 export function overview(db: Db) {
@@ -145,7 +164,8 @@ export function overview(db: Db) {
   }
 
   const siteRows = allSites.map((s) => {
-    const counts = bySite.get(s.id) ?? emptyCounts();
+    const siteCounts = bySite.get(s.id) ?? emptySiteCounts();
+    const counts = siteCounts.all;
     const scan = scansBySite.get(s.id);
     return {
       id: s.id,
@@ -154,6 +174,7 @@ export function overview(db: Db) {
       url: s.url,
       stack: s.stack ? s.stack.split(',') : [],
       status: statusOf(scan, counts),
+      indicators: indicatorsOf(scan, siteCounts, s.url),
       counts,
       components: componentCounts.get(s.id) ?? { total: 0, untracked: 0, updates: 0, majorUpdates: 0 },
       httpGrade: s.url ? (http.get(s.id)?.grade ?? null) : null,
@@ -278,7 +299,8 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
   const bySite = openCounts(db, [id]);
   const history = db.select().from(scans).where(eq(scans.siteId, id)).orderBy(desc(scans.id)).limit(15).all();
   const lastOk = lastOkScans(db, [id]).get(id);
-  const counts = bySite.get(id) ?? emptyCounts();
+  const siteCounts = bySite.get(id) ?? emptySiteCounts();
+  const counts = siteCounts.all;
 
   const inventory = lastOk
     ? db.select().from(components).where(eq(components.scanId, lastOk)).orderBy(components.ecosystem, components.name).all()
@@ -295,6 +317,7 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
       notes: site.notes,
       stack: site.stack ? site.stack.split(',') : [],
       status: statusOf(history[0], counts),
+      indicators: indicatorsOf(history[0], siteCounts, site.url),
       copyModifiedAt: existsSync(site.path) ? copyFreshness(site.path) : null,
     },
     client: { id: client.id, name: client.name },

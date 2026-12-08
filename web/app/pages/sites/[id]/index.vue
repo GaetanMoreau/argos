@@ -33,7 +33,12 @@ const tab = computed<Tab>(() =>
 const setTab = (t: Tab) => navigateTo({ query: t === 'todo' ? {} : { tab: t } }, { replace: true });
 
 const showDev = ref(false);
-const open = computed(() => data.value?.findings.filter((f) => f.status === 'open' && (showDev.value || !f.isDev)) ?? []);
+const open = computed(
+  () => data.value?.findings.filter((f) => f.status === 'open' && f.priority !== 'waiting' && (showDev.value || !f.isDev)) ?? [],
+);
+// Sans correctif publié : rien à faire pour l'instant, surveillées au second plan.
+const waiting = computed(() => data.value?.findings.filter((f) => f.status === 'open' && f.priority === 'waiting') ?? []);
+const toHandle = computed(() => (data.value ? data.value.counts.urgent + data.value.counts.action + data.value.counts.info : 0));
 const devCount = computed(() => data.value?.findings.filter((f) => f.status === 'open' && f.isDev).length ?? 0);
 const ignored = computed(() => data.value?.findings.filter((f) => f.status === 'ignored') ?? []);
 const fixed = computed(() => data.value?.findings.filter((f) => f.status === 'fixed') ?? []);
@@ -204,10 +209,17 @@ async function removeSite() {
     <p class="status-line">
       <StatusDot :status="data.site.status" />
       <span>{{ STATUS_SENTENCES[data.site.status] }}</span>
+      <span v-if="data.counts.waiting && data.site.status !== 'unknown'" class="subtle small">
+        {{ data.counts.waiting }} en attente de correctif
+      </span>
       <NuxtLink v-if="perfRunning" :to="{ query: { tab: 'perf' } }" class="perf-running small">
         <Loader2 :size="13" class="spin" aria-hidden="true" />
         Analyse PageSpeed en cours…
       </NuxtLink>
+    </p>
+
+    <p v-if="data.site.status !== 'unknown'" class="indicators-line small">
+      <SiteIndicators :indicators="data.site.indicators" detailed />
     </p>
 
     <div v-if="data.scans[0]?.status === 'error'" class="panel scan-failed" role="alert">
@@ -280,7 +292,7 @@ async function removeSite() {
 
     <div class="tabs" role="tablist">
       <button role="tab" :aria-selected="tab === 'todo'" class="tab" @click="setTab('todo')">
-        À traiter <span class="count">{{ data.counts.total - data.counts.dev }}</span>
+        À traiter <span class="count">{{ toHandle }}</span>
       </button>
       <button role="tab" :aria-selected="tab === 'components'" class="tab" @click="setTab('components')">
         Composants <span class="count">{{ directComponents.length }}</span>
@@ -314,10 +326,21 @@ async function removeSite() {
           {{
             data.site.status === 'unknown'
               ? 'Lancez un scan pour inventorier ce site.'
-              : 'Aucune faille ouverte sur les composants suivis. Le scan quotidien vous préviendra si cela change.'
+              : waiting.length
+                ? 'Aucune faille à corriger pour l’instant. Celles sans correctif publié sont surveillées ci-dessous : le scan quotidien vous préviendra quand un correctif paraîtra.'
+                : 'Aucune faille ouverte sur les composants suivis. Le scan quotidien vous préviendra si cela change.'
           }}
         </p>
       </div>
+
+      <details v-if="waiting.length" class="more-block">
+        <summary>En attente de correctif ({{ waiting.length }})</summary>
+        <p class="small muted waiting-help">
+          Failles connues pour lesquelles aucune version corrigée n’est publiée : rien à faire pour l’instant. Argos les
+          surveille et vous préviendra dès qu’un correctif paraîtra.
+        </p>
+        <div class="panel"><FindingList :findings="waiting" grouped @changed="refresh" /></div>
+      </details>
 
       <details v-if="ignored.length" class="more-block">
         <summary>Ignorées ({{ ignored.length }})</summary>
@@ -605,6 +628,14 @@ section {
 }
 .more-block {
   margin-top: 20px;
+}
+.waiting-help {
+  margin: 0 0 10px;
+  max-width: 72ch;
+}
+.indicators-line {
+  margin-top: 8px;
+  color: var(--text-2);
 }
 .more-block summary {
   margin-bottom: 10px;

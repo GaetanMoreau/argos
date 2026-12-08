@@ -98,7 +98,8 @@ describe('siteMaintenanceReport', () => {
       ],
     );
     const { site } = siteMaintenanceReport(db, siteId, 30, NOW)!;
-    expect(site.open.urgent).toBe(1);
+    expect(site.open).toMatchObject({ total: 1, urgent: 1 });
+    expect(site.watched).toEqual({ total: 1, components: ['league/commonmark'] });
     expect(site.recommendations).toEqual(['Mettre à jour Kirby vers 4.9.0 : une faille de sécurité corrigée']);
   });
 
