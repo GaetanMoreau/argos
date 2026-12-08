@@ -182,7 +182,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
         name: 'Nouveau site (en cours)',
         path: `${DEMO_ROOT}/boulangerie-refonte`,
         stack: ['nuxt'],
-        error: `Aucun lockfile (package-lock.json, pnpm-lock.yaml ou yarn.lock) dans ${DEMO_ROOT}/boulangerie-refonte : lancez npm install`,
+        error: `Aucun lockfile npm/pnpm/yarn dans ${DEMO_ROOT}/boulangerie-refonte (ni à la racine d’un monorepo dont il serait un workspace)`,
       },
     ],
   },
