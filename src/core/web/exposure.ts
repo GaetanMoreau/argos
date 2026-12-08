@@ -1,6 +1,7 @@
 import { mapLimit, type Fetch } from '../http.ts';
 import type { Severity } from '../types.ts';
 import { readBody, USER_AGENT } from './check.ts';
+import { findSecrets, SECRET_TITLES, type SecretKind } from './secrets.ts';
 
 interface Probe {
   id: string;
@@ -174,6 +175,29 @@ function sourceMapProbe(scripts: string[]): Probe {
   };
 }
 
+/** Un bundle principal pèse souvent plusieurs centaines de Kio : on en lit assez pour couvrir le cas courant. */
+const MAX_SCRIPT = 3 * 1024 * 1024;
+
+/** Secrets cherchés dans les scripts principaux : une vérification par nature de secret. */
+async function checkSecrets(fetcher: Fetch, scripts: string[]): Promise<Exposure[]> {
+  const read = await mapLimit(scripts, 3, async (url) => {
+    const res = await probePath(fetcher, url, MAX_SCRIPT);
+    return { url, body: res?.status === 200 ? res.body : null };
+  });
+  const found = new Map<SecretKind, string>();
+  for (const { url, body } of read) {
+    for (const kind of body ? findSecrets(body) : []) if (!found.has(kind)) found.set(kind, url);
+  }
+  const status: ExposureStatus = read.some((r) => r.body !== null) ? 'ok' : 'unknown';
+  return (Object.keys(SECRET_TITLES) as SecretKind[]).map((kind) => ({
+    id: `secret-${kind}`,
+    title: SECRET_TITLES[kind],
+    severity: 'high',
+    status: found.has(kind) ? 'exposed' : status,
+    url: found.get(kind) ?? scripts[0],
+  }));
+}
+
 type ExposureStatus = 'exposed' | 'ok' | 'unknown';
 
 export interface Exposure {
@@ -188,14 +212,14 @@ export interface Exposure {
 const TIMEOUT = 8000;
 const MAX_BODY = 64 * 1024;
 
-async function probePath(fetcher: Fetch, url: string): Promise<{ status: number; body: string } | null> {
+async function probePath(fetcher: Fetch, url: string, limit = MAX_BODY): Promise<{ status: number; body: string } | null> {
   try {
     const res = await fetcher(url, { redirect: 'manual', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT) });
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {});
       return { status: res.status, body: '' };
     }
-    return { status: 200, body: await readBody(res, MAX_BODY) };
+    return { status: 200, body: await readBody(res, limit) };
   } catch {
     return null;
   }
@@ -215,8 +239,9 @@ export async function checkExposures(
   const origin = new URL(baseUrl).origin;
   const probes = PROBES.filter((p) => !p.stacks || p.stacks.some((s) => stack.includes(s)));
   const own = scripts.filter((s) => new URL(s).origin === origin);
-  if (own.length && JS_STACKS.some((s) => stack.includes(s))) probes.push(sourceMapProbe(own));
-  return mapLimit(probes, 4, async (probe): Promise<Exposure> => {
+  const jsSite = own.length > 0 && JS_STACKS.some((s) => stack.includes(s));
+  if (jsSite) probes.push(sourceMapProbe(own));
+  const files = mapLimit(probes, 4, async (probe): Promise<Exposure> => {
     let reachable = false;
     for (const path of probe.paths) {
       const res = await probePath(fetcher, origin + path);
@@ -227,4 +252,6 @@ export async function checkExposures(
     }
     return { id: probe.id, title: probe.title, severity: probe.severity, status: reachable ? 'ok' : 'unknown', url: origin + probe.paths[0] };
   });
+  const [exposures, secrets] = await Promise.all([files, jsSite ? checkSecrets(fetcher, own) : []]);
+  return [...exposures, ...secrets];
 }
