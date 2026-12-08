@@ -22,3 +22,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # L'interface (fichiers .vue) n'est couverte ni par tsc ni par les tests : la compiler attrape ses erreurs.
+      - name: Compilation de l'interface
+        run: npx nuxt build web
