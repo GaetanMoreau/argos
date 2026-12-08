@@ -23,7 +23,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 
 **Failles et fins de support**
 - Croise chaque version installée avec [OSV](https://osv.dev) (npm, Packagist) et [WPVulnerability](https://www.wpvulnerability.net) (cœur, plugins et thèmes WordPress).
-- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, React, Next.js, Angular, Svelte, Vue à la majeure ; statut officiel du cœur WordPress).
+- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, React, Next.js, Angular, Svelte, Vue à la majeure ; statut officiel du cœur WordPress).
 - Pour chaque faille : sévérité, version corrigée, lien vers l'avis de sécurité. Une faille peut être ignorée avec une justification.
 
 **Site en ligne**

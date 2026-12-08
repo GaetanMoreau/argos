@@ -124,3 +124,19 @@ describe('indicateurs configuration et dépendances', () => {
     expect(overview(db).clients[0].sites[0].indicators).toEqual({ config: 'unknown', deps: 'unknown' });
   });
 });
+
+describe('tri des failles', () => {
+  it('EPSS départage à sévérité égale, sans passer devant KEV ni une sévérité plus haute', () => {
+    const { db, siteId } = siteWith([
+      { vuln: { ...osv('HIGH-BAS', 'high'), epss: 0.001, epssPercentile: 0.2 } },
+      { vuln: { ...osv('MEDIUM-HAUT', 'medium'), epss: 0.9, epssPercentile: 0.999 } },
+      { vuln: osv('HIGH-SANS', 'high') },
+      { vuln: { ...osv('HIGH-HAUT', 'high'), epss: 0.4, epssPercentile: 0.98 } },
+      { vuln: osv('KEV', 'low', true) },
+      { vuln: { ...osv('CRITICAL', 'critical'), epss: 0.0001, epssPercentile: 0.01 } },
+    ]);
+    const detail = siteDetail(db, siteId)!;
+    expect(detail.findings.map((f) => f.vulnId)).toEqual(['KEV', 'CRITICAL', 'HIGH-HAUT', 'HIGH-BAS', 'HIGH-SANS', 'MEDIUM-HAUT']);
+    expect(detail.findings.find((f) => f.vulnId === 'HIGH-HAUT')).toMatchObject({ epss: 0.4, epssPercentile: 0.98 });
+  });
+});

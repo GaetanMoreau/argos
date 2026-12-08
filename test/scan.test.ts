@@ -94,6 +94,30 @@ describe('scanSite', () => {
     expect(db.select().from(vulnerabilities).where(eq(vulnerabilities.id, 'GHSA-1')).get()?.isKev).toBe(true);
   });
 
+  it('score EPSS via les alias CVE : enregistré, conservé si FIRST ne répond pas, effacé s’il disparaît', async () => {
+    const osv = fakeOsv({ 'nuxt@3.10.0': ['GHSA-1'] });
+    const withEpss = (first: () => Response) =>
+      (async (url: string, init?: RequestInit) => {
+        if (url.includes('api.first.org')) return first();
+        const res = await osv(url, init);
+        if (!url.includes('/vulns/')) return res;
+        return new Response(JSON.stringify({ ...(await res.json()), aliases: ['CVE-2024-1'] }));
+      }) as Fetch;
+    const epss = () => db.select().from(vulnerabilities).where(eq(vulnerabilities.id, 'GHSA-1')).get();
+    writeProject(dir, '3.10.0');
+
+    await scanSite(db, site, { fetcher: withEpss(() => new Response(JSON.stringify({ data: [{ cve: 'CVE-2024-1', epss: '0.42', percentile: '0.991' }] }))) });
+    expect(epss()).toMatchObject({ epss: 0.42, epssPercentile: 0.991 });
+
+    db.delete(httpCache).run();
+    await scanSite(db, site, { fetcher: withEpss(() => new Response('indisponible', { status: 503 })) });
+    expect(epss()).toMatchObject({ epss: 0.42, epssPercentile: 0.991 });
+
+    db.delete(httpCache).run();
+    await scanSite(db, site, { fetcher: withEpss(() => new Response(JSON.stringify({ data: [] }))) });
+    expect(epss()).toMatchObject({ epss: null, epssPercentile: null });
+  });
+
   it('enregistre si la faille touche une dépendance directe (une des versions regroupées suffit)', async () => {
     const fetcher = fakeOsv({ 'nuxt@3.10.0': ['GHSA-1'], 'h3@1.0.0': ['GHSA-2'], 'ufo@1.0.0': ['GHSA-3'], 'ufo@2.0.0': ['GHSA-3'] });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^3', ufo: '^2' } }));

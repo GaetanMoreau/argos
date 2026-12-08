@@ -242,6 +242,8 @@ const findingColumns = {
   summary: vulnerabilities.summary,
   severity: vulnerabilities.severity,
   isKev: vulnerabilities.isKev,
+  epss: vulnerabilities.epss,
+  epssPercentile: vulnerabilities.epssPercentile,
   url: vulnerabilities.url,
 };
 
@@ -271,7 +273,8 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
       ),
     )
     // Fins de support et statut du cœur en tête : ils résument l'action à mener mieux qu'une faille isolée.
-    .orderBy(findings.isDev, desc(vulnerabilities.isKev), SEVERITY_ORDER, desc(LIFECYCLE), sites.name, findings.componentName)
+    // À sévérité égale, l'EPSS départage ; sans score (NULL), la faille vient après.
+    .orderBy(findings.isDev, desc(vulnerabilities.isKev), SEVERITY_ORDER, desc(LIFECYCLE), desc(vulnerabilities.epss), sites.name, findings.componentName)
     .all()
     .map((f) => ({
       ...f,

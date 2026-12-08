@@ -14,6 +14,7 @@ import { WEB_CHECKS, webMatches } from './web/findings.ts';
 import type { Fetch } from './http.ts';
 import { dedupe, type Component, type Match } from './types.ts';
 import { queryEndOfLife, queryWordPressCore } from './vulns/eol.ts';
+import { cvesOf, epssOf, loadEpss } from './vulns/epss.ts';
 import { loadKev } from './vulns/kev.ts';
 import { queryOsv } from './vulns/osv.ts';
 import { queryWpVulnerability } from './vulns/wpvulnerability.ts';
@@ -116,6 +117,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       : [];
 
     const kev = await loadKev(db, fetcher);
+    const epss = await loadEpss(db, fetcher, matches.flatMap(({ vulnerability: v }) => cvesOf(v.id, v.aliases)));
     const now = new Date();
 
     // Dépendance npm indirecte avec un correctif : une simple mise à jour du lockfile suffit-elle ?
@@ -141,9 +143,12 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
         const row = { ...v, aliases: v.aliases.join(',') };
         // Sans flux KEV disponible, on conserve la valeur connue.
         const kevFlag = kev ? { isKev: [v.id, ...v.aliases].some((id) => kev.has(id)) } : {};
+        // Idem pour EPSS : une CVE dont le lot a échoué garde son score ; interrogée sans score publié, il est effacé.
+        const score = epssOf(cvesOf(v.id, v.aliases), epss);
+        const epssCols = score === undefined ? {} : { epss: score?.score ?? null, epssPercentile: score?.percentile ?? null };
         tx.insert(vulnerabilities)
-          .values({ ...row, ...kevFlag })
-          .onConflictDoUpdate({ target: vulnerabilities.id, set: { ...row, ...kevFlag } })
+          .values({ ...row, ...kevFlag, ...epssCols })
+          .onConflictDoUpdate({ target: vulnerabilities.id, set: { ...row, ...kevFlag, ...epssCols } })
           .run();
       }
 

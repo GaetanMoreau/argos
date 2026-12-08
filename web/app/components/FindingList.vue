@@ -135,7 +135,7 @@ async function update(id: number, status: 'open' | 'ignored') {
       <ul class="items">
         <li v-for="f in visible(group.key, group.items)" :key="f.id" class="item" :class="{ dim: f.status !== 'open' }">
           <div class="row">
-            <SeverityTag :severity="f.severity" :kev="f.isKev" class="sev" />
+            <SeverityTag :severity="f.severity" :kev="f.isKev" :epss="f.epss" :epss-percentile="f.epssPercentile" class="sev" />
             <div class="body">
               <div v-if="!grouped" class="where small">
                 <NuxtLink :to="`/sites/${f.siteId}`" class="site">{{ f.siteName }}</NuxtLink>

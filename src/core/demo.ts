@@ -27,6 +27,8 @@ interface DemoVuln {
   source?: string;
   isKev?: boolean;
   aliases?: string[];
+  epss?: number;
+  epssPercentile?: number;
 }
 
 interface DemoFinding {
@@ -213,14 +215,17 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             ecosystem: 'npm',
             component: 'markdown-parseur',
             version: '1.4.2',
-            vuln: v('DEMO-2026-0142', 'high', 'Déni de service par expression régulière sur les listes imbriquées'),
+            vuln: v('DEMO-2026-0142', 'high', 'Déni de service par expression régulière sur les listes imbriquées', {
+              epss: 0.27,
+              epssPercentile: 0.97,
+            }),
             daysAgo: 6,
           },
           {
             ecosystem: 'npm',
             component: 'url-outils',
             version: '0.9.1',
-            vuln: v('DEMO-2026-0150', 'medium', 'Analyse incorrecte des URL contenant des antislashs'),
+            vuln: v('DEMO-2026-0150', 'medium', 'Analyse incorrecte des URL contenant des antislashs', { epss: 0.004, epssPercentile: 0.45 }),
             daysAgo: 3,
           },
           {
@@ -351,6 +356,8 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             vuln: v('DEMO-2026-0077', 'critical', 'Envoi de fichiers sans authentification : prise de contrôle du site', {
               source: 'wpvulnerability',
               isKev: true,
+              epss: 0.94,
+              epssPercentile: 0.999,
             }),
             fixedIn: '5.2.0',
             direct: true,
@@ -432,7 +439,10 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             ecosystem: 'npm',
             component: 'date-format',
             version: '2.1.0',
-            vuln: v('DEMO-2026-0158', 'medium', 'Fuseau horaire ignoré lors de la lecture de certaines dates'),
+            vuln: v('DEMO-2026-0158', 'medium', 'Fuseau horaire ignoré lors de la lecture de certaines dates', {
+              epss: 0.031,
+              epssPercentile: 0.86,
+            }),
             fixedIn: '2.1.3',
             fixPath: { by: 'update', manager: 'npm' },
             daysAgo: 2,
@@ -636,6 +646,8 @@ export async function seedDemo(db: Db, now = Date.now()) {
         summary: vuln.summary,
         severity: vuln.severity,
         isKev: vuln.isKev ?? false,
+        epss: vuln.epss ?? null,
+        epssPercentile: vuln.epssPercentile ?? null,
         url: null,
       })
       .onConflictDoNothing()

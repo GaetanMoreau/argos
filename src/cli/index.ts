@@ -16,6 +16,7 @@ import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { install, isLoaded, logPath, plistPath, uninstall } from '../core/schedule.ts';
 import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
+import { formatEpss } from '../core/vulns/epss.ts';
 import { table } from './table.ts';
 
 // Ouverte au premier usage : `argos demo` et `argos serve --demo` ne doivent pas créer la base réelle.
@@ -383,6 +384,7 @@ program
       site: f.siteName,
       severity: f.severity,
       kev: f.isKev ? 'KEV' : '',
+      epss: f.epss == null ? '' : formatEpss(f.epss),
       package: `${f.component}@${f.version}`,
       priorite: PRIORITY_LABELS[f.priority],
       fixedIn: f.fixedIn,

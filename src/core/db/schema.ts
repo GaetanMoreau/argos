@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(unixepoch())`;
 
@@ -57,6 +57,9 @@ export const vulnerabilities = sqliteTable('vulnerability', {
   severity: text({ enum: ['critical', 'high', 'medium', 'low', 'unknown'] }).notNull(),
   cvss: text(), // vecteur CVSS brut
   isKev: integer('is_kev', { mode: 'boolean' }).notNull().default(false),
+  /** Score EPSS (FIRST) entre 0 et 1, et son percentile ; `null` sans CVE ou sans score publié. */
+  epss: real(),
+  epssPercentile: real('epss_percentile'),
   url: text(),
 });
 

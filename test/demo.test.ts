@@ -48,6 +48,7 @@ describe('base de démonstration', () => {
     expect(ids.some((id) => id.startsWith('EOL-'))).toBe(true);
     expect(ids.some((id) => id.startsWith('WP-CLOSED-'))).toBe(true);
     expect(db.select().from(vulnerabilities).all().some((v) => v.isKev)).toBe(true);
+    expect(db.select().from(vulnerabilities).all().some((v) => v.epss != null && v.epss >= 0.1)).toBe(true);
     const paths = rows.flatMap((f) => (f.fixPath ? [JSON.parse(f.fixPath).by] : []));
     expect(new Set(paths)).toEqual(new Set(['update', 'parent']));
     expect(rows.some((f) => f.status === 'ignored' && f.note)).toBe(true);
