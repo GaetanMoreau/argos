@@ -171,7 +171,7 @@ async function removeSite() {
       <div class="title">
         <h1>{{ data.site.name }}</h1>
         <span class="stack">
-          <span v-for="s in data.site.stack" :key="s" class="tag">{{ STACK_LABELS[s] ?? s }}</span>
+          <span v-for="label in stackLabels(data.site.stack, data.site.framework)" :key="label" class="tag">{{ label }}</span>
         </span>
       </div>
       <div class="head-actions">

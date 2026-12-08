@@ -75,6 +75,8 @@ interface DemoSite {
   url?: string;
   hosting?: string;
   stack: string[];
+  /** Frameworks d'un projet JavaScript (voir `detectFrameworks`). */
+  framework?: string[];
   /** Le scan échoue : seul le message d'erreur est enregistré. */
   error?: string;
   components?: DemoComponent[];
@@ -399,6 +401,104 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
     ],
   },
   {
+    client: 'Studio Nord',
+    sites: [
+      {
+        name: 'Réservations',
+        path: `${DEMO_ROOT}/studio-nord/reservations`,
+        url: 'https://reservations.studio-nord.example',
+        hosting: 'Hébergement statique',
+        stack: ['javascript'],
+        framework: ['react'],
+        components: [
+          { ecosystem: 'npm', name: 'react', version: '17.0.2', latest: '19.2.1', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'react-dom', version: '17.0.2', latest: '19.2.1', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'calendrier-ui', version: '3.2.0', latest: '3.4.1', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'date-format', version: '2.1.0', source: 'lockfile' },
+          { ecosystem: 'npm', name: 'vite', version: '7.1.4', latest: '7.1.4', isDev: true, direct: true, source: 'lockfile' },
+          { ecosystem: 'runtime', name: 'nodejs', version: '22', source: 'file' },
+        ],
+        findings: [
+          {
+            ecosystem: 'npm',
+            component: 'react',
+            version: '17.0.2',
+            vuln: v('EOL-react-17', 'high', "React 17 n'est plus maintenu", { source: 'endoflife' }),
+            fixedIn: '19.2.1',
+            direct: true,
+            daysAgo: 30,
+          },
+          {
+            ecosystem: 'npm',
+            component: 'date-format',
+            version: '2.1.0',
+            vuln: v('DEMO-2026-0158', 'medium', 'Fuseau horaire ignoré lors de la lecture de certaines dates'),
+            fixedIn: '2.1.3',
+            fixPath: { by: 'update', manager: 'npm' },
+            daysAgo: 2,
+          },
+        ],
+        web: {
+          headers: { ...GOOD_HEADERS, 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'" },
+          html: '<!doctype html><html><head><script type="module" crossorigin src="/assets/index-4f2a9c.js"></script></head><body><div id="root"></div></body></html>',
+          redirect: true,
+          certDays: 60,
+          issuer: "Let's Encrypt",
+          exposed: {
+            '/assets/index-4f2a9c.js.map': '{"version":3,"file":"index-4f2a9c.js","sources":["../../src/main.tsx","../../src/Reservation.tsx"],"mappings":"AAAA"}',
+          },
+          domainDays: 220,
+          email: MAIL_OK,
+        },
+        perf: { performance: 86, accessibility: 95, bestPractices: 100, seo: 92 },
+      },
+      {
+        name: 'Magazine',
+        path: `${DEMO_ROOT}/studio-nord/magazine`,
+        url: 'https://magazine.studio-nord.example',
+        hosting: 'Hébergeur Node',
+        stack: ['javascript'],
+        framework: ['next'],
+        components: [
+          { ecosystem: 'npm', name: 'next', version: '16.0.4', latest: '16.1.0', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'react', version: '19.2.0', latest: '19.2.1', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'react-dom', version: '19.2.0', latest: '19.2.1', direct: true, source: 'lockfile' },
+          { ecosystem: 'npm', name: 'image-redim', version: '0.6.1', source: 'lockfile' },
+          { ecosystem: 'runtime', name: 'nodejs', version: '24', source: 'file' },
+        ],
+        findings: [
+          {
+            ecosystem: 'npm',
+            component: 'image-redim',
+            version: '0.6.1',
+            vuln: v('DEMO-2026-0161', 'low', 'Consommation mémoire excessive sur des images très grandes'),
+            daysAgo: 9,
+          },
+          {
+            ecosystem: 'npm',
+            component: 'next',
+            version: '16.0.1',
+            vuln: v('DEMO-2026-0149', 'high', 'Contournement du middleware par un en-tête interne'),
+            fixedIn: '16.0.3',
+            direct: true,
+            status: 'fixed',
+            daysAgo: 10,
+          },
+        ],
+        web: {
+          headers: { ...GOOD_HEADERS, 'x-powered-by': 'Next.js' },
+          html: '<!doctype html><html><head><script src="/_next/static/chunks/main-app-8d1e.js" async></script></head><body><script id="__NEXT_DATA__" type="application/json">{}</script></body></html>',
+          redirect: true,
+          certDays: 75,
+          issuer: "Let's Encrypt",
+          domainDays: 500,
+          email: MAIL_OK,
+        },
+        perf: { performance: 94, accessibility: 98, bestPractices: 100, seo: 100 },
+      },
+    ],
+  },
+  {
     client: 'Projets perso',
     sites: [
       {
@@ -477,7 +577,7 @@ async function demoReport(site: DemoSite, now: number): Promise<HttpReport> {
   return {
     ...report,
     checkedAt: new Date(now).toISOString(),
-    exposures: await checkExposures(site.url!, site.stack, fetcher),
+    exposures: await checkExposures(site.url!, site.stack, fetcher, report.scripts),
     domain,
     email: web.email,
   };
@@ -546,7 +646,7 @@ export async function seedDemo(db: Db, now = Date.now()) {
     for (const s of group.sites) {
       const site = db
         .insert(sites)
-        .values({ clientId: client.id, name: s.name, path: s.path, url: s.url ?? null, hosting: s.hosting ?? null, stack: s.stack.join(',') })
+        .values({ clientId: client.id, name: s.name, path: s.path, url: s.url ?? null, hosting: s.hosting ?? null, stack: s.stack.join(','), framework: s.framework?.join(',') ?? null })
         .returning()
         .get();
 

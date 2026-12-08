@@ -40,11 +40,7 @@ export const SEVERITY_LABELS: Record<string, string> = {
   unknown: 'Non évaluée',
 };
 
-export const STACK_LABELS: Record<string, string> = {
-  wordpress: 'WordPress',
-  kirby: 'Kirby',
-  nuxt: 'Nuxt',
-};
+export { STACK_LABELS, stackLabels } from '../../../src/core/frameworks.ts';
 
 export const ECOSYSTEM_LABELS: Record<string, string> = {
   npm: 'npm',

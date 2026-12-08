@@ -148,7 +148,7 @@ const stats = computed(() => {
                 </td>
                 <td class="hide-sm">
                   <span class="stack">
-                    <span v-for="s in site.stack" :key="s" class="tag">{{ STACK_LABELS[s] ?? s }}</span>
+                    <span v-for="label in stackLabels(site.stack, site.framework)" :key="label" class="tag">{{ label }}</span>
                   </span>
                 </td>
                 <td class="hide-sm num">

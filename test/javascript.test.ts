@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectAdapters } from '../src/core/adapters/index.ts';
 import { javascript } from '../src/core/adapters/javascript.ts';
-import { detectFrameworks, frameworkLabel } from '../src/core/frameworks.ts';
+import { detectFrameworks, frameworkLabel, stackLabels } from '../src/core/frameworks.ts';
 import { discoverSites } from '../src/core/sites.ts';
 
 const lock = (packages: Record<string, string> = {}) =>
@@ -52,6 +52,13 @@ describe('detectFrameworks', () => {
     expect(frameworkLabel(['next'])).toBe('Next.js');
     expect(frameworkLabel(['astro', 'react'])).toBe('Astro + React');
     expect(frameworkLabel([])).toBeNull();
+  });
+
+  it('étiquettes de stack : le framework précise un projet JavaScript', () => {
+    expect(stackLabels(['javascript'], ['next'])).toEqual(['JavaScript · Next.js']);
+    expect(stackLabels(['javascript'], ['astro', 'react'])).toEqual(['JavaScript · Astro + React']);
+    expect(stackLabels(['javascript'], [])).toEqual(['JavaScript']);
+    expect(stackLabels(['kirby', 'nuxt'], [])).toEqual(['Kirby', 'Nuxt']);
   });
 });
 

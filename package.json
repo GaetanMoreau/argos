@@ -1,7 +1,7 @@
 {
   "name": "argos",
   "version": "1.0.0",
-  "description": "Inventaire et veille de sécurité locale de sites web (WordPress, Kirby, Nuxt)",
+  "description": "Inventaire et veille de sécurité locale de sites web (WordPress, Kirby, Nuxt et tout projet JavaScript (React, Next.js, Vue, Svelte, Astro…))",
   "license": "MIT",
   "scripts": {
     "argos": "node src/cli/index.ts",

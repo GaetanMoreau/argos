@@ -64,6 +64,16 @@ describe('base de démonstration', () => {
     expect(siteMaintenanceReport(db, site.id, 30, NOW)!.site.fixed.total).toBeGreaterThan(0);
   });
 
+  it('projets JavaScript : React et Next.js affichés, source map exposée détectée par le vrai code', async () => {
+    const { db } = await demo();
+    const all = overview(db).clients.flatMap((c) => c.sites);
+    const frameworks = all.filter((s) => s.stack.includes('javascript')).map((s) => s.framework);
+    expect(frameworks).toEqual(expect.arrayContaining([['react'], ['next']]));
+    const ids = db.select().from(findings).all().map((f) => f.vulnerabilityId);
+    expect(ids).toContain('EXPOSED-SOURCEMAP');
+    expect(ids).toContain('EOL-react-17');
+  });
+
   it('données fictives seulement : domaines réservés .example, chemins inexistants', async () => {
     const { db } = await demo();
     for (const s of db.select().from(sites).all()) {

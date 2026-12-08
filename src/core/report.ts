@@ -1,4 +1,5 @@
 import type { Db } from './db/index.ts';
+import { frameworkLabel, frameworkPackage } from './frameworks.ts';
 import { siteDetail } from './queries.ts';
 import { updateLag } from './version.ts';
 
@@ -13,6 +14,7 @@ const STACK_NAMES: Record<string, [string, string, string]> = {
   wordpress: ['WordPress', 'wp-core', 'wordpress'],
   kirby: ['Kirby', 'packagist', 'getkirby/cms'],
   nuxt: ['Nuxt', 'npm', 'nuxt'],
+  javascript: ['JavaScript', '', ''],
 };
 
 const isLifecycle = (f: Finding) => /^(EOL-|WP-CORE-)/.test(f.vulnId);
@@ -70,11 +72,16 @@ function siteReport(d: Detail, since: number) {
   const open = d.findings.filter((f) => f.status === 'open' && !f.isDev && f.priority !== 'waiting');
   const watched = d.findings.filter((f) => f.status === 'open' && f.priority === 'waiting');
   const fixed = d.findings.filter((f) => f.status === 'fixed' && !f.isDev && Date.parse(f.lastSeenAt) >= since);
-  const technologies = d.site.stack.map((s) => {
-    const [label, ecosystem, name] = STACK_NAMES[s] ?? [s, '', ''];
+  const withVersion = (label: string, ecosystem: string, name: string) => {
     const version = d.components.find((c) => c.ecosystem === ecosystem && c.name === name)?.version;
     return version ? `${label} ${version}` : label;
-  });
+  };
+  // Un projet JavaScript se présente au client par ses frameworks (« Next.js 15.1.0 »), pas par « JavaScript ».
+  const technologies = d.site.stack.flatMap((s) =>
+    s === 'javascript' && d.site.framework.length
+      ? d.site.framework.map((id) => withVersion(frameworkLabel([id])!, 'npm', frameworkPackage(id) ?? id))
+      : [withVersion(...(STACK_NAMES[s] ?? [s, '', '']))],
+  );
   const updates = d.components.filter((c) => c.direct && updateLag(c.version, c.latest));
   const status = d.site.status === 'critical' ? 'action' : d.site.status === 'warning' ? 'watch' : d.site.status === 'ok' ? 'healthy' : 'unknown';
 

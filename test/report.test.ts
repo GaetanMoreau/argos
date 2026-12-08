@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
-import { findings, scans, vulnerabilities } from '../src/core/db/schema.ts';
+import { eq } from 'drizzle-orm';
+import { components, findings, scans, sites, vulnerabilities } from '../src/core/db/schema.ts';
 import { siteMaintenanceReport } from '../src/core/report.ts';
 import { createClient, createSite } from '../src/core/sites.ts';
 
@@ -116,5 +117,23 @@ describe('siteMaintenanceReport', () => {
     expect(r.site.fixed).toEqual({ total: 1, items: [{ component: 'Kirby', summary: 'RCE', severity: 'high' }] });
     expect(siteMaintenanceReport(db, siteId, 90, NOW)!.site.fixed.total).toBe(2);
     expect(siteMaintenanceReport(db, 999)).toBeNull();
+  });
+
+  it('technologies d’un projet JavaScript : ses frameworks avec leur version', async () => {
+    const { db, siteId } = await setup(
+      [{ id: 'GHSA-1', severity: 'low', summary: 'ancienne' }],
+      [{ vulnId: 'GHSA-1', component: 'gsap', ecosystem: 'npm', status: 'fixed', lastSeen: daysAgo(60) }],
+    );
+    const scan = db.insert(scans).values({ siteId, status: 'ok' }).returning().get();
+    db.insert(components)
+      .values([
+        { scanId: scan.id, ecosystem: 'npm', name: 'astro', version: '5.2.0', isDev: false, source: 'lockfile' },
+        { scanId: scan.id, ecosystem: 'npm', name: 'react', version: '19.1.0', isDev: false, source: 'lockfile' },
+      ])
+      .run();
+    db.update(sites).set({ stack: 'javascript', framework: 'astro,react' }).where(eq(sites.id, siteId)).run();
+    expect(siteMaintenanceReport(db, siteId, 30, NOW)!.site.technologies).toEqual(['Astro 5.2.0', 'React 19.1.0']);
+    db.update(sites).set({ framework: null }).where(eq(sites.id, siteId)).run();
+    expect(siteMaintenanceReport(db, siteId, 30, NOW)!.site.technologies).toEqual(['JavaScript']);
   });
 });

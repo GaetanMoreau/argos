@@ -40,3 +40,22 @@ const LABELS = Object.fromEntries(FRAMEWORKS.map((f) => [f.id, f.label]));
 export function frameworkLabel(ids: string[]): string | null {
   return ids.length ? ids.map((id) => LABELS[id] ?? id).join(' + ') : null;
 }
+
+/** Paquet npm qui porte la version du framework (`next` pour Next.js). */
+export const frameworkPackage = (id: string): string | null => FRAMEWORKS.find((f) => f.id === id)?.pkg ?? null;
+
+export const STACK_LABELS: Record<string, string> = {
+  wordpress: 'WordPress',
+  kirby: 'Kirby',
+  nuxt: 'Nuxt',
+  javascript: 'JavaScript',
+};
+
+/** Étiquettes de stack affichées : un projet JavaScript est précisé par ses frameworks (« JavaScript · Next.js »). */
+export function stackLabels(stack: string[], framework: string[]): string[] {
+  return stack.map((s) => {
+    const label = STACK_LABELS[s] ?? s;
+    const fw = s === 'javascript' ? frameworkLabel(framework) : null;
+    return fw ? `${label} · ${fw}` : label;
+  });
+}
