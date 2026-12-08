@@ -1,5 +1,7 @@
 # Argos
 
+[![CI](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml) [![Sécurité](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml)
+
 Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby, Nuxt) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
 
 Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.

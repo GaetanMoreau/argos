@@ -26,6 +26,8 @@ async function readHeaders(path: string, fields: string[]): Promise<Record<strin
     const text = buffer.toString('utf8', 0, bytesRead).replace(/\r/g, '\n');
     const out: Record<string, string> = {};
     for (const field of fields) {
+      // `field` vient toujours d'une liste écrite en dur ('Plugin Name', 'Version'), jamais d'une saisie.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       const m = text.match(new RegExp(`^(?:[ \\t]*<\\?php)?[ \\t/*#@]*${field}:(.*)$`, 'mi'));
       const value = m?.[1].replace(/\s*(?:\*\/|\?>).*/, '').trim();
       if (value) out[field] = value;

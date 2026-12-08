@@ -38,6 +38,9 @@ const HEADERS = { 'user-agent': USER_AGENT, accept: 'text/html,*/*' };
 /** Certificat présenté par le serveur, lu même s'il est invalide. */
 const readCert: CertReader = (host, port = 443) =>
   new Promise((resolve, reject) => {
+    // Sans vérification pour pouvoir lire un certificat invalide et le signaler ; rien n'est envoyé sur cette connexion
+    // et sa validité est contrôlée juste après (`socket.authorized`).
+    // nosemgrep: problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification
     const socket = connect({ host, port, servername: host, rejectUnauthorized: false, timeout: TIMEOUT }, () => {
       const cert = socket.getPeerCertificate();
       socket.end();
