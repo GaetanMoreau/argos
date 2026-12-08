@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { detectAdapters } from './adapters/index.ts';
 import type { Db } from './db/index.ts';
 import { clients, findings, httpChecks, pagespeedRuns, scans, sites } from './db/schema.ts';
+import { locateNpmLockfile, npmWorkspaces } from './lockfiles/npm.ts';
 
 /** Erreur de saisie : le message est destiné à l'utilisateur. */
 export class InputError extends Error {}
@@ -31,6 +32,41 @@ export function createClient(db: Db, name: string) {
   return row;
 }
 
+/** Nom par défaut : celui du dossier, préfixé par le monorepo pour un workspace (« Odyssée - app »). */
+export async function defaultSiteName(path: string): Promise<string> {
+  const lock = await locateNpmLockfile(path).catch(() => null);
+  return lock?.workspace ? `${basename(lock.root)} - ${basename(path)}` : basename(path);
+}
+
+/** Workspaces d'un monorepo dont la stack est reconnue : chacun devient un site à part. */
+async function workspaceSites(dir: string): Promise<{ path: string; stack: string[] }[]> {
+  const out = [];
+  for (const path of await npmWorkspaces(dir).catch(() => [])) {
+    const stack = isDir(path) ? (await detectAdapters(path)).map((a) => a.id) : [];
+    if (stack.length) out.push({ path, stack });
+  }
+  return out;
+}
+
+/**
+ * Sites contenus dans un dossier : lui-même s'il en est un, sinon les workspaces de son monorepo, sinon ses
+ * sous-dossiers (et les workspaces des monorepos qu'il contient).
+ */
+export async function discoverSites(dir: string): Promise<{ path: string; stack: string[] }[]> {
+  const stack = (await detectAdapters(dir)).map((a) => a.id);
+  if (stack.length) return [{ path: dir, stack }];
+  const workspaces = await workspaceSites(dir);
+  if (workspaces.length) return workspaces;
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const path = join(dir, entry.name);
+    const sub = (await detectAdapters(path)).map((a) => a.id);
+    out.push(...(sub.length ? [{ path, stack: sub }] : await workspaceSites(path)));
+  }
+  return out;
+}
+
 /** État d'un dossier candidat : existe-t-il, quelle stack, est-il déjà suivi, et ses sous-dossiers (pour l'autocomplétion). */
 export async function inspectPath(db: Db, input: string) {
   const path = expandPath(input);
@@ -45,12 +81,17 @@ export async function inspectPath(db: Db, input: string) {
         .slice(0, 30)
         .map((e) => join(base, e.name))
     : [];
+  const stack = exists ? (await detectAdapters(path)).map((a) => a.id) : [];
+  const known = new Set(db.select({ path: sites.path }).from(sites).all().map((s) => s.path));
   return {
     path,
     exists,
-    stack: exists ? (await detectAdapters(path)).map((a) => a.id) : [],
-    registered: Boolean(db.select({ id: sites.id }).from(sites).where(eq(sites.path, path)).get()),
+    stack,
+    registered: known.has(path),
     suggestions,
+    defaultName: exists ? await defaultSiteName(path) : basename(path),
+    // Racine d'un monorepo : ses projets, à ajouter un par un.
+    workspaces: exists && !stack.length ? (await workspaceSites(path)).map((w) => ({ ...w, registered: known.has(w.path) })) : [],
   };
 }
 
@@ -130,7 +171,7 @@ export async function createSite(db: Db, input: NewSite) {
     .values({
       clientId: input.clientId,
       path,
-      name: input.name?.trim() || basename(path),
+      name: input.name?.trim() || (await defaultSiteName(path)),
       url,
       hosting: input.hosting?.trim() || null,
       stack: stack.join(','),

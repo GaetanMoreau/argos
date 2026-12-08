@@ -4,7 +4,6 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Command } from 'commander';
 import { eq, sql } from 'drizzle-orm';
-import { detectAdapters } from '../core/adapters/index.ts';
 import { dbPath, openDb, root } from '../core/db/index.ts';
 import { clients, sites } from '../core/db/schema.ts';
 import { buildReport, sendReport } from '../core/notify.ts';
@@ -13,7 +12,7 @@ import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResul
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { install, isLoaded, logPath, plistPath, uninstall } from '../core/schedule.ts';
-import { createClient, createSite, deleteSite, InputError, updateSite } from '../core/sites.ts';
+import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { table } from './table.ts';
 
@@ -107,19 +106,9 @@ site
     const root = resolve(dir);
     if (!existsSync(root)) fail(`Dossier introuvable : ${root}`);
     const known = new Set(db.select({ path: sites.path }).from(sites).all().map((s) => s.path));
-    const isSite = (await detectAdapters(root)).length > 0;
-    if (isSite && known.has(root)) return console.log(`Déjà enregistré : ${root}`);
-    const candidates = isSite
-      ? [root]
-      : readdirSync(root)
-        .filter((n) => !n.startsWith('.') && n !== 'node_modules')
-        .map((n) => join(root, n))
-        .filter((p) => statSync(p).isDirectory() && !known.has(p));
-    const found: { path: string; stack: string }[] = [];
-    for (const path of candidates) {
-      const stack = (await detectAdapters(path)).map((a) => a.id);
-      if (stack.length) found.push({ path, stack: stack.join(',') });
-    }
+    const all = await discoverSites(root);
+    if (all.length === 1 && all[0].path === root && known.has(root)) return console.log(`Déjà enregistré : ${root}`);
+    const found = all.filter((s) => !known.has(s.path)).map((s) => ({ path: s.path, stack: s.stack.join(',') }));
     if (!found.length) return console.log('Aucun nouveau site détecté.');
     if (!opts.client) {
       console.log(table(found));

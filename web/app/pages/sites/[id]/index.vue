@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { AlertCircle, ChevronRight, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { updateLag } from '../../../../../src/core/version.ts';
 
 const route = useRoute();
@@ -209,6 +209,17 @@ async function removeSite() {
         Analyse PageSpeed en cours…
       </NuxtLink>
     </p>
+
+    <div v-if="data.scans[0]?.status === 'error'" class="panel scan-failed" role="alert">
+      <AlertCircle :size="16" class="critical-text" aria-hidden="true" />
+      <div>
+        <p class="scan-failed-title">Le dernier scan a échoué ({{ formatDate(data.scans[0].at) }})</p>
+        <p class="small mono scan-failed-error">{{ data.scans[0].error || 'Erreur inconnue' }}</p>
+        <p v-if="data.scans.some((s) => s.status === 'ok')" class="small muted">
+          Les informations ci-dessous viennent du dernier scan réussi.
+        </p>
+      </div>
+    </div>
 
     <dl class="panel facts">
       <div>
@@ -485,6 +496,25 @@ async function removeSite() {
   display: flex;
   gap: 8px;
   flex: none;
+}
+.scan-failed {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-color: var(--critical);
+}
+.scan-failed > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.scan-failed-title {
+  font-weight: 600;
+}
+.scan-failed-error {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
 }
 .confirm {
   display: flex;

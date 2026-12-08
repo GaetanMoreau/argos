@@ -165,22 +165,28 @@ const stats = computed(() => {
                   <ScoreTag v-else :score="site.perfScore" />
                 </td>
                 <td>
-                  <span v-if="site.status === 'unknown'" class="subtle small">
-                    {{ site.lastScan?.status === 'error' ? 'Scan en erreur' : 'Pas encore scanné' }}
+                  <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="subtle small">
+                    Pas encore scanné
                   </span>
-                  <span v-else-if="site.counts.total === site.counts.dev" class="ok-text small">Rien à signaler</span>
-                  <span v-else class="todo">
-                    <span v-if="site.counts.kev" class="tag tag-kev">Exploitée</span>
-                    <span v-if="urgentCount(site.counts)" class="tag tag-critical">
-                      {{ plural(urgentCount(site.counts), 'urgente', 'urgentes') }}
+                  <div v-if="site.lastScan?.status === 'error'" class="scan-error small" :title="site.lastScan.error ?? ''">
+                    <span class="critical-text">{{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur' }}</span>
+                    <span v-if="site.lastScan.error" class="muted"> : {{ site.lastScan.error }}</span>
+                  </div>
+                  <template v-if="site.status !== 'unknown'">
+                    <span v-if="site.counts.total === site.counts.dev" class="ok-text small">Rien à signaler</span>
+                    <span v-else class="todo">
+                      <span v-if="site.counts.kev" class="tag tag-kev">Exploitée</span>
+                      <span v-if="urgentCount(site.counts)" class="tag tag-critical">
+                        {{ plural(urgentCount(site.counts), 'urgente', 'urgentes') }}
+                      </span>
+                      <span v-if="site.counts.lifecycle" class="tag tag-warning">Fin de support</span>
+                      <span v-if="site.counts.medium" class="tag tag-warning">{{ plural(site.counts.medium, 'moyenne', 'moyennes') }}</span>
+                      <span v-if="site.counts.low" class="tag">{{ plural(site.counts.low, 'faible', 'faibles') }}</span>
+                      <span v-if="site.counts.unknown" class="tag tag-unknown">
+                        {{ plural(site.counts.unknown, 'non évaluée', 'non évaluées') }}
+                      </span>
                     </span>
-                    <span v-if="site.counts.lifecycle" class="tag tag-warning">Fin de support</span>
-                    <span v-if="site.counts.medium" class="tag tag-warning">{{ plural(site.counts.medium, 'moyenne', 'moyennes') }}</span>
-                    <span v-if="site.counts.low" class="tag">{{ plural(site.counts.low, 'faible', 'faibles') }}</span>
-                    <span v-if="site.counts.unknown" class="tag tag-unknown">
-                      {{ plural(site.counts.unknown, 'non évaluée', 'non évaluées') }}
-                    </span>
-                  </span>
+                  </template>
                 </td>
                 <td class="num subtle small hide-sm">{{ fromNow(site.lastScan?.at) }}</td>
               </tr>
@@ -194,6 +200,14 @@ const stats = computed(() => {
 </template>
 
 <style scoped>
+.scan-error {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 36ch;
+  overflow-wrap: anywhere;
+}
 .head {
   display: flex;
   align-items: baseline;

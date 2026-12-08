@@ -23,6 +23,8 @@ interface Inspection {
   stack: string[];
   registered: boolean;
   suggestions: string[];
+  defaultName: string;
+  workspaces: { path: string; stack: string[]; registered: boolean }[];
 }
 const inspection = ref<Inspection | null>(null);
 const checking = ref(false);
@@ -55,7 +57,8 @@ async function pickFolder() {
   }
 }
 
-const folderName = computed(() => inspection.value?.path.split('/').filter(Boolean).at(-1) ?? '');
+const folderName = computed(() => inspection.value?.defaultName ?? '');
+const lastSegment = (p: string) => p.split('/').filter(Boolean).at(-1);
 const pathState = computed(() => {
   const i = inspection.value;
   if (!i || checking.value) return null;
@@ -65,6 +68,9 @@ const pathState = computed(() => {
   }
   if (!i.exists) return { tone: 'critical', text: 'Dossier introuvable' };
   if (i.registered) return { tone: 'critical', text: 'Ce dossier est déjà suivi' };
+  if (!i.stack.length && i.workspaces.length) {
+    return { tone: 'neutral', text: 'Monorepo : chaque projet est suivi comme un site à part. Choisissez-en un :' };
+  }
   if (!i.stack.length) {
     return { tone: 'warning', text: 'Aucune stack reconnue : Argos lit les projets Nuxt, Kirby et WordPress' };
   }
@@ -146,6 +152,20 @@ onMounted(() => document.getElementById('site-path')?.focus());
         <AlertCircle v-else :size="13" aria-hidden="true" />
         {{ pathState.text }}
       </p>
+      <div v-if="!checking && inspection?.workspaces.length" class="workspaces">
+        <button
+          v-for="w in inspection.workspaces"
+          :key="w.path"
+          type="button"
+          class="btn btn-sm"
+          :disabled="w.registered"
+          :title="w.registered ? 'Déjà suivi' : w.path"
+          @click="path = w.path"
+        >
+          {{ lastSegment(w.path) }}
+          <span class="subtle">{{ w.registered ? 'déjà suivi' : w.stack.map((s) => STACK_LABELS[s] ?? s).join(' + ') }}</span>
+        </button>
+      </div>
       <p v-else class="hint subtle">La copie locale du site : Argos y lit les versions installées.</p>
     </div>
 
@@ -192,6 +212,12 @@ onMounted(() => document.getElementById('site-path')?.focus());
 </template>
 
 <style scoped>
+.workspaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
