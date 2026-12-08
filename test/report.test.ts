@@ -89,6 +89,19 @@ describe('siteMaintenanceReport', () => {
     ]);
   });
 
+  it('faille sans correctif publié : ni prioritaire, ni recommandée', async () => {
+    const { db, siteId } = await setup(
+      [{ id: 'GHSA-1', severity: 'high', summary: 'RCE' }, { id: 'GHSA-2', severity: 'critical', summary: 'Sans correctif' }],
+      [
+        { vulnId: 'GHSA-1', component: 'getkirby/cms', fixedIn: '4.9.0' },
+        { vulnId: 'GHSA-2', component: 'league/commonmark' },
+      ],
+    );
+    const { site } = siteMaintenanceReport(db, siteId, 30, NOW)!;
+    expect(site.open.urgent).toBe(1);
+    expect(site.recommendations).toEqual(['Mettre à jour Kirby vers 4.9.0 : une faille de sécurité corrigée']);
+  });
+
   it('corrections : seulement celles de la période, noms parlants', async () => {
     const { db, siteId } = await setup(
       [{ id: 'GHSA-1', severity: 'high', summary: 'RCE' }, { id: 'GHSA-2', severity: 'low', summary: 'ancienne' }],

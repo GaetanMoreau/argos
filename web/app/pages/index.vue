@@ -20,7 +20,8 @@ useHead({ title: 'Sites · Argos' });
 
 const adding = ref(false);
 
-const urgentCount = (c: { critical: number; high: number }) => c.critical + c.high;
+/** Failles à traiter : celles sans correctif publié et les dépendances de dev n'en font pas partie. */
+const toHandle = (c: { urgent: number; action: number; info: number }) => c.urgent + c.action + c.info;
 
 // Les chiffres du résumé filtrent la liste des sites, comme dans Plausible.
 type Filter = 'all' | 'critical' | 'warning' | 'lifecycle' | 'unknown';
@@ -173,17 +174,25 @@ const stats = computed(() => {
                     <span v-if="site.lastScan.error" class="muted"> : {{ site.lastScan.error }}</span>
                   </div>
                   <template v-if="site.status !== 'unknown'">
-                    <span v-if="site.counts.total === site.counts.dev" class="ok-text small">Rien à signaler</span>
+                    <span v-if="!toHandle(site.counts)" class="todo">
+                      <span class="ok-text small">Rien à signaler</span>
+                      <span v-if="site.counts.waiting" class="subtle small" title="Failles connues sans correctif publié : surveillées">
+                        {{ site.counts.waiting }} en attente de correctif
+                      </span>
+                    </span>
                     <span v-else class="todo">
                       <span v-if="site.counts.kev" class="tag tag-kev">Exploitée</span>
-                      <span v-if="urgentCount(site.counts)" class="tag tag-critical">
-                        {{ plural(urgentCount(site.counts), 'urgente', 'urgentes') }}
+                      <span v-if="site.counts.urgent" class="tag tag-critical">
+                        {{ plural(site.counts.urgent, 'urgente', 'urgentes') }}
                       </span>
                       <span v-if="site.counts.lifecycle" class="tag tag-warning">Fin de support</span>
                       <span v-if="site.counts.medium" class="tag tag-warning">{{ plural(site.counts.medium, 'moyenne', 'moyennes') }}</span>
                       <span v-if="site.counts.low" class="tag">{{ plural(site.counts.low, 'faible', 'faibles') }}</span>
                       <span v-if="site.counts.unknown" class="tag tag-unknown">
                         {{ plural(site.counts.unknown, 'non évaluée', 'non évaluées') }}
+                      </span>
+                      <span v-if="site.counts.waiting" class="subtle small" title="Failles connues sans correctif publié : surveillées">
+                        {{ site.counts.waiting }} en attente de correctif
                       </span>
                     </span>
                   </template>

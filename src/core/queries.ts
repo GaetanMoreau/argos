@@ -6,12 +6,17 @@ import { clients, components, findings, httpChecks, scans, sites, vulnerabilitie
 import type { Severity } from './types.ts';
 import { updateLag } from './version.ts';
 import { lastPageSpeedScores, latestPageSpeed, type PageSpeedResult } from './pagespeed.ts';
+import { classifyFinding, type Priority } from './priority.ts';
 import type { HttpReport } from './web/check.ts';
 
-/** critical : faille high+ ou exploitée hors dev · warning : autre chose d'ouvert · ok : rien · unknown : jamais scanné ou en erreur. */
+/**
+ * critical : au moins une faille `urgent` · warning : au moins une `action` · ok : rien à faire (les failles `info`,
+ * `waiting` et `dev` ne colorent pas le site) · unknown : jamais scanné ou en erreur. Voir `classifyFinding`.
+ */
 type SiteStatus = 'critical' | 'warning' | 'ok' | 'unknown';
 
-interface SeverityCounts {
+/** Failles ouvertes d'un site. Les compteurs par sévérité, KEV et fin de support ne portent que sur les failles à traiter. */
+interface SeverityCounts extends Record<Priority, number> {
   critical: number;
   high: number;
   medium: number;
@@ -20,13 +25,17 @@ interface SeverityCounts {
   kev: number;
   /** Fins de support et cœur WordPress non sûr. */
   lifecycle: number;
-  dev: number;
+  /** Toutes les failles ouvertes, dev et en attente de correctif comprises. */
   total: number;
 }
 
 const emptyCounts = (): SeverityCounts => ({
-  critical: 0, high: 0, medium: 0, low: 0, unknown: 0, kev: 0, lifecycle: 0, dev: 0, total: 0,
+  critical: 0, high: 0, medium: 0, low: 0, unknown: 0, kev: 0, lifecycle: 0,
+  urgent: 0, action: 0, info: 0, waiting: 0, dev: 0, total: 0,
 });
+
+/** Failles à traiter : ni en attente de correctif, ni de dev. */
+const toHandle = (c: SeverityCounts) => c.urgent + c.action + c.info;
 
 const LIFECYCLE = sql`(${vulnerabilities.id} like 'EOL-%' or ${vulnerabilities.id} like 'WP-CORE-%')`;
 
@@ -34,9 +43,13 @@ function openCounts(db: Db, siteIds?: number[]) {
   const rows = db
     .select({
       siteId: findings.siteId,
+      ecosystem: findings.ecosystem,
+      vulnId: vulnerabilities.id,
+      source: vulnerabilities.source,
       severity: vulnerabilities.severity,
       isDev: findings.isDev,
       isKev: vulnerabilities.isKev,
+      fixedIn: findings.fixedIn,
       lifecycle: sql<number>`${LIFECYCLE}`,
     })
     .from(findings)
@@ -44,21 +57,18 @@ function openCounts(db: Db, siteIds?: number[]) {
     .where(and(eq(findings.status, 'open'), siteIds ? inArray(findings.siteId, siteIds) : undefined))
     .all();
   const bySite = new Map<number, SeverityCounts>();
-  const urgent = new Set<number>();
   for (const r of rows) {
     const c = bySite.get(r.siteId) ?? emptyCounts();
     bySite.set(r.siteId, c);
     c.total++;
-    if (r.isDev) {
-      c.dev++;
-      continue;
-    }
+    const priority = classifyFinding(r);
+    c[priority]++;
+    if (priority === 'dev' || priority === 'waiting') continue;
     c[r.severity]++;
     if (r.isKev) c.kev++;
     if (r.lifecycle) c.lifecycle++;
-    if (r.isKev || r.severity === 'critical' || r.severity === 'high') urgent.add(r.siteId);
   }
-  return { bySite, urgent };
+  return bySite;
 }
 
 /** Dernière ligne de `table` pour chaque site (plus grand id). */
@@ -84,17 +94,16 @@ function lastOkScans(db: Db, siteIds: number[]) {
   return new Map(rows.map((r) => [r.siteId, r.id]));
 }
 
-function statusOf(scan: typeof scans.$inferSelect | undefined, counts: SeverityCounts, urgent: boolean): SiteStatus {
+function statusOf(scan: typeof scans.$inferSelect | undefined, counts: SeverityCounts): SiteStatus {
   if (!scan || scan.status !== 'ok') return 'unknown';
-  if (urgent) return 'critical';
-  // Les dépendances de dev ne changent pas l'état du site.
-  return counts.total > counts.dev ? 'warning' : 'ok';
+  if (counts.urgent) return 'critical';
+  return counts.action ? 'warning' : 'ok';
 }
 
 export function overview(db: Db) {
   const allSites = db.select().from(sites).where(eq(sites.archived, false)).orderBy(sites.name).all();
   const ids = allSites.map((s) => s.id);
-  const { bySite, urgent } = openCounts(db, ids);
+  const bySite = openCounts(db, ids);
   const scansBySite = latestPerSite(db, scans, ids);
   const okScans = lastOkScans(db, ids);
   const http = latestPerSite(db, httpChecks, ids);
@@ -144,7 +153,7 @@ export function overview(db: Db) {
       name: s.name,
       url: s.url,
       stack: s.stack ? s.stack.split(',') : [],
-      status: statusOf(scan, counts, urgent.has(s.id)),
+      status: statusOf(scan, counts),
       counts,
       components: componentCounts.get(s.id) ?? { total: 0, untracked: 0, updates: 0, majorUpdates: 0 },
       httpGrade: s.url ? (http.get(s.id)?.grade ?? null) : null,
@@ -160,7 +169,9 @@ export function overview(db: Db) {
     sites: siteRows.length,
     critical: siteRows.filter((s) => s.status === 'critical').length,
     warning: siteRows.filter((s) => s.status === 'warning').length,
-    openFindings: siteRows.reduce((n, s) => n + s.counts.total - s.counts.dev, 0),
+    // Failles à traiter ; celles sans correctif publié sont comptées à part.
+    openFindings: siteRows.reduce((n, s) => n + toHandle(s.counts), 0),
+    waiting: siteRows.reduce((n, s) => n + s.counts.waiting, 0),
     // Comptés en sites, comme les autres chiffres du résumé.
     lifecycle: siteRows.filter((s) => s.counts.lifecycle > 0).length,
     unknown: siteRows.filter((s) => s.status === 'unknown').length,
@@ -240,6 +251,7 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
     .all()
     .map((f) => ({
       ...f,
+      priority: classifyFinding(f),
       aliases: f.aliases ? f.aliases.split(',') : [],
       firstSeenAt: f.firstSeenAt.toISOString(),
       lastSeenAt: f.lastSeenAt.toISOString(),
@@ -263,7 +275,7 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
   const site = db.select().from(sites).where(eq(sites.id, id)).get();
   if (!site) return null;
   const client = db.select().from(clients).where(eq(clients.id, site.clientId)).get()!;
-  const { bySite, urgent } = openCounts(db, [id]);
+  const bySite = openCounts(db, [id]);
   const history = db.select().from(scans).where(eq(scans.siteId, id)).orderBy(desc(scans.id)).limit(15).all();
   const lastOk = lastOkScans(db, [id]).get(id);
   const counts = bySite.get(id) ?? emptyCounts();
@@ -282,7 +294,7 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
       hosting: site.hosting,
       notes: site.notes,
       stack: site.stack ? site.stack.split(',') : [],
-      status: statusOf(history[0], counts, urgent.has(id)),
+      status: statusOf(history[0], counts),
       copyModifiedAt: existsSync(site.path) ? copyFreshness(site.path) : null,
     },
     client: { id: client.id, name: client.name },

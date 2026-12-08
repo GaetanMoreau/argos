@@ -2,6 +2,7 @@ import { inArray } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { vulnerabilities } from './db/schema.ts';
 import { appleScriptString, exec } from './macos.ts';
+import { classifyFinding } from './priority.ts';
 import type { ScanResult } from './scan.ts';
 
 interface Message {
@@ -20,7 +21,7 @@ interface Report {
 const RANK = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 } as const;
 
 /**
- * Urgent : faille critical/high ou exploitée (KEV), hors dépendances de dev.
+ * Urgent : finding de catégorie `urgent` (voir `classifyFinding`) ; une faille sans correctif publié ne l'est jamais.
  * Le reste (y compris les erreurs de scan) part dans le résumé.
  */
 export function buildReport(db: Db, results: ScanResult[]): Report {
@@ -33,8 +34,9 @@ export function buildReport(db: Db, results: ScanResult[]): Report {
   const lines = opened
     .map(({ site, f }) => {
       const v = vulns.get(f.vulnerabilityId)!;
-      const urgent = !f.isDev && (v.isKev || v.severity === 'critical' || v.severity === 'high');
-      const tag = v.isKev ? 'EXPLOITÉE' : v.severity;
+      const priority = classifyFinding({ ...f, vulnId: v.id, source: v.source, severity: v.severity, isKev: v.isKev });
+      const urgent = priority === 'urgent';
+      const tag = v.isKev ? 'EXPLOITÉE' : priority === 'waiting' ? `${v.severity}, sans correctif` : v.severity;
       const fix = f.fixedIn ? ` → ${f.fixedIn}` : '';
       return {
         urgent,

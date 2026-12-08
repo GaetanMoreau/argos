@@ -39,9 +39,9 @@ const ignored = computed(() => data.value?.findings.filter((f) => f.status === '
 const fixed = computed(() => data.value?.findings.filter((f) => f.status === 'fixed') ?? []);
 
 const STATUS_SENTENCES = {
-  critical: 'Action urgente : au moins une faille élevée, critique ou exploitée.',
-  warning: 'À surveiller : des failles mineures ou des fins de support.',
-  ok: 'À jour : aucune faille connue sur les composants suivis.',
+  critical: 'Action urgente : une faille élevée ou critique avec un correctif disponible, ou une faille exploitée.',
+  warning: 'À surveiller : des failles moyennes à corriger, une fin de support ou un réglage à revoir.',
+  ok: 'Rien d’urgent : aucune faille à corriger dans l’immédiat sur les composants suivis.',
   unknown: 'Pas encore scanné avec succès.',
 };
 

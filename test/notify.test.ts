@@ -13,11 +13,12 @@ describe('buildReport', () => {
       { id: 'MED', source: 'osv', severity: 'medium', summary: 'XSS' },
       { id: 'KEV', source: 'osv', severity: 'medium', summary: 'Exploitée', isKev: true },
       { id: 'DEV', source: 'osv', severity: 'critical', summary: 'Outil de build' },
+      { id: 'NOFIX', source: 'osv', severity: 'critical', summary: 'Sans correctif' },
     ])
     .run();
 
-  const finding = (vulnerabilityId: string, componentName: string, isDev = false) =>
-    ({ vulnerabilityId, componentName, version: '1.0', isDev, fixedIn: '1.1' }) as ScanResult['opened'][number];
+  const finding = (vulnerabilityId: string, componentName: string, isDev = false, fixedIn: string | null = '1.1') =>
+    ({ vulnerabilityId, componentName, ecosystem: 'npm', version: '1.0', isDev, fixedIn }) as ScanResult['opened'][number];
   const result = (name: string, opened: ScanResult['opened'], error?: string) =>
     ({ site: { name }, opened, error, components: 1, untracked: 0, fixed: 0 }) as ScanResult;
 
@@ -34,6 +35,12 @@ describe('buildReport', () => {
     expect(report.urgent?.short).toBe('site-b, site-a\nExploitée');
     expect(report.digest?.short).toBe('2 nouveauté(s) : site-a\n1 site(s) en erreur');
     expect(report.digest?.body).toContain('[ERREUR] site-c : Aucune stack reconnue');
+  });
+
+  it('faille sans correctif publié : jamais urgente, signalée dans le résumé', () => {
+    const report = buildReport(db, [result('site-a', [finding('NOFIX', 'a', false, null)])]);
+    expect(report.urgent).toBeNull();
+    expect(report.digest?.body).toBe('[critical, sans correctif] site-a · a@1.0\n   Sans correctif');
   });
 
   it('rien à signaler → aucun message', () => {

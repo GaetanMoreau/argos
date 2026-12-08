@@ -9,6 +9,7 @@ import { clients, sites } from '../core/db/schema.ts';
 import { buildReport, sendReport } from '../core/notify.ts';
 import { readSecret, writeSecret } from '../core/keychain.ts';
 import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
+import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { install, isLoaded, logPath, plistPath, uninstall } from '../core/schedule.ts';
@@ -334,6 +335,14 @@ program
     console.log(table(rows));
   });
 
+const PRIORITY_LABELS: Record<Priority, string> = {
+  urgent: 'urgent',
+  action: 'à planifier',
+  info: 'à l’occasion',
+  waiting: 'sans correctif',
+  dev: 'dev',
+};
+
 program
   .command('findings')
   .description('Liste les failles')
@@ -351,7 +360,7 @@ program
       severity: f.severity,
       kev: f.isKev ? 'KEV' : '',
       package: `${f.component}@${f.version}`,
-      dev: f.isDev ? 'dev' : '',
+      priorite: PRIORITY_LABELS[f.priority],
       fixedIn: f.fixedIn,
       vuln: f.vulnId,
       summary: f.summary,

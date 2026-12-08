@@ -26,7 +26,7 @@ const FRIENDLY_NAMES: Record<string, string> = {
   php: 'PHP',
 };
 const friendly = (component: string) => FRIENDLY_NAMES[component] ?? component;
-const isUrgent = (f: Finding) => !f.isDev && (f.isKev || f.severity === 'critical' || f.severity === 'high');
+const isUrgent = (f: Finding) => f.priority === 'urgent';
 
 /**
  * Actions recommandées, de la plus urgente à la moins urgente, formulées pour le client. Une faille de code se
