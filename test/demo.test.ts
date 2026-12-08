@@ -1,0 +1,81 @@
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openDb } from '../src/core/db/index.ts';
+import { findings, sites, vulnerabilities } from '../src/core/db/schema.ts';
+import { createDemoDb } from '../src/core/demo.ts';
+import { overview, siteDetail } from '../src/core/queries.ts';
+import { siteMaintenanceReport } from '../src/core/report.ts';
+
+const NOW = Date.parse('2026-12-08T10:00:00Z');
+
+describe('base de démonstration', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function demo() {
+    // Aucune requête réseau : un appel à fetch ferait échouer le test.
+    vi.stubGlobal('fetch', () => {
+      throw new Error('réseau interdit en mode démo');
+    });
+    const path = join(mkdtempSync(join(tmpdir(), 'argos-demo-')), 'demo.db');
+    await createDemoDb(path, NOW);
+    return { path, db: openDb(path) };
+  }
+
+  it('illustre tous les états de site', async () => {
+    const { db } = await demo();
+    const all = overview(db).clients.flatMap((c) => c.sites);
+    const statuses = new Set(all.map((s) => s.status));
+    expect(statuses).toEqual(new Set(['critical', 'warning', 'ok', 'unknown']));
+    // Un site vert qui a pourtant des failles en attente de correctif, et un site vert sans rien.
+    expect(all.some((s) => s.status === 'ok' && s.counts.waiting > 0)).toBe(true);
+    expect(all.some((s) => s.status === 'ok' && s.counts.total === 0)).toBe(true);
+    // Un scan en erreur, avec son message.
+    expect(all.some((s) => s.lastScan?.status === 'error' && s.lastScan.error)).toBe(true);
+    // Les deux indicateurs prennent des valeurs différentes d'un site à l'autre.
+    expect(new Set(all.map((s) => s.indicators.config))).toContain(null);
+    expect(all.some((s) => s.indicators.config !== s.indicators.deps && s.status !== 'unknown')).toBe(true);
+  });
+
+  it('contient les cas à montrer : dev, fichier exposé, certificat, KEV, fin de support, plugin fermé, indications de correction', async () => {
+    const { db } = await demo();
+    const rows = db.select().from(findings).all();
+    const ids = rows.map((f) => f.vulnerabilityId);
+    expect(rows.some((f) => f.isDev)).toBe(true);
+    expect(ids.some((id) => id.startsWith('EXPOSED-'))).toBe(true);
+    expect(ids).toContain('TLS-EXPIRING-30');
+    expect(ids.some((id) => id.startsWith('EOL-'))).toBe(true);
+    expect(ids.some((id) => id.startsWith('WP-CLOSED-'))).toBe(true);
+    expect(db.select().from(vulnerabilities).all().some((v) => v.isKev)).toBe(true);
+    const paths = rows.flatMap((f) => (f.fixPath ? [JSON.parse(f.fixPath).by] : []));
+    expect(new Set(paths)).toEqual(new Set(['update', 'parent']));
+    expect(rows.some((f) => f.status === 'ignored' && f.note)).toBe(true);
+  });
+
+  it('fiche site et rapport complets : inventaire, sécurité en ligne, PageSpeed, corrections récentes', async () => {
+    const { db } = await demo();
+    const site = overview(db).clients.flatMap((c) => c.sites).find((s) => s.status === 'critical' && s.httpGrade)!;
+    const detail = siteDetail(db, site.id, NOW)!;
+    expect(detail.components.length).toBeGreaterThan(3);
+    expect(detail.http?.grade).toBeTruthy();
+    expect(detail.pagespeed?.result?.scores.performance).toBeTypeOf('number');
+    expect(detail.scans.length).toBeGreaterThan(1);
+    expect(siteMaintenanceReport(db, site.id, 30, NOW)!.site.fixed.total).toBeGreaterThan(0);
+  });
+
+  it('données fictives seulement : domaines réservés .example, chemins inexistants', async () => {
+    const { db } = await demo();
+    for (const s of db.select().from(sites).all()) {
+      if (s.url) expect(new URL(s.url).hostname).toMatch(/\.example$/);
+      expect(existsSync(s.path)).toBe(false);
+    }
+  });
+
+  it('recrée la base à chaque appel, sans doublon', async () => {
+    const { path, db } = await demo();
+    const before = db.select().from(sites).all().length;
+    await createDemoDb(path, NOW);
+    expect(openDb(path).select().from(sites).all()).toHaveLength(before);
+  });
+});

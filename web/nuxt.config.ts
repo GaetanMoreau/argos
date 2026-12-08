@@ -25,6 +25,8 @@ export default defineNuxtConfig({
       ],
     },
   },
+  // `argos serve --demo` fixe NUXT_PUBLIC_DEMO=true au lancement : base de démonstration, lecture seule.
+  runtimeConfig: { public: { demo: false } },
   routeRules: {
     '/**': {
       headers: {

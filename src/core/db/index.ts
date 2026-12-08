@@ -8,6 +8,8 @@ import * as schema from './schema.ts';
 export const root = process.env.ARGOS_ROOT ?? join(import.meta.dirname, '../../..');
 export const dbPath = process.env.ARGOS_DB ?? join(root, 'data/argos.db');
 export const dataDir = dirname(dbPath);
+/** Base de démonstration (`argos demo`), toujours distincte de la base réelle. */
+export const demoDbPath = join(root, 'data/demo.db');
 
 /**
  * La base cartographie les failles des sites clients : dossier en 700 et fichiers en 600, lisibles par le seul

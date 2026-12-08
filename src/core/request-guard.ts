@@ -8,9 +8,17 @@ const hostname = (hostHeader: string) => hostHeader.replace(/:\d+$/, '').toLower
  * - Requêtes qui modifient : Origin identique s'il est présent, et corps JSON obligatoire. Un site tiers ne peut
  *   envoyer du JSON qu'après une pré-vérification CORS, que le serveur ne valide jamais (CSRF).
  */
-export function rejectRequest(req: { method: string; host?: string; origin?: string; contentType?: string }): string | null {
+export function rejectRequest(req: {
+  method: string;
+  host?: string;
+  origin?: string;
+  contentType?: string;
+  /** Base de démonstration (`argos serve --demo`) : lecture seule. */
+  demo?: boolean;
+}): string | null {
   if (!req.host || !LOCAL_HOSTS.has(hostname(req.host))) return 'Hôte non autorisé';
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return null;
+  if (req.demo) return 'Démonstration : lecture seule';
   if (req.origin) {
     let origin: URL;
     try {

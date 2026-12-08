@@ -85,7 +85,8 @@ Thème clair ou sombre, utilisable sur mobile.
 | `argos pagespeed key <clé>` · `pagespeed run <site>` | PageSpeed Insights |
 | `argos notify test` | Notification macOS de test |
 | `argos schedule install [--at 09:00]` · `uninstall` · `status` | Scan quotidien |
-| `argos serve [--port] [--no-open] [--dev]` | Interface web |
+| `argos serve [--port] [--no-open] [--dev] [--demo]` | Interface web (`--demo` : base de démonstration) |
+| `argos demo` | Crée ou recrée une base de démonstration aux données fictives (`data/demo.db`), séparée de la vôtre |
 
 `argos <commande> --help` détaille chaque commande.
 
