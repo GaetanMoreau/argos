@@ -80,6 +80,14 @@ describe('detectTech', () => {
     expect(tech('', { 'set-cookie': 'kirby_session=abc; path=/' })).toBe('Kirby');
     expect(detectTech(none, '<html><body>rien</body></html>')).toBeNull();
   });
+
+  it('Angular et SvelteKit : marqueurs propres au framework ; React ou Vue seuls : rien plutôt qu’une supposition', () => {
+    expect(tech('<app-root ng-version="17.3.1" ng-server-context="ssr"></app-root>')).toBe('Angular 17.3.1');
+    expect(tech('<script>__sveltekit_1x2y3z = { base: "" };</script>')).toBe('SvelteKit');
+    expect(tech('<body data-sveltekit-preload-data="hover">')).toBe('SvelteKit');
+    expect(tech('<div id="root"></div><script type="module" src="/assets/index-1.js"></script>')).toBeNull();
+    expect(tech('<div id="app" data-v-app></div>')).toBeNull();
+  });
 });
 
 describe('webMatches', () => {
@@ -116,6 +124,16 @@ describe('runHttpCheck', () => {
       certReader: async () => ({ validTo: '2027-01-01T00:00:00.000Z', issuer: 'R3', trusted: true, error: null }),
     });
     expect(report).toMatchObject({ error: null, https: true, httpsRedirect: true, grade: 'A+', tech: { name: 'WordPress', version: '6.6' }, finalUrl: 'https://a.fr/accueil' });
+  });
+
+  it('relève les scripts principaux de la page pour les vérifications suivantes', async () => {
+    const fetcher = (async () => {
+      const res = new Response('<script type="module" src="/assets/index-1.js"></script>');
+      Object.defineProperty(res, 'url', { value: 'https://a.fr/' });
+      return res;
+    }) as Fetch;
+    const report = await runHttpCheck('https://a.fr', { fetcher, certReader: async () => ({ validTo: '2027-01-01T00:00:00.000Z', issuer: null, trusted: true, error: null }) });
+    expect(report.scripts).toEqual(['https://a.fr/assets/index-1.js']);
   });
 
   it('certificat refusé à la connexion : le certificat est quand même lu et signalé', async () => {

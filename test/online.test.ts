@@ -9,7 +9,7 @@ import type { Fetch } from '../src/core/http.ts';
 import { scanSite } from '../src/core/scan.ts';
 import type { HttpReport } from '../src/core/web/check.ts';
 import { checkDomain, checkEmail } from '../src/core/web/domain.ts';
-import { checkExposures } from '../src/core/web/exposure.ts';
+import { checkExposures, mainScripts } from '../src/core/web/exposure.ts';
 import { webMatches } from '../src/core/web/findings.ts';
 
 const ids = (report: HttpReport, now = Date.parse('2026-10-26')) =>
@@ -52,6 +52,54 @@ describe('checkExposures', () => {
       throw new Error('ECONNREFUSED');
     }) as unknown as Fetch;
     expect((await checkExposures('https://a.fr', ['nuxt'], down)).every((e) => e.status === 'unknown')).toBe(true);
+  });
+});
+
+describe('source maps', () => {
+  it('mainScripts : scripts du site lui-même, adresses absolues, sans doublon, trois au plus', () => {
+    const html = `<!doctype html><head>
+      <script type="module" src="/_nuxt/entry.abc.js?v=2" crossorigin></script>
+      <script src="https://cdn.example/analytics.js"></script>
+      <script src="chunks/app-1.js" async></script>
+      <script>window.inline = 1</script>
+      <script src='/_nuxt/entry.abc.js?v=2'></script>
+      <script src="//a.fr/b.js"></script>
+      <script src="/c.js"></script>
+    </head>`;
+    expect(mainScripts(html, 'https://a.fr/fr/accueil')).toEqual([
+      'https://a.fr/_nuxt/entry.abc.js?v=2',
+      'https://a.fr/fr/chunks/app-1.js',
+      'https://a.fr/b.js',
+    ]);
+  });
+
+  const scripts = ['https://a.fr/assets/index-1.js?v=2', 'https://a.fr/assets/vendor-2.js'];
+  const pages = (maps: Record<string, string>) =>
+    (async (url: string) => {
+      const body = maps[new URL(url).pathname];
+      return new Response(body ?? '<!doctype html><title>Introuvable</title>', { status: 200 });
+    }) as Fetch;
+
+  it('repère une vraie source map, à côté d’un script principal', async () => {
+    const map = '{"version":3,"file":"vendor-2.js","sources":["../src/main.ts"],"mappings":"AAAA"}';
+    const r = await checkExposures('https://a.fr', ['javascript'], pages({ '/assets/vendor-2.js.map': map }), scripts);
+    expect(r.find((e) => e.id === 'sourcemap')).toMatchObject({
+      status: 'exposed',
+      severity: 'low',
+      url: 'https://a.fr/assets/vendor-2.js.map',
+    });
+  });
+
+  it('une page 200 qui n’est pas une source map ne compte pas', async () => {
+    const r = await checkExposures('https://a.fr', ['nuxt'], pages({ '/assets/index-1.js.map': '{"version":1}' }), scripts);
+    expect(r.find((e) => e.id === 'sourcemap')).toMatchObject({ status: 'ok', url: 'https://a.fr/assets/index-1.js.map' });
+  });
+
+  it('ni script repéré ni stack JavaScript : pas de vérification', async () => {
+    const map = '{"version":3,"sources":[],"mappings":""}';
+    const fetcher = pages({ '/assets/index-1.js.map': map });
+    expect((await checkExposures('https://a.fr', ['javascript'], fetcher)).some((e) => e.id === 'sourcemap')).toBe(false);
+    expect((await checkExposures('https://a.fr', ['wordpress'], fetcher, scripts)).some((e) => e.id === 'sourcemap')).toBe(false);
   });
 });
 

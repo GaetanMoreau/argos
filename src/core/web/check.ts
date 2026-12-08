@@ -2,7 +2,7 @@ import { connect } from 'node:tls';
 import type { Fetch } from '../http.ts';
 import { analyzeResponse, type HeaderAnalysis } from './analyze.ts';
 import type { DomainInfo, EmailInfo } from './domain.ts';
-import type { Exposure } from './exposure.ts';
+import { mainScripts, type Exposure } from './exposure.ts';
 
 interface CertInfo {
   validTo: string; // ISO
@@ -25,6 +25,8 @@ export interface HttpReport extends Partial<HeaderAnalysis> {
   cert?: CertInfo | null;
   /** Fichiers sensibles cherchés en production ; absent si le site était injoignable. */
   exposures?: Exposure[];
+  /** Scripts principaux de la page d'accueil, relevés pour chercher leurs source maps sans recharger la page. */
+  scripts?: string[];
   domain?: DomainInfo;
   email?: EmailInfo;
 }
@@ -132,6 +134,7 @@ export async function runHttpCheck(
     https,
     httpsRedirect,
     cert,
+    scripts: mainScripts(body, finalUrl.href),
     ...analysis,
   };
 }

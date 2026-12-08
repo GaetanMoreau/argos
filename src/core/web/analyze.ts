@@ -146,6 +146,10 @@ export function detectTech(get: Getter, html: string): DetectedTech | null {
   }
   if (/id=["']__nuxt["']|\/_nuxt\//.test(html)) return { name: 'Nuxt', version: null, evidence: 'structure de la page' };
   if (/__NEXT_DATA__|\/_next\/static\//.test(html)) return { name: 'Next.js', version: null, evidence: 'structure de la page' };
+  // Ajouté par Angular au composant racine (rendu serveur ou page pré-rendue) ; React et Vue n'ont pas d'équivalent fiable.
+  const ng = html.match(/\sng-version=["'](\d+\.\d+\.\d+)/);
+  if (ng) return { name: 'Angular', version: ng[1], evidence: 'attribut ng-version' };
+  if (/__sveltekit_|data-sveltekit-/.test(html)) return { name: 'SvelteKit', version: null, evidence: 'structure de la page' };
   // Médias Kirby : /media/pages/<page>/<hash>-<horodatage>/<fichier>, éventuellement sur un CDN.
   if (/kirby_session/i.test(get('set-cookie') ?? '') || /\/media\/(pages|site|users)\/[^"'\s]*\/[a-f0-9]{8,}-\d+\//.test(html)) {
     return { name: 'Kirby', version: null, evidence: 'structure de la page' };

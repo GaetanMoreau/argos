@@ -47,7 +47,7 @@ interface ScanDeps {
 async function runOnlineChecks(db: Db, fetcher: Fetch, report: HttpReport, stack: string[]) {
   const domain = await checkDomain(db, fetcher, new URL(report.finalUrl ?? report.url).hostname);
   const [exposures, email] = await Promise.all([
-    report.error ? undefined : checkExposures(report.finalUrl ?? report.url, stack, fetcher),
+    report.error ? undefined : checkExposures(report.finalUrl ?? report.url, stack, fetcher, report.scripts),
     checkEmail(domain.domain),
   ]);
   return { exposures, domain, email };
