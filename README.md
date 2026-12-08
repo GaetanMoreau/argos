@@ -6,6 +6,14 @@ Inventaire et veille de sécurité **locale** pour les développeurs qui maintie
 
 Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.
 
+![Liste des sites : deux indicateurs d'état par site (configuration, dépendances), note HTTP, performance et ce qu'il reste à traiter](.github/assets/sites.png)
+
+| Fiche site | Rapport de maintenance pour le client |
+|---|---|
+| ![Fiche d'un site : failles à traiter groupées par composant, avec la version cible](.github/assets/fiche-site.png) | ![Rapport imprimable : état, corrections de la période, points ouverts et recommandations](.github/assets/rapport.png) |
+
+*Captures réalisées avec `argos demo` : clients, sites et failles fictifs.*
+
 ## Ce que fait Argos
 
 **Inventaire**
@@ -38,7 +46,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 ## Installation
 
 ```sh
-git clone <url-du-dépôt> argos
+git clone https://github.com/GaetanMoreau/argos.git argos
 cd argos
 npm install
 npm link          # rend la commande `argos` disponible partout
@@ -47,6 +55,15 @@ npm link          # rend la commande `argos` disponible partout
 Sans `npm link`, remplacez `argos` par `npm run argos --` dans les exemples.
 
 ## Démarrage rapide
+
+Pour découvrir Argos sans rien configurer, avec des données fictives :
+
+```sh
+argos demo           # crée data/demo.db, séparée de votre base
+argos serve --demo   # interface en lecture seule sur http://localhost:4000
+```
+
+Puis avec vos propres sites :
 
 ```sh
 argos client add "Mon client"
