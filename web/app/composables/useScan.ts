@@ -11,6 +11,8 @@ export function useScan() {
       const opened = results.reduce((n, r) => n + r.opened, 0);
       const errors = results.filter((r) => r.error).length;
       const parts = [opened ? plural(opened, 'nouveauté', 'nouveautés') : 'Rien de nouveau'];
+      const fixes = results.reduce((n, r) => n + r.fixAvailable, 0);
+      if (fixes) parts.push(`correctif disponible pour ${plural(fixes, 'faille', 'failles')}`);
       if (errors) parts.push(plural(errors, 'site en erreur', 'sites en erreur'));
       message.value = parts.join(' · ');
       await refreshNuxtData();

@@ -93,7 +93,7 @@ Thème clair ou sombre, utilisable sur mobile.
 argos schedule install --at 09:00
 ```
 
-Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Le détail est écrit dans `data/logs/scan.log`.
+Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Le détail est écrit dans `data/logs/scan.log`.
 
 Le chemin de Node est figé dans l'agent : relancez `argos schedule install` après avoir changé de version de Node.
 

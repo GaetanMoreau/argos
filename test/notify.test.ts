@@ -19,8 +19,8 @@ describe('buildReport', () => {
 
   const finding = (vulnerabilityId: string, componentName: string, isDev = false, fixedIn: string | null = '1.1') =>
     ({ vulnerabilityId, componentName, ecosystem: 'npm', version: '1.0', isDev, fixedIn }) as ScanResult['opened'][number];
-  const result = (name: string, opened: ScanResult['opened'], error?: string) =>
-    ({ site: { name }, opened, error, components: 1, untracked: 0, fixed: 0 }) as ScanResult;
+  const result = (name: string, opened: ScanResult['opened'], error?: string, fixAvailable: ScanResult['opened'] = []) =>
+    ({ site: { name }, opened, fixAvailable, error, components: 1, untracked: 0, fixed: 0 }) as ScanResult;
 
   it('sépare urgences (critical/high/KEV hors dev) et résumé', () => {
     const report = buildReport(db, [
@@ -41,6 +41,16 @@ describe('buildReport', () => {
     const report = buildReport(db, [result('site-a', [finding('NOFIX', 'a', false, null)])]);
     expect(report.urgent).toBeNull();
     expect(report.digest?.body).toBe('[critical, sans correctif] site-a · a@1.0\n   Sans correctif');
+  });
+
+  it('correctif publié : urgent si la faille le devient, sinon dans le résumé', () => {
+    const report = buildReport(db, [
+      result('site-a', [], undefined, [finding('NOFIX', 'a', false, '2.0'), finding('MED', 'b', false, '1.1')]),
+    ]);
+    expect(report.urgent?.title).toBe('⚠ 1 alerte(s) urgente(s)');
+    expect(report.urgent?.body).toBe('[critical, correctif disponible] site-a · a@1.0 → 2.0\n   Sans correctif');
+    expect(report.digest?.short).toBe('Correctif disponible pour : b (site-a)');
+    expect(report.digest?.body).toBe('[medium, correctif disponible] site-a · b@1.0 → 1.1\n   XSS');
   });
 
   it('rien à signaler → aucun message', () => {

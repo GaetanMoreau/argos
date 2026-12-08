@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
   try {
     const results = await running;
     startInitialPageSpeed(results.filter((r) => !r.error).map((r) => r.site.id));
-    return results.map((r) => ({ site: r.site.name, error: r.error ?? null, opened: r.opened.length, fixed: r.fixed }));
+    return results.map((r) => ({ site: r.site.name, error: r.error ?? null, opened: r.opened.length, fixAvailable: r.fixAvailable.length, fixed: r.fixed }));
   } finally {
     running = null;
   }

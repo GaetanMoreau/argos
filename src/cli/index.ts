@@ -170,6 +170,7 @@ function printResult(r: ScanResult) {
   if (r.untracked) parts.push(`${r.untracked} non suivi(s)`);
   if (r.opened.length) parts.push(`${r.opened.length} nouvelle(s) faille(s)`);
   if (r.fixed) parts.push(`${r.fixed} corrigée(s)`);
+  if (r.fixAvailable.length) parts.push(`correctif disponible pour ${r.fixAvailable.length} faille(s)`);
   console.log(`${r.opened.length ? '⚠' : '✓'} ${r.site.name} : ${parts.join(', ')}`);
 }
 

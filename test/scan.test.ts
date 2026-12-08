@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { clients, findings, sites, vulnerabilities } from '../src/core/db/schema.ts';
+import { clients, findings, httpCache, sites, vulnerabilities } from '../src/core/db/schema.ts';
 import type { Fetch } from '../src/core/http.ts';
 import { scanSite } from '../src/core/scan.ts';
 
 /** Faux OSV : `vulnerable` associe `nom@version` à des identifiants de failles. */
-function fakeOsv(vulnerable: Record<string, string[]>): Fetch {
+function fakeOsv(vulnerable: Record<string, string[]>, fixed: string | null = '3.12.4'): Fetch {
   return (async (url: string, init?: RequestInit) => {
     const json = (body: unknown) => new Response(JSON.stringify(body));
     if (url.endsWith('/querybatch')) {
@@ -23,7 +23,7 @@ function fakeOsv(vulnerable: Record<string, string[]>): Fetch {
       id,
       summary: `Faille ${id}`,
       database_specific: { severity: 'HIGH' },
-      affected: [{ package: { ecosystem: 'npm', name: 'nuxt' }, ranges: [{ events: [{ introduced: '0' }, { fixed: '3.12.4' }] }] }],
+      affected: [{ package: { ecosystem: 'npm', name: 'nuxt' }, ranges: [{ events: [{ introduced: '0' }, ...(fixed ? [{ fixed }] : [])] }] }],
     });
   }) as Fetch;
 }
@@ -110,6 +110,23 @@ describe('scanSite', () => {
     await scanSite(db, site, { fetcher });
     const direct = Object.fromEntries(db.select().from(findings).all().map((f) => [f.componentName, f.direct]));
     expect(direct).toEqual({ nuxt: true, h3: false, ufo: true });
+  });
+
+  it('signale les failles ouvertes dont un correctif vient d’être publié', async () => {
+    writeProject(dir, '3.10.0');
+    const first = await scanSite(db, site, { fetcher: fakeOsv({ 'nuxt@3.10.0': ['GHSA-1', 'GHSA-2'] }, null) });
+    expect(first.opened.map((f) => f.fixedIn)).toEqual([null, null]);
+    expect(first.fixAvailable).toEqual([]);
+    db.update(findings).set({ status: 'ignored', note: 'pas exposé' }).where(eq(findings.vulnerabilityId, 'GHSA-2')).run();
+
+    db.delete(httpCache).run(); // détails des failles en cache 24 h
+    const second = await scanSite(db, site, { fetcher: fakeOsv({ 'nuxt@3.10.0': ['GHSA-1', 'GHSA-2'] }) });
+    expect(second.opened).toEqual([]);
+    // La faille ignorée ne compte pas.
+    expect(second.fixAvailable.map((f) => [f.vulnerabilityId, f.fixedIn])).toEqual([['GHSA-1', '3.12.4']]);
+
+    const third = await scanSite(db, site, { fetcher: fakeOsv({ 'nuxt@3.10.0': ['GHSA-1', 'GHSA-2'] }) });
+    expect(third.fixAvailable).toEqual([]);
   });
 
   it('enregistre l’erreur sans toucher aux failles', async () => {

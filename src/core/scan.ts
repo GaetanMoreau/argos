@@ -27,6 +27,8 @@ export interface ScanResult {
   untracked: number;
   /** Failles nouvelles ou réapparues depuis le dernier scan. */
   opened: Finding[];
+  /** Failles ouvertes jusque-là sans version corrigée, pour lesquelles un correctif vient d'être publié. */
+  fixAvailable: Finding[];
   fixed: number;
 }
 
@@ -135,6 +137,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       const byKey = new Map(existing.map((f) => [keyOf(f), f]));
       const seen = new Set<string>();
       const opened: Finding[] = [];
+      const fixAvailable: Finding[] = [];
 
       for (const { match, versions, isDev, direct } of groupMatches(matches)) {
         const values = {
@@ -162,6 +165,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
             .returning()
             .get();
           if (reopened) opened.push(row);
+          else if (prev.status === 'open' && !prev.fixedIn && row.fixedIn) fixAvailable.push(row);
         }
       }
 
@@ -179,14 +183,14 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       }
 
       tx.update(scans).set({ status: 'ok', finishedAt: now }).where(eq(scans.id, scan.id)).run();
-      return { opened, fixed: gone.length };
+      return { opened, fixAvailable, fixed: gone.length };
     });
 
     return { site, components: inv.components.length, untracked: untracked.size, ...result };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     db.update(scans).set({ status: 'error', error, finishedAt: new Date() }).where(eq(scans.id, scan.id)).run();
-    return { site, error, components: 0, untracked: 0, opened: [], fixed: 0 };
+    return { site, error, components: 0, untracked: 0, opened: [], fixAvailable: [], fixed: 0 };
   }
 }
 
