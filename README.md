@@ -115,6 +115,37 @@ La clé est rangée dans le trousseau macOS, jamais dans un fichier. Chaque nouv
 - L'interface n'écoute que sur `127.0.0.1` et refuse les requêtes venant d'autres sites (DNS rebinding, CSRF).
 - Ce qui sort du Mac : les noms et versions des composants (vers les bases de failles et les registres de paquets), les URL des sites (vers Google PageSpeed) et des requêtes en lecture vers vos propres sites et vers les registres de domaines.
 
+## Modèle de menace
+
+Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, sur son propre Mac. Sa sécurité repose sur le fait que l'interface et les données restent propres à ce Mac et à ce compte.
+
+**Ce qu'Argos protège**
+- L'inventaire de vos sites et de ceux de vos clients (chemins, URL, versions, failles ouvertes) : une carte de ce qui est vulnérable, à ne pas laisser fuiter.
+- Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site).
+- La clé API Google PageSpeed.
+
+**Contre quoi, et comment**
+
+| Menace | Mesure |
+|---|---|
+| Un appareil du réseau local ou d'Internet qui joint l'interface | Écoute sur `127.0.0.1` uniquement : injoignable depuis le réseau. |
+| *DNS rebinding* : un site piégé dont le domaine pointe vers `127.0.0.1` pour lire l'interface | L'en-tête `Host` doit être `localhost`, `127.0.0.1` ou `::1`, sinon refus (`src/core/request-guard.ts`). |
+| *CSRF* : un site ouvert dans le navigateur qui déclenche une action | Toute requête qui modifie exige un corps JSON (impossible sans pré-vérification CORS, jamais accordée) et une `Origin` identique à l'interface quand elle est présente. |
+| *Clickjacking* | `X-Frame-Options: DENY` et `frame-ancestors 'none'`. |
+| Une source de failles compromise qui injecte du contenu | Seuls les liens `http(s)` sont affichés, aucun HTML brut n'est rendu. |
+| Un autre compte du Mac qui lit les données | Dossier `data/` en 700, base et journaux en 600 : lisibles par le seul compte courant. |
+| Fuite de la clé API | Rangée dans le trousseau macOS, jamais dans un fichier, la base ou les journaux ; envoyée uniquement à Google, en HTTPS. |
+| Injection | Requêtes SQL paramétrées (Drizzle), commandes lancées sans shell (`execFile`), chaînes AppleScript échappées. |
+| Un projet local piégé | Argos lit les fichiers des projets (lockfiles, en-têtes de plugins) sans jamais exécuter leur code ni installer leurs dépendances. |
+
+**Limites assumées**
+- **Un autre compte du même Mac** peut joindre l'interface sur `127.0.0.1` tant que `argos serve` tourne : il ne peut pas lire la base, mais peut consulter l'inventaire par l'interface et y agir. Argos vise un Mac à un seul utilisateur ; fermez `argos serve` après usage sur un Mac partagé.
+- **Le compte de l'utilisateur lui-même** : un logiciel malveillant qui tourne sous votre compte a accès à tout (base, trousseau déverrouillé, interface). Argos ne cherche pas à s'en protéger.
+- **Clé API saisie en ligne de commande** : `argos pagespeed key <clé>` la laisse dans l'historique du shell. Préférez la saisie dans l'interface, ou effacez la ligne de l'historique. À l'enregistrement, la clé est passée en argument à l'outil `security` de macOS et apparaît brièvement dans la liste des processus.
+- **Données envoyées à l'extérieur** : noms et versions des composants (bases de failles, registres), URL des sites (Google PageSpeed). C'est le prix de la veille ; rien d'autre ne sort du Mac.
+
+Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
+
 ## Limites
 
 - **WordPress** : les versions sont lues dans la copie locale. Un plugin mis à jour depuis l'administration en production n'est vu qu'après mise à jour de la copie.
