@@ -31,16 +31,68 @@ const FRIENDLY_NAMES: Record<string, string> = {
 const friendly = (component: string) => FRIENDLY_NAMES[component] ?? component;
 const isUrgent = (f: Finding) => f.priority === 'urgent';
 
+/** `2026-11-20` → `20/11/2026` (date calendaire, sans décalage de fuseau). */
+const frDay = (iso: string) => new Date(iso.slice(0, 10)).toLocaleDateString('fr-FR', { timeZone: 'UTC' });
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}/.test(v);
+
+/** Avertissements DNS et e-mail, formulés comme l'action qui les règle. */
+const DNS_ACTIONS: Record<string, string> = {
+  'DNS-NO-SPF': 'Publier un enregistrement SPF pour le domaine',
+  'DNS-SPF-PERMISSIVE': 'Restreindre l’enregistrement SPF, aujourd’hui ouvert à tous les serveurs (« +all »)',
+  'DNS-NO-DMARC': 'Publier une politique DMARC pour le domaine',
+  'DNS-DMARC-NONE': 'Passer la politique DMARC de « p=none » à « quarantine » ou « reject »',
+  'DNS-NOMAIL-UNPROTECTED': 'Protéger le domaine contre l’usurpation (SPF « -all » et DMARC « p=reject »), il n’envoie pas d’e-mails',
+  'DNS-DKIM-MISSING': 'Vérifier la signature DKIM des e-mails, sans clé pour le sélecteur indiqué',
+  'DNS-MTA-STS-BROKEN': 'Corriger la politique MTA-STS, publiée mais inutilisable',
+};
+
+/** Certificat, nom de domaine, HTTPS : action et échéance (la date est la « version » du finding). */
+function siteAction(f: Finding, d: Detail): string {
+  const date = isDay(f.version) ? frDay(f.version) : null;
+  if (f.vulnId === 'WEB-NO-HTTPS') return 'Activer le HTTPS sur le site';
+  if (f.vulnId === 'TLS-UNTRUSTED') return 'Remplacer le certificat de sécurité, refusé par les navigateurs';
+  if (f.vulnId === 'DNS-CAA-MISMATCH') {
+    const cert = d.http?.cert?.validTo;
+    return cert
+      ? `Corriger l’enregistrement CAA avant le ${frDay(cert)}, date de renouvellement du certificat`
+      : 'Corriger l’enregistrement CAA avant le prochain renouvellement du certificat';
+  }
+  const what = f.vulnId.startsWith('TLS-') ? 'le certificat de sécurité' : 'le nom de domaine';
+  if (f.vulnId.endsWith('-EXPIRED')) return `Renouveler ${what} dès que possible${date ? ` : il a expiré le ${date}` : ''}`;
+  return `Renouveler ${what}${date ? ` avant le ${date}` : ' sans attendre'}`;
+}
+
+/** Fichier exposé : le titre (« Journal de débogage WordPress public : … ») sans son explication. */
+function blockAction(f: Finding): string {
+  const head = (f.summary ?? f.vulnId).split(' : ')[0];
+  const lower = /^\p{Lu}\p{Ll}/u.test(head) ? head[0].toLowerCase() + head.slice(1) : head;
+  return `Bloquer l’accès : ${lower}`;
+}
+
+/** Fin de support, cœur WordPress : la mise à jour à faire et son échéance. */
+function lifecycleAction(f: Finding): string {
+  const summary = f.summary ?? f.vulnId;
+  const target = f.fixedIn ? ` vers ${f.fixedIn}` : '';
+  if (f.vulnId === 'WP-CORE-INSECURE') return 'Mettre à jour WordPress dès que possible : version jugée non sûre par wordpress.org';
+  if (f.vulnId === 'WP-CORE-OUTDATED') return `Mettre à jour WordPress${target}`;
+  const soon = summary.match(/^(.*) : fin de support le (\S+)$/);
+  if (soon) return `Mettre à jour ${soon[1]}${target} avant le ${soon[2]}, date de sa fin de support`;
+  const ended = summary.match(/^(.*) n'est plus maintenu depuis le (\S+)$/);
+  if (ended) return `Mettre à jour ${ended[1]}${target || ' vers une version maintenue'} : plus de correctif de sécurité depuis le ${ended[2]}`;
+  return summary;
+}
+
 /**
- * Actions recommandées, de la plus urgente à la moins urgente, formulées pour le client. Une faille de code se
- * corrige par une mise à jour : on regroupe donc par composant plutôt que de lister chaque faille.
+ * Actions recommandées, de la plus urgente à la moins urgente, formulées pour le client : chacune dit quoi faire, et
+ * avant quand si une échéance existe. Une faille de code se corrige par une mise à jour : on regroupe donc par
+ * composant plutôt que de lister chaque faille. Au plus un deux-points par phrase.
  */
 function recommendations(d: Detail): string[] {
   const open = d.findings.filter((f) => f.status === 'open' && !f.isDev && f.priority !== 'waiting');
   const out: string[] = [];
 
-  for (const f of open.filter((f) => /^(TLS-|DOMAIN-)|^WEB-NO-HTTPS$/.test(f.vulnId))) out.push(f.summary ?? f.vulnId);
-  for (const f of open.filter((f) => f.vulnId.startsWith('EXPOSED-') && f.severity !== 'low')) out.push(`Bloquer l’accès : ${f.summary}`);
+  for (const f of open.filter((f) => /^(TLS-|DOMAIN-)|^WEB-NO-HTTPS$/.test(f.vulnId))) out.push(siteAction(f, d));
+  for (const f of open.filter((f) => f.vulnId.startsWith('EXPOSED-') && f.severity !== 'low')) out.push(blockAction(f));
 
   // Composant déjà hors support ou « non sûr » : sa ligne de cycle de vie dit déjà de le mettre à jour. Une fin de
   // support seulement prochaine ne dispense pas de corriger ses failles tout de suite.
@@ -53,10 +105,12 @@ function recommendations(d: Detail): string[] {
     const target = list.map((f) => f.fixedIn).filter(Boolean).sort().at(-1);
     out.push(`Mettre à jour ${friendly(component)}${target ? ` vers ${target}` : ''} : ${list.length > 1 ? `${list.length} failles de sécurité` : 'une faille de sécurité'} corrigée${list.length > 1 ? 's' : ''}`);
   }
-  for (const f of open.filter(isLifecycle)) out.push(f.summary ?? f.vulnId);
+  for (const f of open.filter(isLifecycle)) out.push(lifecycleAction(f));
   if (open.some((f) => f.vulnId === 'WEB-NO-HTTPS-REDIRECT')) out.push('Rediriger automatiquement http:// vers https://');
-  for (const f of open.filter((f) => f.vulnId.startsWith('DNS-'))) out.push(f.summary ?? f.vulnId);
-  for (const f of open.filter((f) => f.vulnId.startsWith('EXPOSED-') && f.severity === 'low')) out.push(`Bloquer l’accès : ${f.summary}`);
+  for (const f of open.filter((f) => f.vulnId.startsWith('DNS-'))) {
+    out.push(f.vulnId === 'DNS-CAA-MISMATCH' ? siteAction(f, d) : (DNS_ACTIONS[f.vulnId] ?? f.summary ?? f.vulnId));
+  }
+  for (const f of open.filter((f) => f.vulnId.startsWith('EXPOSED-') && f.severity === 'low')) out.push(blockAction(f));
 
   const grade = d.http?.grade;
   if (grade && ['D', 'E', 'F'].includes(grade)) out.push(`Ajouter les en-têtes de sécurité manquants (note actuelle : ${grade})`);
