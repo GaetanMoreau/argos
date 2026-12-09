@@ -225,6 +225,7 @@ const findingColumns = {
   id: findings.id,
   siteId: findings.siteId,
   siteName: sites.name,
+  clientName: clients.name,
   ecosystem: findings.ecosystem,
   component: findings.componentName,
   version: findings.version,
@@ -261,6 +262,7 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
     .select(findingColumns)
     .from(findings)
     .innerJoin(sites, eq(sites.id, findings.siteId))
+    .innerJoin(clients, eq(clients.id, sites.clientId))
     .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
     .where(
       and(

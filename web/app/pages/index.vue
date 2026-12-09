@@ -39,7 +39,6 @@ const toggleStatus = (key: string) => setFilter('statut', statusFilter.value ===
 // Recherche libre sur le site, son client et son URL, sans tenir compte des accents ni de la casse.
 const search = ref('');
 const searchInput = ref<HTMLInputElement>();
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 function removeLastFilter() {
   if (search.value) return;
   if (clientFilter.value) setFilter('client');

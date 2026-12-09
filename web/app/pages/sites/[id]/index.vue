@@ -368,7 +368,7 @@ async function removeSite() {
         <input v-model="showDev" type="checkbox" />
         Inclure les dépendances de dev ({{ devCount }})
       </label>
-      <FindingList v-if="open.length" :findings="open" grouped @changed="refresh" />
+      <FindingList v-if="open.length" :findings="open" @changed="refresh" />
       <div v-else class="panel notice">
         <h2>Rien à traiter</h2>
         <p class="muted">
@@ -389,15 +389,15 @@ async function removeSite() {
             Failles connues pour lesquelles aucune version corrigée n’est publiée : rien à faire pour l’instant. Argos les
             surveille et vous préviendra dès qu’un correctif paraîtra.
           </p>
-          <FindingList :findings="waiting" grouped @changed="refresh" />
+          <FindingList :findings="waiting" @changed="refresh" />
         </details>
         <details v-if="ignored.length">
           <summary>Ignorées ({{ ignored.length }})</summary>
-          <FindingList :findings="ignored" grouped @changed="refresh" />
+          <FindingList :findings="ignored" @changed="refresh" />
         </details>
         <details v-if="fixed.length">
           <summary>Corrigées ces 90 derniers jours ({{ fixed.length }})</summary>
-          <FindingList :findings="fixed" grouped />
+          <FindingList :findings="fixed" />
         </details>
       </div>
     </section>

@@ -125,6 +125,21 @@ code,
 .nowrap {
   white-space: nowrap;
 }
+/* Ligne de détails séparés par des points médians : « CVE-… · corrigé en 2.4.1 · vu hier ». */
+.dot-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+.dot-list > * + *::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--text-4);
+}
+/* Raison donnée pour ignorer une faille. */
+.note {
+  color: var(--text-3);
+  font-style: italic;
+}
 
 .muted {
   color: var(--text-3);
@@ -360,6 +375,13 @@ code,
 .tag-kev {
   background: var(--critical);
   color: var(--on-critical);
+}
+/* Sévérité non publiée : ni rassurante ni urgente, contour pointillé ambre. */
+.tag-unrated {
+  background: transparent;
+  color: var(--warning);
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
 }
 
 .skeleton {

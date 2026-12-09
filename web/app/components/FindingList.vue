@@ -5,18 +5,14 @@ import { compareVersions } from '../../../src/core/version.ts';
 
 type FindingItem = ReturnType<typeof listFindings>[number];
 
-const props = defineProps<{
-  findings: FindingItem[];
-  /** Une carte par composant (fiche site) ; sinon liste à plat avec le nom du site. */
-  grouped?: boolean;
-}>();
+/** Failles d'un site, une carte par composant. */
+const props = defineProps<{ findings: FindingItem[] }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const COLLAPSED = 4;
 const expanded = ref(new Set<string>());
 
 const groups = computed(() => {
-  if (!props.grouped) return [{ key: 'all', items: props.findings, head: null }];
   const map = new Map<string, FindingItem[]>();
   for (const f of props.findings) {
     const key = `${f.ecosystem}|${f.component}`;
@@ -60,8 +56,7 @@ function highestVersion(versions: (string | null)[]): string | null {
   return versions.filter((v): v is string => Boolean(v)).sort(compareVersions).at(-1) ?? null;
 }
 
-// Seuls les groupes d'un même composant se replient ; la liste globale reste complète.
-const collapsible = (items: FindingItem[]) => props.grouped && items.length > COLLAPSED;
+const collapsible = (items: FindingItem[]) => items.length > COLLAPSED;
 const visible = (key: string, items: FindingItem[]) =>
   collapsible(items) && !expanded.value.has(key) ? items.slice(0, COLLAPSED) : items;
 
@@ -86,37 +81,17 @@ async function copy(command: string) {
 onBeforeUnmount(() => clearTimeout(copiedTimer));
 
 const editing = ref<number | null>(null);
-const note = ref('');
-const saving = ref(false);
-const failure = ref<string | null>(null);
-
-function startIgnore(id: number) {
-  editing.value = id;
-  note.value = '';
-  failure.value = null;
-  nextTick(() => document.getElementById(`note-${id}`)?.focus());
+function ignored() {
+  editing.value = null;
+  emit('changed');
 }
-
-async function update(id: number, status: 'open' | 'ignored') {
-  saving.value = true;
-  failure.value = null;
-  try {
-    await $fetch(`/api/findings/${id}`, { method: 'PATCH', body: { status, note: note.value } });
-    editing.value = null;
-    emit('changed');
-  } catch (err: any) {
-    failure.value = err?.data?.statusMessage ?? 'Impossible d’enregistrer';
-  } finally {
-    saving.value = false;
-  }
-}
+const { reactivating, reactivate } = useReactivate(() => emit('changed'));
 </script>
 
 <template>
-  <div class="list" :class="{ grouped }">
-    <section v-for="group in groups" :key="group.key" class="group" :class="{ panel: grouped }">
-      <template v-if="group.head">
-        <header class="group-head">
+  <div class="list">
+    <section v-for="group in groups" :key="group.key" class="panel">
+      <header class="group-head">
           <span class="name">{{ group.head.component }}</span>
           <span v-if="group.head.ecosystem !== 'web'" class="mono subtle">{{ group.head.version }}</span>
           <span class="tag">{{ ECOSYSTEM_LABELS[group.head.ecosystem] ?? group.head.ecosystem }}</span>
@@ -153,22 +128,11 @@ async function update(id: number, status: 'open' | 'ignored') {
           </template>
           ou un forçage de version (<code>{{ OVERRIDES[group.head.fixPath.manager] }}</code> dans package.json).
         </p>
-      </template>
 
       <ul class="items">
         <li v-for="f in visible(group.key, group.items)" :key="f.id" class="item" :class="{ dim: f.status !== 'open' }">
           <SeverityTag :severity="f.severity" :kev="f.isKev" class="sev" />
           <div class="body">
-            <div v-if="!grouped" class="where small">
-              <NuxtLink :to="`/sites/${f.siteId}`" class="site">{{ f.siteName }}</NuxtLink>
-              <span class="subtle">·</span>
-              <span class="mono">{{ f.component }}@{{ f.version }}</span>
-              <span v-if="f.isDev" class="tag">dev</span>
-              <template v-if="f.fixedIn">
-                <ArrowRight :size="12" class="subtle" aria-hidden="true" />
-                <span class="mono">{{ f.fixedIn }}</span>
-              </template>
-            </div>
             <p
               class="summary"
               :class="{ clamped: !fullText.has(f.id) }"
@@ -177,12 +141,12 @@ async function update(id: number, status: 'open' | 'ignored') {
             >
               {{ f.summary ?? f.vulnId }}
             </p>
-            <p class="meta small subtle">
+            <p class="meta dot-list small subtle">
               <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="link mono">
                 {{ f.vulnId }} <ExternalLink :size="11" aria-hidden="true" />
               </a>
               <span v-else class="mono">{{ f.vulnId }}</span>
-              <span v-if="grouped && f.fixedIn">corrigé en {{ f.fixedIn }}</span>
+              <span v-if="f.fixedIn">corrigé en {{ f.fixedIn }}</span>
               <span
                 v-if="f.epss != null"
                 :class="{ 'warning-text': isNotableEpss(f.epss) }"
@@ -195,33 +159,16 @@ async function update(id: number, status: 'open' | 'ignored') {
             </p>
             <p v-if="f.status === 'ignored' && f.note" class="note small">« {{ f.note }} »</p>
 
-            <form v-if="editing === f.id" class="ignore-form" @submit.prevent="update(f.id, 'ignored')">
-              <label :for="`note-${f.id}`" class="ignore-label">Pourquoi ignorer cette faille ?</label>
-              <textarea
-                :id="`note-${f.id}`"
-                v-model="note"
-                class="input"
-                rows="3"
-                placeholder="ex. fonctionnalité non utilisée sur ce site"
-                required
-                @keydown.esc="editing = null"
-              />
-              <p class="small subtle">La raison reste visible sur la fiche. Les autres failles du composant restent signalées.</p>
-              <p v-if="failure" class="critical-text small" role="alert">{{ failure }}</p>
-              <div class="ignore-actions">
-                <button class="btn btn-ghost" type="button" @click="editing = null">Annuler</button>
-                <button class="btn btn-primary" type="submit" :disabled="saving || !note.trim()">Ignorer la faille</button>
-              </div>
-            </form>
+            <IgnoreForm v-if="editing === f.id" :finding-id="f.id" @saved="ignored" @cancel="editing = null" />
           </div>
           <button
             v-if="f.status === 'open' && editing !== f.id"
             class="btn btn-ghost btn-sm"
-            @click="startIgnore(f.id)"
+            @click="editing = f.id"
           >
             Ignorer
           </button>
-          <button v-else-if="f.status === 'ignored'" class="btn btn-sm" :disabled="saving" @click="update(f.id, 'open')">
+          <button v-else-if="f.status === 'ignored'" class="btn btn-sm" :disabled="reactivating" @click="reactivate(f.id)">
             Réactiver
           </button>
         </li>
@@ -239,7 +186,7 @@ async function update(id: number, status: 'open' | 'ignored') {
 </template>
 
 <style scoped>
-.list.grouped {
+.list {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -314,8 +261,7 @@ async function update(id: number, status: 'open' | 'ignored') {
   gap: 8px 16px;
   padding: 14px 20px;
 }
-.grouped .item,
-.item + .item {
+.item {
   border-top: 1px dashed var(--border);
 }
 .sev {
@@ -333,19 +279,6 @@ async function update(id: number, status: 'open' | 'ignored') {
 .item.dim .sev {
   opacity: 0.6;
 }
-.where {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 2px;
-}
-.site {
-  font-weight: 600;
-}
-.site:hover {
-  color: var(--accent);
-}
 .summary {
   font-size: 14.5px;
   line-height: 1.4;
@@ -359,14 +292,7 @@ async function update(id: number, status: 'open' | 'ignored') {
   cursor: pointer;
 }
 .meta {
-  display: flex;
-  flex-wrap: wrap;
   margin-top: 4px;
-}
-.meta > * + *::before {
-  content: '·';
-  margin: 0 6px;
-  color: var(--text-4);
 }
 .meta a {
   display: inline-flex;
@@ -375,28 +301,6 @@ async function update(id: number, status: 'open' | 'ignored') {
 }
 .note {
   margin-top: 6px;
-  color: var(--text-3);
-  font-style: italic;
-}
-.ignore-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 14px;
-}
-.ignore-label {
-  font-weight: 600;
-}
-.ignore-form textarea {
-  height: auto;
-  padding: 10px 14px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.ignore-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 .more {
   margin: 0 20px 14px calc(20px + 86px + 16px);
