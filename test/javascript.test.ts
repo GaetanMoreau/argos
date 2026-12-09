@@ -48,7 +48,25 @@ describe('detectFrameworks', () => {
     expect(fw({ express: '^5' })).toEqual([]);
   });
 
+  it('CMS et méta-frameworks ajoutés : chacun masque sa base', () => {
+    expect(fw({ '@strapi/strapi': '^5', react: '^18' })).toEqual(['strapi']);
+    expect(fw({ payload: '^3', next: '^15', react: '^19' })).toEqual(['payload', 'next']);
+    expect(fw({ directus: '^11' })).toEqual(['directus']);
+    expect(fw({ '@remix-run/react': '^2', react: '^18' })).toEqual(['remix']);
+    expect(fw({ react: '^19' }, { '@react-router/dev': '^7' })).toEqual(['react-router']);
+    expect(fw({ gatsby: '^5', react: '^18' })).toEqual(['gatsby']);
+    expect(fw({ '@solidjs/start': '^1', 'solid-js': '^1' })).toEqual(['solidstart']);
+    expect(fw({}, { '@builder.io/qwik': '^1', vite: '^5' })).toEqual(['qwik']);
+    expect(fw({}, { '@11ty/eleventy': '^3' })).toEqual(['eleventy']);
+  });
+
+  it('React Router simple bibliothèque : le projet reste React', () => {
+    expect(fw({ react: '^19', 'react-router': '^7' })).toEqual(['react']);
+  });
+
   it('libellés affichés', () => {
+    expect(frameworkLabel(['payload', 'next'])).toBe('Payload + Next.js');
+    expect(frameworkLabel(['eleventy'])).toBe('Eleventy');
     expect(frameworkLabel(['next'])).toBe('Next.js');
     expect(frameworkLabel(['astro', 'react'])).toBe('Astro + React');
     expect(frameworkLabel([])).toBeNull();

@@ -17,13 +17,13 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 ## Ce que fait Argos
 
 **Inventaire**
-- Détecte la stack de chaque projet local (WordPress, Kirby ou projet JavaScript avec son framework : Nuxt, React, Next.js, Vue, Svelte, Astro…) et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP.
+- Détecte la stack de chaque projet local (WordPress, Kirby ou projet JavaScript avec son framework : Nuxt, Next.js, React, Vue, Svelte, Astro, Remix, Gatsby, Eleventy, ou CMS Strapi, Payload, Directus…) et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP.
 - Distingue les dépendances choisies par le projet des dépendances indirectes, et les dépendances de développement.
 - Indique la dernière version publiée de chaque composant direct (majeure, mineure, correctif).
 
 **Failles et fins de support**
 - Croise chaque version installée avec [OSV](https://osv.dev) (npm, Packagist) et [WPVulnerability](https://www.wpvulnerability.net) (cœur, plugins et thèmes WordPress).
-- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, React, Next.js, Angular, Svelte, Vue à la majeure ; statut officiel du cœur WordPress).
+- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
 - Pour chaque faille : sévérité, version corrigée, lien vers l'avis de sécurité. Une faille peut être ignorée avec une justification.
 
 **Site en ligne**

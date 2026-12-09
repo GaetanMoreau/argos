@@ -12,11 +12,21 @@ interface Framework {
   hides?: string[];
 }
 
-/** Dans l'ordre d'affichage : méta-frameworks d'abord, Vite (simple outil de build) en dernier. */
+/** Dans l'ordre d'affichage : CMS, puis méta-frameworks, Vite (simple outil de build) en dernier. */
 const FRAMEWORKS: Framework[] = [
+  { id: 'strapi', label: 'Strapi', pkg: '@strapi/strapi', hides: ['react'] },
+  { id: 'payload', label: 'Payload', pkg: 'payload', hides: ['react'] },
+  { id: 'directus', label: 'Directus', pkg: 'directus' },
   { id: 'next', label: 'Next.js', pkg: 'next', hides: ['react'] },
+  { id: 'remix', label: 'Remix', pkg: '@remix-run/react', hides: ['react'] },
+  // Mode framework de React Router (ex-Remix) ; `react-router` seul n'est qu'une bibliothèque de routage.
+  { id: 'react-router', label: 'React Router', pkg: '@react-router/dev', hides: ['react'] },
+  { id: 'gatsby', label: 'Gatsby', pkg: 'gatsby', hides: ['react'] },
   { id: 'sveltekit', label: 'SvelteKit', pkg: '@sveltejs/kit', hides: ['svelte'] },
+  { id: 'solidstart', label: 'SolidStart', pkg: '@solidjs/start', hides: ['solid'] },
   { id: 'astro', label: 'Astro', pkg: 'astro' },
+  { id: 'qwik', label: 'Qwik', pkg: '@builder.io/qwik' },
+  { id: 'eleventy', label: 'Eleventy', pkg: '@11ty/eleventy' },
   { id: 'angular', label: 'Angular', pkg: '@angular/core' },
   { id: 'react', label: 'React', pkg: 'react' },
   { id: 'vue', label: 'Vue', pkg: 'vue' },

@@ -24,6 +24,7 @@ const PRODUCTS: Record<string, Product> = {
   'npm:next': { product: 'nextjs', label: 'Next.js', directOnly: true },
   'npm:@angular/core': { product: 'angular', label: 'Angular', directOnly: true },
   'npm:svelte': { product: 'svelte', label: 'Svelte', directOnly: true },
+  'npm:@strapi/strapi': { product: 'strapi', label: 'Strapi', directOnly: true },
   'npm:vue': { product: 'vue', label: 'Vue', directOnly: true, majorOnly: true },
 };
 

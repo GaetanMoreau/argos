@@ -97,6 +97,10 @@ describe('queryEndOfLife : frameworks JavaScript', () => {
       { name: '5', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '5.40.0' } },
       { name: '3', isEol: true, isMaintained: false, eolFrom: '2023-12-31' },
     ]),
+    'https://endoflife.date/api/v1/products/strapi/': releases([
+      { name: '5', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '5.65.0' } },
+      { name: '4', isEol: true, isMaintained: false, eolFrom: '2026-06-09' },
+    ]),
     'https://endoflife.date/api/v1/products/vue/': releases([
       { name: '3.5', isEol: false, isMaintained: true, eolFrom: null, latest: { name: '3.5.22' } },
       { name: '3.4', isEol: true, isMaintained: false, eolFrom: '2024-09-03' },
@@ -116,6 +120,10 @@ describe('queryEndOfLife : frameworks JavaScript', () => {
       ['EOL-angular-18', '21.0.3'],
       ['EOL-svelte-3', '5.40.0'],
     ]);
+  });
+
+  it('Strapi : branche 4 terminée', async () => {
+    expect(await ids([direct('@strapi/strapi', '4.25.0'), direct('@strapi/strapi', '5.10.0')])).toEqual([['EOL-strapi-4', '5.65.0']]);
   });
 
   it('ignore les frameworks indirects ou de développement', async () => {
