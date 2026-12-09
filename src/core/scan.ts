@@ -1,7 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { detectAdapters } from './adapters/index.ts';
 import { readPackageJson } from './adapters/javascript.ts';
-import { detectFrameworks } from './frameworks.ts';
+import { join } from 'node:path';
+import { detectFrameworks, detectPhpFrameworks } from './frameworks.ts';
+import { readJsonIfExists } from './json.ts';
 import type { Db } from './db/index.ts';
 import { components, findings, httpChecks, scans, sites, vulnerabilities } from './db/schema.ts';
 import { npmFixPaths } from './lockfiles/fix-path.ts';
@@ -81,7 +83,12 @@ async function inventory(site: Site): Promise<{ stack: string[]; framework: stri
   if (!found.length) throw new Error(`Aucune stack reconnue dans ${site.path}`);
   const lists = await Promise.all(found.map((a) => a.inventory(site.path)));
   const stack = found.map((a) => a.id);
-  const framework = stack.includes('javascript') ? detectFrameworks(await readPackageJson(site.path)).join(',') || null : null;
+  const ids = stack.includes('javascript')
+    ? detectFrameworks(await readPackageJson(site.path))
+    : stack.includes('php')
+      ? detectPhpFrameworks(await readJsonIfExists(join(site.path, 'composer.json')))
+      : [];
+  const framework = ids.join(',') || null;
   return { stack, framework, components: dedupe(lists.flat()) };
 }
 

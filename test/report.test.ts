@@ -136,4 +136,19 @@ describe('siteMaintenanceReport', () => {
     db.update(sites).set({ framework: null }).where(eq(sites.id, siteId)).run();
     expect(siteMaintenanceReport(db, siteId, 30, NOW)!.site.technologies).toEqual(['JavaScript']);
   });
+
+  it('technologies d’un projet PHP : son framework, versionné par le paquet Composer qui le porte', async () => {
+    const { db, siteId } = await setup(
+      [{ id: 'GHSA-1', severity: 'low', summary: 'ancienne' }],
+      [{ vulnId: 'GHSA-1', component: 'gsap', ecosystem: 'npm', status: 'fixed', lastSeen: daysAgo(60) }],
+    );
+    const scan = db.insert(scans).values({ siteId, status: 'ok' }).returning().get();
+    db.insert(components)
+      .values([{ scanId: scan.id, ecosystem: 'packagist', name: 'drupal/core', version: '11.2.5', isDev: false, source: 'lockfile' }])
+      .run();
+    db.update(sites).set({ stack: 'php', framework: 'drupal' }).where(eq(sites.id, siteId)).run();
+    expect(siteMaintenanceReport(db, siteId, 30, NOW)!.site.technologies).toEqual(['Drupal 11.2.5']);
+    db.update(sites).set({ framework: null }).where(eq(sites.id, siteId)).run();
+    expect(siteMaintenanceReport(db, siteId, 30, NOW)!.site.technologies).toEqual(['PHP']);
+  });
 });

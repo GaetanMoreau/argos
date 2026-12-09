@@ -137,6 +137,36 @@ describe('queryEndOfLife : frameworks JavaScript', () => {
   });
 });
 
+describe('queryEndOfLife : frameworks PHP', () => {
+  const now = Date.parse('2026-10-23');
+  const fetcher = fakeFetch({
+    'https://endoflife.date/api/v1/products/laravel/': releases([
+      { name: '12', isEol: false, isMaintained: true, eolFrom: '2027-02-24', latest: { name: '12.76.0' } },
+      { name: '10', isEol: true, isMaintained: false, eolFrom: '2025-02-04' },
+    ]),
+    'https://endoflife.date/api/v1/products/drupal/': releases([
+      { name: '11.3', isEol: false, isMaintained: true, eolFrom: '2026-12-09', latest: { name: '11.3.23' } },
+      { name: '11.2', isEol: true, isMaintained: false, eolFrom: '2026-07-01' },
+    ]),
+    'https://endoflife.date/api/v1/products/craft-cms/': releases([
+      { name: '5', isEol: false, isMaintained: true, eolFrom: '2031-12-31', latest: { name: '5.12.5' } },
+    ]),
+  });
+
+  it('Laravel terminé, Drupal par mineure (fin proche : medium), Craft CMS à jour', async () => {
+    const { matches } = await queryEndOfLife(
+      openDb(':memory:'),
+      fetcher,
+      [c('packagist', 'laravel/framework', '10.48.0'), c('packagist', 'drupal/core', '11.3.4'), c('packagist', 'craftcms/cms', '5.8.0')],
+      now,
+    );
+    expect(matches.map((m) => [m.vulnerability.id, m.vulnerability.severity, m.fixedIn])).toEqual([
+      ['EOL-laravel-10', 'high', '12.76.0'],
+      ['EOL-SOON-drupal-11.3', 'medium', '11.3.23'],
+    ]);
+  });
+});
+
 describe('queryWordPressCore', () => {
   const fetcher = fakeFetch({
     'https://api.wordpress.org/core/stable-check/1.0/': { '6.0': 'insecure', '7.1.2': 'outdated', '7.1.3': 'latest' },

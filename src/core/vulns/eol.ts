@@ -25,6 +25,11 @@ const PRODUCTS: Record<string, Product> = {
   'npm:@angular/core': { product: 'angular', label: 'Angular', directOnly: true },
   'npm:svelte': { product: 'svelte', label: 'Svelte', directOnly: true },
   'npm:@strapi/strapi': { product: 'strapi', label: 'Strapi', directOnly: true },
+  'packagist:laravel/framework': { product: 'laravel', label: 'Laravel' },
+  'packagist:symfony/framework-bundle': { product: 'symfony', label: 'Symfony' },
+  'packagist:craftcms/cms': { product: 'craft-cms', label: 'Craft CMS' },
+  'packagist:statamic/cms': { product: 'statamic', label: 'Statamic' },
+  'packagist:drupal/core': { product: 'drupal', label: 'Drupal' },
   'npm:vue': { product: 'vue', label: 'Vue', directOnly: true, majorOnly: true },
 };
 

@@ -1,5 +1,5 @@
 /**
- * Frameworks reconnus dans un projet JavaScript, d'après son package.json. Module sans accès aux fichiers : l'interface
+ * Frameworks reconnus dans un projet JavaScript (d'après son package.json) ou PHP (d'après son composer.json). Module sans accès aux fichiers : l'interface
  * en réutilise les libellés.
  */
 
@@ -44,28 +44,55 @@ export function detectFrameworks(pkg: any): string[] {
   return ids.length > 1 ? ids.filter((id) => id !== 'vite') : ids;
 }
 
-const LABELS = Object.fromEntries(FRAMEWORKS.map((f) => [f.id, f.label]));
+/** Frameworks d'un projet PHP, d'après les `require` de son composer.json. Dans l'ordre d'affichage. */
+const PHP_FRAMEWORKS: (Framework & { alsoDeclaredAs?: string[] })[] = [
+  { id: 'statamic', label: 'Statamic', pkg: 'statamic/cms', hides: ['laravel'] },
+  { id: 'craft', label: 'Craft CMS', pkg: 'craftcms/cms' },
+  // Un site Drupal déclare souvent `drupal/core-recommended`, qui tire `drupal/core` (porteur de la version).
+  { id: 'drupal', label: 'Drupal', pkg: 'drupal/core', alsoDeclaredAs: ['drupal/core-recommended'] },
+  { id: 'laravel', label: 'Laravel', pkg: 'laravel/framework' },
+  { id: 'symfony', label: 'Symfony', pkg: 'symfony/framework-bundle' },
+];
+
+/** Frameworks PHP déclarés en dépendance de production. */
+export function detectPhpFrameworks(composer: any): string[] {
+  const declared = composer?.require ?? {};
+  const found = PHP_FRAMEWORKS.filter((f) => [f.pkg, ...(f.alsoDeclaredAs ?? [])].some((name) => declared[name]));
+  const hidden = new Set(found.flatMap((f) => f.hides ?? []));
+  return found.map((f) => f.id).filter((id) => !hidden.has(id));
+}
+
+const LABELS = Object.fromEntries([...FRAMEWORKS, ...PHP_FRAMEWORKS].map((f) => [f.id, f.label]));
 
 /** « Next.js », « Astro + React », ou `null` si aucun framework n'est reconnu. */
 export function frameworkLabel(ids: string[]): string | null {
   return ids.length ? ids.map((id) => LABELS[id] ?? id).join(' + ') : null;
 }
 
-/** Paquet npm qui porte la version du framework (`next` pour Next.js). */
-export const frameworkPackage = (id: string): string | null => FRAMEWORKS.find((f) => f.id === id)?.pkg ?? null;
+/** Paquet qui porte la version du framework (`next` pour Next.js, `drupal/core` pour Drupal). */
+export function frameworkComponent(id: string): { ecosystem: 'npm' | 'packagist'; name: string } | null {
+  const npm = FRAMEWORKS.find((f) => f.id === id);
+  if (npm) return { ecosystem: 'npm', name: npm.pkg };
+  const composer = PHP_FRAMEWORKS.find((f) => f.id === id);
+  return composer ? { ecosystem: 'packagist', name: composer.pkg } : null;
+}
+
+/** Stacks génériques, précisées par leurs frameworks. */
+const GENERIC_STACKS = new Set(['javascript', 'php']);
 
 export const STACK_LABELS: Record<string, string> = {
   wordpress: 'WordPress',
   kirby: 'Kirby',
   nuxt: 'Nuxt',
+  php: 'PHP',
   javascript: 'JavaScript',
 };
 
-/** Étiquettes de stack affichées : un projet JavaScript est précisé par ses frameworks (« JavaScript · Next.js »). */
+/** Étiquettes de stack affichées : un projet JavaScript ou PHP est précisé par ses frameworks (« PHP · Laravel »). */
 export function stackLabels(stack: string[], framework: string[]): string[] {
   return stack.map((s) => {
     const label = STACK_LABELS[s] ?? s;
-    const fw = s === 'javascript' ? frameworkLabel(framework) : null;
+    const fw = GENERIC_STACKS.has(s) ? frameworkLabel(framework) : null;
     return fw ? `${label} · ${fw}` : label;
   });
 }

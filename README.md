@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml) [![Sécurité](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml)
 
-Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby et tout projet JavaScript : Nuxt, React, Next.js, Vue, Svelte, Astro…) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
+Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby, projets PHP comme Laravel ou Drupal, projets JavaScript comme Nuxt, Next.js ou Astro) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
 
 Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.
 
@@ -17,13 +17,13 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 ## Ce que fait Argos
 
 **Inventaire**
-- Détecte la stack de chaque projet local (WordPress, Kirby ou projet JavaScript avec son framework : Nuxt, Next.js, React, Vue, Svelte, Astro, Remix, Gatsby, Eleventy, ou CMS Strapi, Payload, Directus…) et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP.
+- Détecte la stack de chaque projet local et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP. Stacks reconnues : WordPress et Kirby ; tout projet PHP géré par Composer, précisé par son framework (Laravel, Symfony, Craft CMS, Statamic, Drupal) ; tout projet JavaScript, précisé par son framework (Nuxt, Next.js, React, Vue, Svelte, Astro, Remix, Gatsby, Eleventy…) ou son CMS (Strapi, Payload, Directus).
 - Distingue les dépendances choisies par le projet des dépendances indirectes, et les dépendances de développement.
 - Indique la dernière version publiée de chaque composant direct (majeure, mineure, correctif).
 
 **Failles et fins de support**
 - Croise chaque version installée avec [OSV](https://osv.dev) (npm, Packagist) et [WPVulnerability](https://www.wpvulnerability.net) (cœur, plugins et thèmes WordPress).
-- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
+- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, Laravel, Symfony, Craft CMS, Statamic, Drupal, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
 - Pour chaque faille : sévérité, version corrigée, lien vers l'avis de sécurité. Une faille peut être ignorée avec une justification.
 
 **Site en ligne**
