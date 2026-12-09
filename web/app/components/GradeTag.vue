@@ -20,7 +20,7 @@ const tone = computed(() => {
 .grade {
   justify-content: center;
   min-width: 28px;
-  font-weight: 650;
+  font-weight: 700;
 }
 .large {
   height: 28px;

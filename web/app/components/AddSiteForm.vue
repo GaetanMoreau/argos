@@ -236,7 +236,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
   min-width: 0;
 }
 .field label {
-  color: var(--text-2);
+  color: var(--text-3);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -262,13 +262,13 @@ onMounted(() => document.getElementById('site-path')?.focus());
   color: var(--ok);
 }
 .select.placeholder {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .select option {
   color: var(--text);
 }
 .hint.neutral {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 /* Flèche native de la datalist : les suggestions apparaissent à la saisie. */
 #site-path::-webkit-calendar-picker-indicator {

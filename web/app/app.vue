@@ -68,7 +68,7 @@ const demo = Boolean(useRuntimeConfig().public.demo);
   align-items: center;
   gap: 8px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 .nav {
@@ -78,7 +78,7 @@ const demo = Boolean(useRuntimeConfig().public.demo);
 .nav-link {
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  color: var(--text-2);
+  color: var(--text-3);
   font-weight: 500;
   transition: color 150ms ease, background-color 150ms ease;
 }

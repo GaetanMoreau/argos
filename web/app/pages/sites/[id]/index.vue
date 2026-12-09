@@ -597,7 +597,7 @@ async function removeSite() {
   align-items: center;
   gap: 10px;
   margin-top: 8px;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .path {
   overflow: hidden;
@@ -623,7 +623,7 @@ async function removeSite() {
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  color: var(--text-2);
+  color: var(--text-3);
   font: 500 14px/1 var(--font);
   cursor: pointer;
   transition: color 150ms ease, border-color 150ms ease;
@@ -639,7 +639,7 @@ async function removeSite() {
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--surface-2);
-  color: var(--text-2);
+  color: var(--text-3);
   font-size: 12px;
 }
 section {
@@ -664,11 +664,11 @@ section {
 }
 .indicators-line {
   margin-top: 8px;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .more-block summary {
   margin-bottom: 10px;
-  color: var(--text-2);
+  color: var(--text-3);
   font-weight: 500;
   cursor: pointer;
 }

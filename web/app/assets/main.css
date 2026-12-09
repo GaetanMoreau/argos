@@ -1,37 +1,41 @@
 :root {
   /* Sans data-theme sur <html>, le thème suit macOS ; le bouton de la barre fixe "light" ou "dark". */
   color-scheme: light dark;
-  --bg: light-dark(#f6f7f9, #0f1013);
-  --surface: light-dark(#ffffff, #17191d);
-  --surface-2: light-dark(#f1f3f6, #1e2025);
-  --border: light-dark(#e3e6eb, #2a2d33);
-  --border-strong: light-dark(#cfd4dc, #3a3e46);
-  --text: light-dark(#16181d, #eceef2);
-  --text-2: light-dark(#565b66, #a6abb5);
-  --text-3: light-dark(#6b717d, #8b909b);
-  --accent: light-dark(#0b7a57, #4fd1a5);
-  --accent-hover: light-dark(#08624a, #74dcb8);
-  --accent-soft: light-dark(#e2f2eb, #12362a);
-  --on-accent: light-dark(#ffffff, #0f1013);
+  /* Papier (fond), panneaux, survol des lignes et feuille (champs de saisie, feuille du rapport). */
+  --bg: light-dark(#f4f1ea, #0f1013);
+  --surface: light-dark(#fffdf9, #17191d);
+  --surface-2: light-dark(#f7f3ec, #1e2025);
+  --sheet: #ffffff;
+  /* Trait des panneaux, trait clair (séparateurs internes, étiquettes neutres, navigation active), trait fort (contrôles). */
+  --border: light-dark(#e4ded2, #2a2d33);
+  --border-soft: #ece7dc;
+  --border-strong: light-dark(#cfc7b8, #3a3e46);
+  /* Encre, puis texte secondaire, libellés, métadonnées et en-têtes de tableaux. */
+  --text: light-dark(#1b2130, #eceef2);
+  --text-2: light-dark(#3d4454, #a6abb5);
+  --text-3: light-dark(#5b6272, #8b909b);
+  --text-4: #6b7080;
+  /* Paon : la seule couleur d'action (boutons principaux, liens, focus, sélection). Jamais un état. */
+  --accent: light-dark(#0f766e, #4fd1a5);
+  --accent-hover: light-dark(#0b5c56, #74dcb8);
+  --on-accent: light-dark(var(--sheet), #0f1013);
 
-  --critical: light-dark(#c8261c, #ff7b72);
-  --critical-soft: light-dark(#fdecea, #3a1d1b);
-  --on-critical: light-dark(#ffffff, #1a0908);
-  --critical-hover: light-dark(#a51f17, #ff958d);
-  --warning: light-dark(#b45309, #f0b45a);
-  --warning-dot: light-dark(#f59e0b, #f0a33a);
-  --warning-soft: light-dark(#fdf3e2, #362813);
-  --ok: light-dark(#08875a, #4cc38a);
-  --ok-soft: light-dark(#e4f5ee, #15301f);
-  --unknown: light-dark(#8a909c, #7d838e);
+  /* États : corail (urgent), ambre (à planifier, fin de support), vert (sain), gris en pointillé (inconnu).
+     Leurs teintes (fond des étiquettes, halo des pastilles) se calculent avec color-mix(). */
+  --critical: light-dark(#c73a3a, #ff7b72);
+  --critical-hover: color-mix(in srgb, var(--critical) 82%, var(--text));
+  --on-critical: light-dark(var(--sheet), #1a0908);
+  --warning: light-dark(#b45f0a, #f0b45a);
+  --ok: light-dark(#2f8f57, #4cc38a);
+  --unknown: light-dark(#8a8f99, #7d838e);
 
-  --shadow-color: light-dark(rgb(16 24 40 / 0.05), rgb(0 0 0 / 0.4));
-  --shadow-sm: 0 1px 2px var(--shadow-color);
-  --radius: 8px;
-  --radius-sm: 6px;
+  /* Panneaux, champs, puis boutons, onglets et étiquettes en pilule. */
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font: 'Schibsted Grotesk', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -60,12 +64,11 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 400 14px/1.5 var(--font);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text);
 }
 
@@ -73,16 +76,17 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 700;
   text-wrap: balance;
 }
 h1 {
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 h2 {
-  font-size: 16px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
 }
 h3 {
   font-size: 14px;
@@ -143,10 +147,10 @@ code,
 }
 
 .muted {
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .subtle {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .small {
   font-size: 12.5px;
@@ -156,20 +160,19 @@ code,
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
-  font: 500 13px/1 var(--font);
+  font: 400 14px/1 var(--font);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -185,6 +188,7 @@ code,
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
 }
 .btn-primary:hover {
   background: var(--accent-hover);
@@ -195,6 +199,7 @@ code,
   background: var(--critical);
   border-color: var(--critical);
   color: var(--on-critical);
+  font-weight: 600;
 }
 .btn-danger:hover {
   background: var(--critical-hover);
@@ -203,33 +208,34 @@ code,
 .btn-ghost {
   border-color: transparent;
   background: transparent;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .btn-ghost:hover {
   color: var(--text);
 }
 .btn-sm {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12.5px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .input,
 .select {
-  height: 32px;
-  padding: 0 10px;
+  height: 42px;
+  padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--sheet);
   color: var(--text);
-  font: 400 13px/1 var(--font);
+  font: 400 14px/1 var(--font);
 }
+/* Chevron dans la couleur de --text-4 : une image ne lit pas les variables CSS. */
 .select {
   appearance: none;
-  padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b717d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7080' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 10px center;
+  background-position: right 14px center;
   cursor: pointer;
 }
 @media (prefers-color-scheme: dark) {
@@ -241,13 +247,13 @@ code,
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b909b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 .input::placeholder {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .input:focus,
 .select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .table {
@@ -255,24 +261,26 @@ code,
   border-collapse: collapse;
 }
 .table th {
-  padding: 10px 16px;
+  padding: 14px 16px;
   text-align: left;
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-3);
-  border-bottom: 1px solid var(--border);
+  color: var(--text-4);
+  border-bottom: 1px solid var(--border-soft);
   white-space: nowrap;
 }
 .table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-soft);
   vertical-align: middle;
 }
 .table tr:last-child td {
   border-bottom: 0;
 }
+/* Chiffres tabulaires sur les colonnes de chiffres seulement : ailleurs, ils écartent la ponctuation. */
 .table .num {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .table tr.clickable {
   cursor: pointer;
@@ -282,46 +290,49 @@ code,
   background: var(--surface-2);
 }
 
+/* Étiquettes : la couleur de l'état en texte, la même à 10 % en fond. Seule « Exploitée » (KEV) est en aplat. */
 .tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  background: var(--surface-2);
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
   color: var(--text-2);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
+.tag-critical,
+.tag-warning,
+.tag-ok {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
 .tag-critical {
-  background: var(--critical-soft);
   color: var(--critical);
 }
 .tag-warning {
-  background: var(--warning-soft);
   color: var(--warning);
 }
 .tag-ok {
-  background: var(--ok-soft);
   color: var(--ok);
 }
+/* Inconnu ≠ sain : contour pointillé, jamais d'aplat rassurant. */
 .tag-unknown {
   background: transparent;
-  color: var(--text-2);
-  outline: 1px dashed var(--border-strong);
+  color: var(--text-3);
+  outline: 1px dashed var(--unknown);
   outline-offset: -1px;
 }
 .tag-kev {
   background: var(--critical);
   color: var(--on-critical);
-  letter-spacing: 0.02em;
 }
 
 .skeleton {
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--border-soft) 0%, var(--border) 50%, var(--border-soft) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
@@ -340,19 +351,19 @@ code,
 
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
 }
 .segmented button {
-  height: 26px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-pill);
   background: none;
-  color: var(--text-2);
-  font: 500 13px/1 var(--font);
+  color: var(--text-3);
+  font: 400 13px/1 var(--font);
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -362,7 +373,7 @@ code,
 .segmented button[aria-checked='true'] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
 }
 
 /* Une colonne par case, quel que soit leur nombre (4 ou 5 sur la fiche site). */
@@ -376,10 +387,10 @@ code,
   min-width: 0;
 }
 .facts > div + div {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-soft);
 }
 .facts dt {
-  color: var(--text-3);
+  color: var(--text-4);
   font-size: 12px;
   font-weight: 500;
 }
@@ -437,7 +448,7 @@ code,
     color-scheme: light;
   }
   body {
-    background: #fff;
+    background: var(--sheet);
   }
   .topbar,
   .no-print {
@@ -445,9 +456,6 @@ code,
   }
   .page {
     padding: 0;
-  }
-  .panel {
-    box-shadow: none;
   }
 }
 
@@ -482,6 +490,6 @@ code,
     border-left: 0;
   }
   .facts > div:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-soft);
   }
 }

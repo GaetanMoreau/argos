@@ -426,7 +426,7 @@ const securityHeadersUrl = computed(() =>
 }
 .checked summary {
   width: fit-content;
-  color: var(--text-2);
+  color: var(--text-3);
   cursor: pointer;
 }
 .checked ul {
@@ -448,7 +448,7 @@ const securityHeadersUrl = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .leaks {
   padding: 16px 20px;

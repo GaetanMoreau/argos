@@ -214,7 +214,7 @@ const print = () => window.print();
   color: var(--ok);
 }
 .status-unknown {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .site-facts {
   margin-top: 24px;
@@ -268,7 +268,6 @@ li + li {
     max-width: none;
     padding: 0;
     border: 0;
-    box-shadow: none;
   }
 }
 </style>

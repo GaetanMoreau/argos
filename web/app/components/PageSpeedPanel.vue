@@ -314,7 +314,7 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
 }
 .issue-group h4 {
   margin: 12px 0 8px;
-  color: var(--text-2);
+  color: var(--text-3);
   font-weight: 600;
 }
 .issue {
@@ -343,7 +343,7 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
 }
 .elements summary {
   width: fit-content;
-  color: var(--text-2);
+  color: var(--text-3);
   font-weight: 500;
   cursor: pointer;
 }
@@ -379,7 +379,7 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
   margin: 10px 0 0;
 }
 .lab-notes dt {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .lab-notes dd {
   display: flex;

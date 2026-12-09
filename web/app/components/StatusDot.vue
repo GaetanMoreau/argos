@@ -24,17 +24,20 @@ const text = computed(() => props.label ?? LABELS[props.status]);
   height: 9px;
   border-radius: 50%;
 }
+.critical,
+.warning,
+.ok {
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
 .critical {
-  background: var(--critical);
-  box-shadow: 0 0 0 3px var(--critical-soft);
+  color: var(--critical);
 }
 .warning {
-  background: var(--warning-dot);
-  box-shadow: 0 0 0 3px var(--warning-soft);
+  color: var(--warning);
 }
 .ok {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px var(--ok-soft);
+  color: var(--ok);
 }
 .unknown {
   background: transparent;

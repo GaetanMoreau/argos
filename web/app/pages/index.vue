@@ -258,7 +258,7 @@ const stats = computed(() => {
   cursor: default;
 }
 .stat:disabled .stat-value {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .stat[aria-pressed='true']::after {
   content: '';
@@ -283,13 +283,13 @@ const stats = computed(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-2);
+  color: var(--text-3);
   font-size: 12.5px;
   font-weight: 500;
 }
 .stat-value {
   font-size: 24px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
@@ -336,7 +336,7 @@ const stats = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 550;
+  font-weight: 600;
 }
 .site-name:hover {
   color: var(--accent);

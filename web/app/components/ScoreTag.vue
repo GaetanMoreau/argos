@@ -16,7 +16,7 @@ const tone = computed(() =>
 .score {
   justify-content: center;
   min-width: 30px;
-  font-weight: 650;
+  font-weight: 700;
 }
 .large {
   height: 28px;

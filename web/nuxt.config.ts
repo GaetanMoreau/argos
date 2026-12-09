@@ -8,7 +8,17 @@ export default defineNuxtConfig({
   ssr: true,
   devtools: { enabled: false },
   telemetry: false,
-  css: ['~/assets/main.css'],
+  // Polices embarquées (sous-ensemble latin) : l'interface fonctionne hors ligne, sans domaine externe.
+  css: [
+    '@fontsource/schibsted-grotesk/latin-400.css',
+    '@fontsource/schibsted-grotesk/latin-500.css',
+    '@fontsource/schibsted-grotesk/latin-600.css',
+    '@fontsource/schibsted-grotesk/latin-700.css',
+    '@fontsource/schibsted-grotesk/latin-800.css',
+    '@fontsource/ibm-plex-mono/latin-400.css',
+    '@fontsource/ibm-plex-mono/latin-500.css',
+    '~/assets/main.css',
+  ],
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },

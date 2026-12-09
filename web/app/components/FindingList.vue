@@ -248,7 +248,7 @@ async function update(id: number, status: 'open' | 'ignored') {
   align-items: center;
   gap: 6px;
   color: var(--text);
-  font-weight: 550;
+  font-weight: 600;
 }
 .items {
   margin: 0;
@@ -313,7 +313,7 @@ async function update(id: number, status: 'open' | 'ignored') {
 }
 .note {
   margin-top: 6px;
-  color: var(--text-2);
+  color: var(--text-3);
   font-style: italic;
 }
 .ignore-form {
