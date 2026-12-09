@@ -421,12 +421,12 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
     ],
   },
   {
-    client: 'Studio Nord',
+    client: 'Agence Nord',
     sites: [
       {
         name: 'Réservations',
-        path: `${DEMO_ROOT}/studio-nord/reservations`,
-        url: 'https://reservations.studio-nord.example',
+        path: `${DEMO_ROOT}/agence-nord/reservations`,
+        url: 'https://reservations.agence-nord.example',
         hosting: 'Hébergement statique',
         stack: ['javascript'],
         framework: ['react'],
@@ -484,8 +484,8 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
       },
       {
         name: 'Magazine',
-        path: `${DEMO_ROOT}/studio-nord/magazine`,
-        url: 'https://magazine.studio-nord.example',
+        path: `${DEMO_ROOT}/agence-nord/magazine`,
+        url: 'https://magazine.agence-nord.example',
         hosting: 'Hébergeur Node',
         stack: ['javascript'],
         framework: ['next'],

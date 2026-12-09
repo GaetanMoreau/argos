@@ -56,7 +56,10 @@ describe('base de démonstration', () => {
 
   it('fiche site et rapport complets : inventaire, sécurité en ligne, PageSpeed, corrections récentes', async () => {
     const { db } = await demo();
-    const site = overview(db).clients.flatMap((c) => c.sites).find((s) => s.status === 'critical' && s.httpGrade)!;
+    // Site désigné par son nom : l'ordre des clients ne doit pas changer le site vérifié.
+    const site = overview(db).clients.flatMap((c) => c.sites).find((s) => s.name === 'Site vitrine')!;
+    expect(site).toMatchObject({ status: 'critical' });
+    expect(site.httpGrade).toBeTruthy();
     const detail = siteDetail(db, site.id, NOW)!;
     expect(detail.components.length).toBeGreaterThan(3);
     expect(detail.http?.grade).toBeTruthy();
