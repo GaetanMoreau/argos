@@ -3,7 +3,7 @@ import type { Severity } from './types.ts';
 /**
  * Ce qu'un finding ouvert demande de faire :
  * - `urgent` : à traiter vite (site en rouge), dont tout paquet malveillant ;
- * - `action` : à planifier (site en orange) ;
+ * - `action` : à planifier (site en orange), dont toute faille corrigeable de sévérité non publiée ;
  * - `info` : à faire à l'occasion, ne colore pas le site ;
  * - `waiting` : aucun correctif publié, rien à faire pour l'instant (surveillé) ;
  * - `dev` : dépendance de développement, au second plan.
@@ -52,6 +52,7 @@ export function classifyFinding(f: ClassifiableFinding): Priority {
   const actionable = Boolean(f.fixedIn) || f.ecosystem === 'web' || isPseudoVuln(f.vulnId);
   if (!actionable && DEPENDENCY_SOURCES.has(f.source)) return 'waiting';
   if (f.severity === 'critical' || f.severity === 'high') return 'urgent';
-  if (f.severity === 'medium') return 'action';
+  // Sévérité non publiée : on ne sait pas, donc on ne la range pas avec les failles faibles.
+  if (f.severity === 'medium' || f.severity === 'unknown') return 'action';
   return 'info';
 }

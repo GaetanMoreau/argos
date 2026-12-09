@@ -35,9 +35,16 @@ describe('classifyFinding', () => {
     expect(classifyFinding(dep({ severity: 'medium' }))).toBe('action');
   });
 
-  it('info : faible ou non évaluée avec un correctif', () => {
+  it('info : faible avec un correctif', () => {
     expect(classifyFinding(dep({ severity: 'low' }))).toBe('info');
-    expect(classifyFinding(dep({ severity: 'unknown' }))).toBe('info');
+  });
+
+  it('action : sévérité non publiée avec un correctif, jamais traitée comme faible', () => {
+    expect(classifyFinding(dep({ severity: 'unknown' }))).toBe('action');
+    expect(classifyFinding(dep({ severity: 'unknown', ecosystem: 'web', fixedIn: null, source: 'http' }))).toBe('action');
+    // Sans correctif : surveillée comme les autres ; paquet malveillant : urgent quoi qu'il arrive.
+    expect(classifyFinding(dep({ severity: 'unknown', fixedIn: null }))).toBe('waiting');
+    expect(classifyFinding(dep({ vulnId: 'MAL-2026-7', severity: 'unknown', fixedIn: '2.0.0' }))).toBe('urgent');
   });
 
   it('waiting : faille de dépendance sans version corrigée, quelle que soit la sévérité', () => {

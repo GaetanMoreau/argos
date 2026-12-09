@@ -189,7 +189,7 @@ const stats = computed(() => {
                       <span v-if="site.counts.medium" class="tag tag-warning">{{ plural(site.counts.medium, 'moyenne', 'moyennes') }}</span>
                       <span v-if="site.counts.low" class="tag">{{ plural(site.counts.low, 'faible', 'faibles') }}</span>
                       <span v-if="site.counts.unknown" class="tag tag-unknown">
-                        {{ plural(site.counts.unknown, 'non évaluée', 'non évaluées') }}
+                        {{ site.counts.unknown }} à sévérité non publiée
                       </span>
                       <span v-if="site.counts.waiting" class="subtle small" title="Failles connues sans correctif publié : surveillées">
                         {{ site.counts.waiting }} en attente de correctif

@@ -32,13 +32,7 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export const SEVERITY_LABELS: Record<string, string> = {
-  critical: 'Critique',
-  high: 'Élevée',
-  medium: 'Moyenne',
-  low: 'Faible',
-  unknown: 'Non évaluée',
-};
+export { SEVERITY_LABELS, severityCount } from '../../../src/core/severity-format.ts';
 
 export { STACK_LABELS, stackLabels } from '../../../src/core/frameworks.ts';
 

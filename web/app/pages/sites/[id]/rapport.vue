@@ -19,13 +19,6 @@ const STATUS = {
   healthy: ['En bonne santé', 'ok'],
   unknown: ['Non vérifié', 'unknown'],
 } as const;
-const PLAIN_SEVERITY: Record<string, [string, string]> = {
-  critical: ['critique', 'critiques'],
-  high: ['important', 'importants'],
-  medium: ['moyen', 'moyens'],
-  low: ['mineur', 'mineurs'],
-  unknown: ['non évalué', 'non évalués'],
-};
 
 const periodStart = computed(() =>
   data.value ? new Date(Date.parse(data.value.generatedAt) - data.value.days * 86_400_000).toISOString() : null,
@@ -132,7 +125,7 @@ const print = () => window.print();
             <p class="small muted">
               {{
                 Object.entries(site.open.bySeverity)
-                  .map(([severity, count]) => plural(count, ...PLAIN_SEVERITY[severity]!))
+                  .map(([severity, count]) => severityCount(severity, count))
                   .join(' · ')
               }}
             </p>
