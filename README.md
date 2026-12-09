@@ -85,7 +85,7 @@ Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, 
 - **Fiche site** : failles groupées par composant avec la version cible (celles sans correctif publié à part, « En attente de correctif » ; pour une dépendance indirecte, si une simple mise à jour suffit ou quel paquet parent la bloque), composants et mises à jour, sécurité en ligne, performance, historique des scans, rapport de maintenance.
 - **Failles** : vue globale filtrable (statut, sévérité, site, dépendances de dev).
 
-Thème clair ou sombre, utilisable sur mobile.
+Utilisable sur mobile.
 
 ## Ligne de commande
 

@@ -26,7 +26,6 @@ const demo = Boolean(useRuntimeConfig().public.demo);
       </nav>
       <div class="actions">
         <span class="small muted scan-message" aria-live="polite">{{ running ? 'Scan en cours…' : message }}</span>
-        <ThemeToggle />
         <button
           class="btn"
           :disabled="running || demo"

@@ -23,16 +23,7 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'fr' },
       title: 'Argos',
-      meta: [{ name: 'color-scheme', content: 'light dark' }],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=2' }],
-      // Thème choisi appliqué avant le premier rendu (pas de flash) ; voir useTheme().
-      script: [
-        {
-          innerHTML:
-            "try{var t=localStorage.getItem('argos-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}",
-          tagPosition: 'head',
-        },
-      ],
     },
   },
   // `argos serve --demo` fixe NUXT_PUBLIC_DEMO=true au lancement : base de démonstration, lecture seule.
