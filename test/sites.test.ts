@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { createClient, createSite, deleteSite, expandPath, InputError, inspectPath, updateSite } from '../src/core/sites.ts';
+import { createClient, createSite, deleteSite, expandPath, InputError, inspectPath, moveSite, updateSite } from '../src/core/sites.ts';
 
 describe('expandPath', () => {
   it('développe ~ et rend le chemin absolu', () => {
@@ -52,6 +52,23 @@ describe('clients et sites', () => {
 
     const target = await inspectPath(db, project);
     expect(target).toMatchObject({ exists: true, stack: ['nuxt'], registered: false });
+  });
+
+  it('change le dossier d’un site : stack détectée, dossier vide ou déjà suivi refusé', async () => {
+    const client = createClient(db, 'Atelier');
+    const { site } = await createSite(db, { clientId: client.id, path: join(root, 'brouillon') });
+    expect(site.stack).toBe('');
+    await expect(moveSite(db, site.id, join(root, 'brouillon'))).rejects.toThrow(/Aucune stack reconnue/);
+    await expect(moveSite(db, site.id, join(root, 'absent'))).rejects.toThrow(/introuvable/);
+    expect(await moveSite(db, site.id, project)).toMatchObject({ id: site.id, path: project, stack: 'nuxt' });
+    // Le même dossier pour le même site : rien à refuser.
+    expect((await moveSite(db, site.id, `${project}/`)).path).toBe(project);
+    const { site: other } = await createSite(db, { clientId: client.id, path: root });
+    await expect(moveSite(db, other.id, project)).rejects.toThrow(/déjà suivi/);
+    const spare = join(root, 'autre');
+    mkdirSync(spare);
+    writeFileSync(join(spare, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^4' } }));
+    await expect(moveSite(db, 999, spare)).rejects.toThrow(/Site introuvable/);
   });
 });
 

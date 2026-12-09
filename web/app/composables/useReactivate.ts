@@ -9,7 +9,7 @@ export function useReactivate(onDone: () => void) {
       await $fetch(`/api/findings/${id}`, { method: 'PATCH', body: { status: 'open' } });
       onDone();
     } catch (err: any) {
-      message.value = err?.data?.statusMessage ?? 'Impossible de réactiver la faille';
+      message.value = { text: err?.data?.statusMessage ?? 'Impossible de réactiver la faille', tone: 'critical' };
     } finally {
       reactivating.value = false;
     }

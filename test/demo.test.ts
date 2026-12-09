@@ -87,6 +87,11 @@ describe('base de démonstration', () => {
       expect(copy).toBe(Date.parse(siteDetail(db, s.id, NOW, { demo: true })!.site.copyModifiedAt!));
       expect(copy).toBeLessThan(detail.scans[0] ? Date.parse(detail.scans[0].at) : NOW);
     }
+    // Une copie ancienne, pour montrer l'avertissement sur un site WordPress.
+    const association = sites.find((s) => s.name === 'Site de l’association')!;
+    expect(association.stack).toContain('wordpress');
+    const copy = siteDetail(db, association.id, NOW, { demo: true })!.site.copyModifiedAt!;
+    expect(NOW - Date.parse(copy)).toBeGreaterThan(90 * 86_400_000);
   });
 
   it('projets JavaScript : React et Next.js affichés, source map exposée détectée par le vrai code', async () => {

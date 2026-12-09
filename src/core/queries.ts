@@ -299,13 +299,17 @@ export function pageSpeedView(run: ReturnType<typeof latestPageSpeed> extends Ma
   };
 }
 
+/** Site fictif dont la copie locale est ancienne, pour montrer l'avertissement (le site de l'association). */
+const DEMO_STALE_COPY_SITE = 5;
+
 /**
  * Copie locale d'un site fictif (démo) : ses dossiers n'existent pas. Date plausible et stable, quelques jours avant
- * le dernier scan.
+ * le dernier scan, sauf pour un site dont la copie a 94 jours.
  */
 export function demoCopyModifiedAt(siteId: number, lastScanAt: Date | null, now: number): string {
   const base = lastScanAt?.getTime() ?? now;
-  return new Date(base - ((siteId * 5) % 9 + 1) * 24 * 60 * 60 * 1000).toISOString();
+  const days = siteId === DEMO_STALE_COPY_SITE ? 94 : ((siteId * 5) % 9) + 1;
+  return new Date(base - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 /**

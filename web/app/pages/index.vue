@@ -15,13 +15,52 @@ watch(
   },
   { immediate: true },
 );
-onBeforeUnmount(() => clearInterval(perfPoll));
 
 useHead({ title: 'Parc · Argos' });
 
 const adding = ref(false);
-const { running, run } = useScan();
+const { running, allStartedAt, run } = useScan();
 const demo = Boolean(useRuntimeConfig().public.demo);
+
+// Scan de tous les sites : la liste se rafraîchit pour suivre sa progression site par site.
+let scanPoll: ReturnType<typeof setInterval> | undefined;
+watch(allStartedAt, (start) => {
+  clearInterval(scanPoll);
+  if (start && import.meta.client) scanPoll = setInterval(refresh, 1500);
+});
+onBeforeUnmount(() => {
+  clearInterval(perfPoll);
+  clearInterval(scanPoll);
+});
+
+type Step = 'done' | 'error' | 'running' | 'waiting';
+const STEP_LABELS: Record<Step, string> = { done: 'terminé', error: 'en erreur', running: 'en cours', waiting: 'en attente' };
+/**
+ * Progression du scan de tous les sites, lue dans le dernier scan de chacun : ils passent un par un, dans l'ordre où
+ * ils ont été ajoutés. On montre le site précédent, celui en cours et le suivant, plus les échecs déjà rencontrés.
+ */
+const progress = computed(() => {
+  const start = allStartedAt.value;
+  if (!start || !data.value) return null;
+  const steps = data.value.clients
+    .flatMap((c) => c.sites)
+    .sort((a, b) => a.id - b.id)
+    .map((s) => {
+      // Les dates de scan sont enregistrées à la seconde.
+      const scan = s.lastScan && Date.parse(s.lastScan.at) >= start - 1000 ? s.lastScan : null;
+      const step: Step = !scan ? 'waiting' : scan.status === 'running' ? 'running' : scan.status === 'error' ? 'error' : 'done';
+      return { id: s.id, name: s.name, step };
+    });
+  const finished = steps.filter((s) => s.step === 'done' || s.step === 'error').length;
+  const current = steps.findIndex((s) => s.step === 'running');
+  const at = current >= 0 ? current : Math.min(finished, steps.length - 1);
+  return {
+    steps: steps.filter((s, i) => Math.abs(i - at) <= 1 || s.step === 'error'),
+    finished,
+    total: steps.length,
+    current: steps[current]?.name ?? null,
+  };
+});
 
 // Filtres dans l'URL : un client choisi dans la barre latérale (?client=), un état choisi dans la légende (?statut=).
 const route = useRoute();
@@ -95,7 +134,7 @@ const extras = (s: SiteRow) =>
 </script>
 
 <template>
-  <div v-if="error" class="panel empty">
+  <div v-if="error" class="panel notice">
     <h2>Impossible de lire la base Argos</h2>
     <p class="muted">{{ error.statusMessage || error.message }}</p>
   </div>
@@ -131,36 +170,66 @@ const extras = (s: SiteRow) =>
         <Plus :size="16" aria-hidden="true" />
         Ajouter un site
       </button>
-      <button
-        class="btn btn-primary"
-        :disabled="running || demo"
-        :title="demo ? 'Démonstration : lecture seule' : undefined"
-        @click="run()"
-      >
+      <button class="btn" :class="{ 'btn-primary': !demo }" :disabled="running || demo" @click="run()">
         <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
-        {{ running ? 'Scan en cours…' : 'Tout scanner' }}
+        {{ demo ? 'Indisponible en démo' : running ? 'Scan en cours…' : 'Tout scanner' }}
       </button>
     </div>
 
+    <section v-if="progress" class="panel scan-progress" aria-label="Progression du scan">
+      <div class="scan-head">
+        <Loader2 :size="16" class="spin" aria-hidden="true" />
+        <strong>Scan en cours</strong>
+        <span class="muted">
+          {{ Math.min(progress.finished + 1, progress.total) }} sur {{ progress.total
+          }}<template v-if="progress.current"> · {{ progress.current }}</template>
+        </span>
+      </div>
+      <div
+        class="scan-bar"
+        role="progressbar"
+        aria-label="Sites scannés"
+        aria-valuemin="0"
+        :aria-valuemax="progress.total"
+        :aria-valuenow="progress.finished"
+      >
+        <span :style="{ transform: `scaleX(${progress.finished / progress.total})` }" />
+      </div>
+      <ul class="scan-steps">
+        <li v-for="step in progress.steps" :key="step.id" :class="`step-${step.step}`">
+          <span>{{ step.name }}</span>
+          <span class="step-state">
+            <Loader2 v-if="step.step === 'running'" :size="14" class="spin" aria-hidden="true" />
+            {{ STEP_LABELS[step.step] }}
+          </span>
+        </li>
+      </ul>
+    </section>
+
     <AddSiteForm v-if="adding" @close="adding = false" />
 
-    <div v-if="!data.totals.sites && !adding" class="panel empty">
-      <h2>Aucun site pour l'instant</h2>
-      <p class="muted">
-        Indiquez le dossier local d'un projet WordPress, Kirby ou JavaScript : Argos inventorie ses composants et surveille
-        leurs failles.
-      </p>
-      <div>
-        <button class="btn btn-primary" @click="adding = true">
-          <Plus :size="16" aria-hidden="true" />
-          Ajouter un premier site
-        </button>
+    <section v-if="!data.totals.sites && !adding" class="panel empty">
+      <!-- Le symbole d'Argos au trait : un œil encore vide. -->
+      <svg class="empty-mark" viewBox="3.6 1.3 20.8 27.5" aria-hidden="true">
+        <path d="M14 1.5C21.5 9 24.2 14.6 24.2 18.4a10.2 10.2 0 0 1-20.4 0C3.8 14.6 6.5 9 14 1.5Z" />
+        <ellipse cx="14" cy="18.6" rx="6.2" ry="6.4" />
+        <circle cx="14" cy="18.8" r="3" />
+      </svg>
+      <div class="empty-text">
+        <h2>Aucun site suivi pour l’instant</h2>
+        <p>
+          Ajoutez le dossier d’un projet. Argos reconnaît WordPress, Kirby, les projets PHP gérés par Composer et les
+          projets JavaScript.
+        </p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" @click="adding = true">Ajouter un site</button>
+        </div>
+        <p class="small muted">
+          Pour découvrir Argos avec des données fictives, relancez <span class="mono">argos serve --demo</span>. Plusieurs
+          projets dans un même dossier ? <span class="mono">argos site discover ~/chemin --client "Mon client"</span>
+        </p>
       </div>
-      <p class="subtle small">
-        Plusieurs projets dans un même dossier ? Depuis le terminal :
-        <code>argos site discover ~/chemin --client "Mon client"</code>
-      </p>
-    </div>
+    </section>
 
     <template v-else-if="data.totals.sites">
       <section class="panel summary">
@@ -405,8 +474,99 @@ const extras = (s: SiteRow) =>
 }
 .empty {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px;
+  padding: 48px;
+}
+.empty-mark {
+  flex: none;
+  width: 54px;
+  height: 72px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.9;
+}
+.empty-mark circle {
+  fill: var(--gold);
+  stroke: none;
+}
+.empty-text {
+  flex: 1 1 420px;
+  display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 32px;
+  gap: 10px;
+}
+.empty-text h2 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.empty-text > p:first-of-type {
+  max-width: 620px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+.empty-actions {
+  margin: 8px 0 4px;
+}
+.scan-progress {
+  overflow: hidden;
+}
+.scan-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 14px 20px;
+}
+.scan-head .spin {
+  color: var(--accent);
+}
+.scan-bar {
+  height: 4px;
+  background: var(--border-soft);
+}
+.scan-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 300ms ease-out;
+}
+.scan-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.scan-steps li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 20px;
+  border-top: 1px solid var(--border-soft);
+}
+.step-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.step-done .step-state {
+  color: var(--ok);
+}
+.step-error .step-state {
+  color: var(--critical);
+}
+.step-running .step-state {
+  color: var(--accent);
+}
+.step-waiting {
+  color: var(--unknown);
+}
+@media (max-width: 720px) {
+  .empty {
+    gap: 24px;
+    padding: 28px 20px;
+  }
 }
 </style>

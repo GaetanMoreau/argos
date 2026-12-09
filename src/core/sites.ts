@@ -150,6 +150,24 @@ export function updateSite(
 }
 
 /**
+ * Change le dossier local d'un site, par exemple après un scan en échec faute de stack reconnue. Son historique est
+ * conservé ; le prochain scan lit le nouveau dossier.
+ */
+export async function moveSite(db: Db, id: number, input: string) {
+  const path = expandPath(input);
+  if (!isDir(path)) throw new InputError(`Dossier introuvable : ${path}`);
+  const other = db.select({ id: sites.id }).from(sites).where(eq(sites.path, path)).get();
+  if (other && other.id !== id) throw new InputError(`Ce dossier est déjà suivi : ${path}`);
+  const stack = (await detectAdapters(path)).map((a) => a.id);
+  if (!stack.length) {
+    throw new InputError(`Aucune stack reconnue dans ${path} : il doit contenir WordPress, un composer.json ou un package.json avec son lockfile`);
+  }
+  const row = db.update(sites).set({ path, stack: stack.join(',') }).where(eq(sites.id, id)).returning().get();
+  if (!row) throw new InputError('Site introuvable');
+  return row;
+}
+
+/**
  * Supprime un site et tout ce qu'Argos en sait (scans, inventaires, failles, rapports HTTP, analyses PageSpeed).
  * Les fichiers du projet ne sont pas touchés ; le client est conservé.
  */

@@ -133,6 +133,36 @@ async function scanThis() {
   await refresh();
 }
 
+// Scan en échec : l'erreur la plus courante est un dossier sans stack reconnue, qu'on remplace sur place.
+const NO_STACK = 'Aucune stack reconnue dans ';
+const movingError = ref<string | null>(null);
+const moving = ref(false);
+async function changeFolder() {
+  moving.value = true;
+  movingError.value = null;
+  try {
+    const { path } = await $fetch('/api/pick-folder', { method: 'POST', body: { from: data.value?.site.path } });
+    if (!path) return;
+    await $fetch(`/api/sites/${id.value}`, { method: 'PATCH', body: { path } });
+    await scanThis();
+  } catch (err: any) {
+    movingError.value = err?.data?.statusMessage ?? 'Impossible de changer de dossier';
+  } finally {
+    moving.value = false;
+  }
+}
+
+// Site injoignable au dernier contrôle (sans certificat lu : un certificat refusé se montre dans Sécurité en ligne).
+const unreachable = computed(() => (data.value?.http?.error && !data.value.http.cert ? data.value.http : null));
+
+// Les versions viennent de la copie locale : au-delà de 90 jours sans modification, elle a pu prendre du retard.
+const STALE_COPY_DAYS = 90;
+const copyAge = computed(() => {
+  const at = data.value?.site.copyModifiedAt;
+  const days = at ? Math.floor((Date.now() - Date.parse(at)) / 86_400_000) : 0;
+  return days > STALE_COPY_DAYS ? days : null;
+});
+
 // Version de PHP : saisie > annoncée par la production > estimée d'après composer.json.
 const showPhp = computed(() => Boolean(data.value?.php) || data.value?.site.stack.some((s) => s === 'kirby' || s === 'wordpress'));
 const phpOrigin = computed(() => {
@@ -265,13 +295,50 @@ async function removeSite() {
       </div>
     </div>
 
-    <div v-if="lastScan?.status === 'error'" class="panel scan-failed" role="alert">
+    <div v-if="lastScan?.status === 'error'" class="panel alert alert-critical" role="alert">
       <StatusDot status="critical" decorative />
-      <div>
+      <div class="alert-body">
         <h2>Le dernier scan a échoué</h2>
-        <p class="scan-failed-error">{{ lastScan.error || 'Erreur inconnue' }}</p>
+        <p v-if="lastScan.error?.startsWith(NO_STACK)">
+          {{ NO_STACK }}<span class="mono">{{ shortPath(lastScan.error.slice(NO_STACK.length)) }}</span>. Le dossier doit
+          contenir WordPress, un composer.json ou un package.json avec son lockfile.
+        </p>
+        <p v-else class="scan-error">{{ lastScan.error || 'Erreur inconnue' }}</p>
         <p v-if="data.scans.some((s) => s.status === 'ok')" class="small muted">
           Les informations ci-dessous viennent du dernier scan réussi.
+        </p>
+        <p v-if="movingError" class="critical-text small" role="alert">{{ movingError }}</p>
+        <div v-if="!demo" class="alert-actions">
+          <button class="btn btn-sm" :disabled="moving || running" @click="changeFolder">Changer de dossier</button>
+          <button class="btn btn-ghost btn-sm" :disabled="moving || running" @click="scanThis">Réessayer</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="unreachable" class="panel alert alert-warning">
+      <StatusDot status="warning" decorative />
+      <div class="alert-body">
+        <h2>Le site ne répond pas</h2>
+        <p :title="unreachable.error ?? undefined">
+          {{ displayUrl(unreachable.url) }} n’a pas répondu au dernier contrôle, {{ dayTime(unreachable.checkedAt) }}. Les
+          alertes en ligne restent ouvertes jusqu’au prochain contrôle réussi<template v-if="lastScan?.status === 'ok'"
+            >, l’analyse des dépendances a bien eu lieu</template
+          >.
+        </p>
+      </div>
+    </div>
+
+    <div v-if="copyAge" class="panel alert">
+      <StatusDot status="unknown" decorative />
+      <div class="alert-body">
+        <h2>Copie locale modifiée il y a {{ copyAge }} jours</h2>
+        <p v-if="data.site.stack.includes('wordpress')">
+          Les versions de WordPress et des extensions sont lues dans cette copie. Si le site a été mis à jour depuis
+          l’administration, synchronisez la copie avant de vous fier aux résultats.
+        </p>
+        <p v-else>
+          Les versions des composants sont lues dans cette copie. Si le site en ligne a été mis à jour depuis, synchronisez
+          la copie avant de vous fier aux résultats.
         </p>
       </div>
     </div>
@@ -603,8 +670,7 @@ async function removeSite() {
 .delete {
   color: var(--critical);
 }
-.confirm,
-.scan-failed {
+.confirm {
   border-color: var(--critical);
 }
 .confirm {
@@ -622,22 +688,52 @@ async function removeSite() {
   justify-content: flex-end;
   gap: 8px;
 }
-.scan-failed {
+/* Encarts d'état sous l'en-tête : scan en échec, site injoignable, copie locale ancienne. */
+.alert {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 18px 22px;
+  padding: 18px 20px;
 }
-.scan-failed > .dot {
+.alert-critical {
+  border-color: color-mix(in srgb, var(--critical) 40%, transparent);
+}
+.alert-warning {
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+.alert > .dot {
   margin-top: 6px;
 }
-.scan-failed h2 {
-  font-size: 14px;
+.alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
-.scan-failed-error {
-  margin: 4px 0;
+.alert-body h2 {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.alert-body p {
+  max-width: 90ch;
+  font-size: 13.5px;
+}
+.alert-body p:not(.small) {
   color: var(--text-2);
+}
+.alert-body p.small {
+  font-size: 12.5px;
+}
+.alert-body .mono {
+  font-size: 12.5px;
+}
+.scan-error {
   overflow-wrap: anywhere;
+}
+.alert-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 .facts {
   grid-auto-flow: row;

@@ -110,7 +110,11 @@ watch(
     </main>
 
     <div v-if="message" class="toast no-print" role="status">
-      <span>{{ message }}</span>
+      <span class="toast-dot" :class="`toast-dot-${message.tone}`" aria-hidden="true" />
+      <span>{{ message.text }}</span>
+      <NuxtLink v-if="message.to && message.to !== route.fullPath" :to="message.to" class="toast-link" @click="message = null">
+        Voir
+      </NuxtLink>
       <button class="toast-close" aria-label="Fermer la notification" @click="message = null">
         <X :size="16" aria-hidden="true" />
       </button>
@@ -256,6 +260,27 @@ watch(
   background: var(--text);
   color: var(--sheet);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 18%, transparent);
+}
+/* Sur le fond encre, les couleurs d'état et de lien sont éclaircies pour rester lisibles. */
+.toast-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.toast-dot-ok {
+  background: color-mix(in srgb, var(--ok) 75%, var(--sheet));
+}
+.toast-dot-warning {
+  background: color-mix(in srgb, var(--warning) 75%, var(--sheet));
+}
+.toast-dot-critical {
+  background: color-mix(in srgb, var(--critical) 75%, var(--sheet));
+}
+.toast-link {
+  color: color-mix(in srgb, var(--accent) 45%, var(--sheet));
+  font-weight: 600;
+  text-decoration: underline;
 }
 .toast-close {
   display: inline-flex;
