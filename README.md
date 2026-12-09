@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml) [![Sécurité](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml)
 
-Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby, Nuxt et tout projet JavaScript (React, Next.js, Vue, Svelte, Astro…)) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
+Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby et tout projet JavaScript : Nuxt, React, Next.js, Vue, Svelte, Astro…) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
 
 Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.
 
@@ -17,7 +17,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 ## Ce que fait Argos
 
 **Inventaire**
-- Détecte la stack de chaque projet local (WordPress, Kirby, Nuxt, et tout projet JavaScript avec son framework : React, Next.js, Vue, Svelte, Astro…) et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP.
+- Détecte la stack de chaque projet local (WordPress, Kirby ou projet JavaScript avec son framework : Nuxt, React, Next.js, Vue, Svelte, Astro…) et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP.
 - Distingue les dépendances choisies par le projet des dépendances indirectes, et les dépendances de développement.
 - Indique la dernière version publiée de chaque composant direct (majeure, mineure, correctif).
 
