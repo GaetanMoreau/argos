@@ -25,8 +25,8 @@ export function daysUntil(iso: string | null | undefined): number | null {
   return iso ? Math.floor((Date.parse(iso) - Date.now()) / 86_400_000) : null;
 }
 
-/** « 7 févr. 2027 » (ou « 7 février 2027 » en style long) ; « — » sans date. */
-export function formatDay(iso: string | null | undefined, style: 'medium' | 'long' = 'medium'): string {
+/** « 7 févr. 2027 » (« 07/02/2027 » en style court, « 7 février 2027 » en style long) ; « — » sans date. */
+export function formatDay(iso: string | null | undefined, style: 'short' | 'medium' | 'long' = 'medium'): string {
   return iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: style }) : '—';
 }
 

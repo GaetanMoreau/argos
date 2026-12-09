@@ -42,18 +42,7 @@ watch(
   <div class="shell">
     <aside class="sidebar no-print" @keydown.esc="menuOpen = false">
       <div class="sidebar-head">
-        <NuxtLink to="/" class="brand" aria-label="Argos, accueil">
-          <!-- Œil de plume de paon : goutte paon, cœur doré. Le trou laisse voir le fond. -->
-          <svg width="21" height="28" viewBox="3.6 1.3 20.8 27.5" aria-hidden="true">
-            <path
-              class="drop"
-              fill-rule="evenodd"
-              d="M14 1.5C21.5 9 24.2 14.6 24.2 18.4a10.2 10.2 0 0 1-20.4 0C3.8 14.6 6.5 9 14 1.5Z M14 12.2a6.2 6.4 0 1 0 0 12.8a6.2 6.4 0 1 0 0-12.8Z"
-            />
-            <circle class="heart" cx="14" cy="18.8" r="3" />
-          </svg>
-          <span class="wordmark">argos</span>
-        </NuxtLink>
+        <NuxtLink to="/" class="brand" aria-label="Argos, accueil"><BrandMark /></NuxtLink>
         <button
           class="btn btn-ghost menu-toggle"
           :aria-expanded="menuOpen"
@@ -154,23 +143,9 @@ watch(
   justify-content: space-between;
   padding: 0 12px;
 }
-/* Le mot est collé au symbole et aligné sur sa base. */
 .brand {
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
-}
-.drop {
-  fill: var(--accent);
-}
-.heart {
-  fill: var(--gold);
-}
-.wordmark {
   font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 0.82;
 }
 .menu-toggle {
   display: none;
