@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Command } from 'commander';
 import { eq, sql } from 'drizzle-orm';
@@ -17,6 +17,7 @@ import { install, isLoaded, logPath, plistPath, uninstall } from '../core/schedu
 import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
+import { buildSbom } from '../core/sbom.ts';
 import { table } from './table.ts';
 
 // Ouverte au premier usage : `argos demo` et `argos serve --demo` ne doivent pas créer la base réelle.
@@ -396,6 +397,19 @@ program
       summary: f.summary,
     }));
     console.log(rows.length ? table(rows, { summary: 60 }) : 'Aucune faille.');
+  });
+
+program
+  .command('sbom <id|nom>')
+  .description('Exporte l’inventaire du dernier scan réussi au format CycloneDX 1.6 (JSON)')
+  .option('--output <fichier>', 'fichier à écrire (sinon : sortie standard)')
+  .action(async (ref: string, opts: { output?: string }) => {
+    const s = findSite(ref);
+    const bom = await guard(() => buildSbom(db(), s.id));
+    const json = `${JSON.stringify(bom, null, 2)}\n`;
+    if (!opts.output) return void process.stdout.write(json);
+    writeFileSync(opts.output, json);
+    console.log(`✓ SBOM de « ${s.name} » : ${bom!.components.length} composants → ${opts.output}`);
   });
 
 program

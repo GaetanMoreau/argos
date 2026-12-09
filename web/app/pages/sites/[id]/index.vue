@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, ChevronRight, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { AlertCircle, ChevronRight, FileJson, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { updateLag } from '../../../../../src/core/version.ts';
 import { versionGaps } from '../../../../../src/core/web/wp-versions.ts';
 
@@ -188,6 +188,16 @@ async function removeSite() {
           <FileText :size="14" aria-hidden="true" />
           Rapport
         </NuxtLink>
+        <a
+          v-if="data.scans.some((s) => s.status === 'ok')"
+          :href="`/api/sites/${data.site.id}/sbom`"
+          class="btn"
+          download
+          title="Inventaire du dernier scan réussi, au format CycloneDX (JSON)"
+        >
+          <FileJson :size="14" aria-hidden="true" />
+          SBOM
+        </a>
         <button class="btn btn-ghost" :disabled="confirmingDelete" @click="askDelete">
           <Trash2 :size="14" aria-hidden="true" />
           Supprimer

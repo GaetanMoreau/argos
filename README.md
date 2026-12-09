@@ -104,6 +104,7 @@ Thème clair ou sombre, utilisable sur mobile.
 | `argos notify test` | Notification macOS de test |
 | `argos schedule install [--at 09:00]` · `uninstall` · `status` | Scan quotidien |
 | `argos serve [--port] [--no-open] [--dev] [--demo]` | Interface web (`--demo` : base de démonstration) |
+| `argos sbom <site> [--output fichier]` | Exporte l'inventaire du dernier scan réussi au format CycloneDX 1.6 (JSON), sans chemin local, nom du client ni failles ; aussi via le bouton « SBOM » de la fiche site |
 | `argos demo` | Crée ou recrée une base de démonstration aux données fictives (`data/demo.db`), séparée de la vôtre |
 
 `argos <commande> --help` détaille chaque commande.
