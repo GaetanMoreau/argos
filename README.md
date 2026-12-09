@@ -168,7 +168,7 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites
 
-- **WordPress** : les versions sont lues dans la copie locale. Un plugin mis à jour depuis l'administration en production n'est vu qu'après mise à jour de la copie.
+- **WordPress** : les versions sont lues dans la copie locale. Pour repérer un plugin mis à jour depuis l'administration en production, Argos lit aussi le `readme.txt` public de chaque plugin (son « Stable tag ») et signale un écart avec la copie dans l'inventaire (« en ligne : 2.4.1 ? »). Ce n'est qu'une indication, jamais une alerte : le readme peut être absent, bloqué ou ne pas suivre la version installée. Les failles restent calculées sur la copie locale, à mettre à jour.
 - **PHP** : sa version de production est rarement visible depuis l'extérieur. Argos l'estime d'après `composer.json` ; elle peut être saisie par site.
 - **DKIM** ne se découvre qu'en connaissant le sélecteur du fournisseur d'e-mail : sans sélecteur indiqué pour le site (`argos site set <site> --dkim <sélecteur>` ou onglet « Sécurité en ligne »), seuls les sélecteurs courants sont essayés et rien n'est signalé. Avec lui, une clé absente devient une alerte.
 - macOS uniquement, interface en français.
