@@ -68,6 +68,18 @@ describe('base de démonstration', () => {
     expect(siteMaintenanceReport(db, site.id, 30, NOW)!.site.fixed.total).toBeGreaterThan(0);
   });
 
+  it('copie locale : dossier fictif introuvable hors démo, date simulée et stable en démo, avant le dernier scan', async () => {
+    const { db } = await demo();
+    const sites = overview(db).clients.flatMap((c) => c.sites);
+    for (const s of sites) {
+      expect(siteDetail(db, s.id, NOW)!.site.copyModifiedAt).toBeNull();
+      const detail = siteDetail(db, s.id, NOW, { demo: true })!;
+      const copy = Date.parse(detail.site.copyModifiedAt!);
+      expect(copy).toBe(Date.parse(siteDetail(db, s.id, NOW, { demo: true })!.site.copyModifiedAt!));
+      expect(copy).toBeLessThan(detail.scans[0] ? Date.parse(detail.scans[0].at) : NOW);
+    }
+  });
+
   it('projets JavaScript : React et Next.js affichés, source map exposée détectée par le vrai code', async () => {
     const { db } = await demo();
     const all = overview(db).clients.flatMap((c) => c.sites);

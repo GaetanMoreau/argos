@@ -299,8 +299,20 @@ export function pageSpeedView(run: ReturnType<typeof latestPageSpeed> extends Ma
   };
 }
 
-/** `now` : instant de référence pour la fenêtre des corrections récentes (injecté par le rapport et les tests). */
-export function siteDetail(db: Db, id: number, now = Date.now()) {
+/**
+ * Copie locale d'un site fictif (démo) : ses dossiers n'existent pas. Date plausible et stable, quelques jours avant
+ * le dernier scan.
+ */
+export function demoCopyModifiedAt(siteId: number, lastScanAt: Date | null, now: number): string {
+  const base = lastScanAt?.getTime() ?? now;
+  return new Date(base - ((siteId * 5) % 9 + 1) * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * `now` : instant de référence pour la fenêtre des corrections récentes (injecté par le rapport et les tests).
+ * `demo` : sites fictifs, dont la date de copie locale est simulée.
+ */
+export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false }: { demo?: boolean } = {}) {
   const site = db.select().from(sites).where(eq(sites.id, id)).get();
   if (!site) return null;
   const client = db.select().from(clients).where(eq(clients.id, site.clientId)).get()!;
@@ -328,7 +340,11 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
       framework: site.framework ? site.framework.split(',') : [],
       status: statusOf(history[0], counts),
       indicators: indicatorsOf(history[0], siteCounts, site.url),
-      copyModifiedAt: existsSync(site.path) ? copyFreshness(site.path) : null,
+      copyModifiedAt: demo
+        ? demoCopyModifiedAt(site.id, history[0]?.startedAt ?? null, now)
+        : existsSync(site.path)
+          ? copyFreshness(site.path)
+          : null,
     },
     client: { id: client.id, name: client.name },
     counts,
