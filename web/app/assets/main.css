@@ -125,10 +125,6 @@ code,
 .nowrap {
   white-space: nowrap;
 }
-/* Section d'un onglet (Sécurité en ligne, Performance). */
-.block {
-  margin-top: 24px;
-}
 
 .muted {
   color: var(--text-3);
