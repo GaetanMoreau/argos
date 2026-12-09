@@ -51,7 +51,7 @@ const print = () => window.print();
 
     <article class="sheet panel">
       <header class="sheet-head">
-        <img src="/favicon.svg?v=2" alt="" width="28" height="28" />
+        <img src="/favicon.svg?v=3" alt="" width="28" height="28" />
         <div class="sheet-title">
           <h1>Rapport de maintenance · {{ site.name }}</h1>
           <p class="muted">

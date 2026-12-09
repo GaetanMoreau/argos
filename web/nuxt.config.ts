@@ -23,7 +23,7 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'fr' },
       title: 'Argos',
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=2' }],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=3' }],
     },
   },
   // `argos serve --demo` fixe NUXT_PUBLIC_DEMO=true au lancement : base de démonstration, lecture seule.

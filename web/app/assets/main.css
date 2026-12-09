@@ -17,6 +17,8 @@
   --accent: #0f766e;
   --accent-hover: #0b5c56;
   --on-accent: var(--sheet);
+  /* Or : le logo et la pastille « Démo », rien d'autre. */
+  --gold: #d4901c;
 
   /* États : corail (urgent), ambre (à planifier, fin de support), vert (sain), gris en pointillé (inconnu).
      Leurs teintes (fond des étiquettes, halo des pastilles) se calculent avec color-mix(). */

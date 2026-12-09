@@ -12,8 +12,16 @@ const demo = Boolean(useRuntimeConfig().public.demo);
   <header class="topbar">
     <div class="container bar">
       <NuxtLink to="/" class="brand" aria-label="Argos, accueil">
-        <img src="/favicon.svg?v=2" alt="" width="22" height="22" />
-        <span>Argos</span>
+        <!-- Œil de plume de paon : goutte paon, cœur doré. Le trou laisse voir le fond. -->
+        <svg width="21" height="28" viewBox="3.6 1.3 20.8 27.5" aria-hidden="true">
+          <path
+            class="drop"
+            fill-rule="evenodd"
+            d="M14 1.5C21.5 9 24.2 14.6 24.2 18.4a10.2 10.2 0 0 1-20.4 0C3.8 14.6 6.5 9 14 1.5Z M14 12.2a6.2 6.4 0 1 0 0 12.8a6.2 6.4 0 1 0 0-12.8Z"
+          />
+          <circle class="heart" cx="14" cy="18.8" r="3" />
+        </svg>
+        <span class="wordmark">argos</span>
       </NuxtLink>
       <span v-if="demo" class="tag demo" title="Base de démonstration : clients, sites et failles fictifs, en lecture seule">
         Démonstration
@@ -62,13 +70,23 @@ const demo = Boolean(useRuntimeConfig().public.demo);
 .demo {
   margin-left: -16px;
 }
+/* Le mot est collé au symbole et aligné sur sa base. */
 .brand {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  align-items: flex-end;
+  gap: 4px;
+}
+.drop {
+  fill: var(--accent);
+}
+.heart {
+  fill: var(--gold);
+}
+.wordmark {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.82;
 }
 .nav {
   display: flex;
