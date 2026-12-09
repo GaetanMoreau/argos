@@ -29,6 +29,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 **Site en ligne**
 - HTTPS, redirection, certificat TLS (expiration, validité), en-têtes de sécurité avec une note de A+ à F.
 - Fichiers sensibles laissés accessibles (`.git`, `.env`, copies de `wp-config.php`, `debug.log`, liste des utilisateurs WordPress, contenu Kirby, source maps et secrets laissés dans le JavaScript public d'un projet JavaScript…), en vérifiant le contenu et pas seulement le code HTTP.
+- WordPress : version de chaque plugin annoncée par son `readme.txt` public, comparée à la copie locale. Un écart est montré comme une indication, pas comme une certitude.
 - Expiration du nom de domaine (RDAP) et protection de l'e-mail (SPF, DMARC, DKIM).
 - Performance mobile via Google PageSpeed Insights, avec le détail des points à corriger.
 

@@ -10,6 +10,7 @@ import { markDirect, withLatestVersions } from './updates.ts';
 import { runHttpCheck, type HttpReport } from './web/check.ts';
 import { checkDomain, checkEmail } from './web/domain.ts';
 import { checkExposures } from './web/exposure.ts';
+import { checkWpPluginVersions } from './web/wp-versions.ts';
 import { WEB_CHECKS, webMatches } from './web/findings.ts';
 import type { Fetch } from './http.ts';
 import { dedupe, type Component, type Match } from './types.ts';
@@ -41,17 +42,27 @@ interface ScanDeps {
   /** Vérification du site en ligne (remplaçable dans les tests). */
   httpCheck?: (url: string) => Promise<HttpReport>;
   /** Fichiers exposés, domaine et e-mail (remplaçables dans les tests). */
-  onlineChecks?: (report: HttpReport, stack: string[]) => Promise<Pick<HttpReport, 'exposures' | 'domain' | 'email'>>;
+  onlineChecks?: (
+    report: HttpReport,
+    stack: string[],
+    components: Component[],
+  ) => Promise<Pick<HttpReport, 'exposures' | 'domain' | 'email' | 'wpPlugins'>>;
 }
 
-/** Fichiers exposés (si le site répond), nom de domaine et e-mail (indépendants du site). */
-async function runOnlineChecks(db: Db, fetcher: Fetch, report: HttpReport, stack: string[]) {
-  const domain = await checkDomain(db, fetcher, new URL(report.finalUrl ?? report.url).hostname);
-  const [exposures, email] = await Promise.all([
-    report.error ? undefined : checkExposures(report.finalUrl ?? report.url, stack, fetcher, report.scripts),
+/**
+ * Fichiers exposés et, pour WordPress, versions des plugins annoncées en ligne (si le site répond) ; nom de domaine et
+ * e-mail (indépendants du site).
+ */
+async function runOnlineChecks(db: Db, fetcher: Fetch, report: HttpReport, stack: string[], components: Component[]) {
+  const base = report.finalUrl ?? report.url;
+  const plugins = components.filter((c) => c.ecosystem === 'wp-plugin').map((c) => ({ slug: c.name, version: c.version }));
+  const domain = await checkDomain(db, fetcher, new URL(base).hostname);
+  const [exposures, email, wpPlugins] = await Promise.all([
+    report.error ? undefined : checkExposures(base, stack, fetcher, report.scripts),
     checkEmail(domain.domain),
+    report.error || !stack.includes('wordpress') || !plugins.length ? undefined : checkWpPluginVersions(base, plugins, fetcher),
   ]);
-  return { exposures, domain, email };
+  return { exposures, domain, email, wpPlugins };
 }
 
 async function inventory(site: Site): Promise<{ stack: string[]; framework: string | null; components: Component[] }> {
@@ -92,7 +103,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
     const httpReport = site.url ? await (httpCheck ?? ((url) => runHttpCheck(url, { fetcher })))(site.url) : null;
     const report = httpReport && {
       ...httpReport,
-      ...(await (onlineChecks ?? ((r, stack) => runOnlineChecks(db, fetcher, r, stack)))(httpReport, inv.stack)),
+      ...(await (onlineChecks ?? ((r, stack, comps) => runOnlineChecks(db, fetcher, r, stack, comps)))(httpReport, inv.stack, inv.components)),
     };
     inv.components = resolvePhp(inv.components, inv.stack, { manual: site.phpVersion, production: phpFromReport(report) });
     inv.components = await markDirect(site.path, inv.components);

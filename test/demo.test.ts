@@ -75,6 +75,13 @@ describe('base de démonstration', () => {
     expect(ids).toContain('EOL-react-17');
   });
 
+  it('WordPress : écart possible entre la version en ligne et la copie locale, lu par le vrai code', async () => {
+    const { db } = await demo();
+    const wp = overview(db).clients.flatMap((c) => c.sites).find((s) => s.stack.includes('wordpress') && s.url)!;
+    const report = siteDetail(db, wp.id, NOW)!.http!;
+    expect(report.wpPlugins?.plugins).toContainEqual({ slug: 'formulaire-contact-pro', local: '2.3.0', production: '2.4.3' });
+  });
+
   it('données fictives seulement : domaines réservés .example, chemins inexistants', async () => {
     const { db } = await demo();
     for (const s of db.select().from(sites).all()) {

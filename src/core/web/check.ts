@@ -3,6 +3,7 @@ import type { Fetch } from '../http.ts';
 import { analyzeResponse, type HeaderAnalysis } from './analyze.ts';
 import type { DomainInfo, EmailInfo } from './domain.ts';
 import { mainScripts, type Exposure } from './exposure.ts';
+import type { WpVersionsReport } from './wp-versions.ts';
 
 interface CertInfo {
   validTo: string; // ISO
@@ -27,6 +28,8 @@ export interface HttpReport extends Partial<HeaderAnalysis> {
   exposures?: Exposure[];
   /** Scripts principaux de la page d'accueil, relevés pour chercher leurs source maps sans recharger la page. */
   scripts?: string[];
+  /** WordPress : versions des plugins annoncées par leur readme.txt public (indication, pas une certitude). */
+  wpPlugins?: WpVersionsReport;
   domain?: DomainInfo;
   email?: EmailInfo;
 }

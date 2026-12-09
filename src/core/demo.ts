@@ -7,6 +7,7 @@ import type { Ecosystem, Severity } from './types.ts';
 import { runHttpCheck, type HttpReport } from './web/check.ts';
 import type { DomainInfo, EmailInfo } from './web/domain.ts';
 import { checkExposures } from './web/exposure.ts';
+import { checkWpPluginVersions } from './web/wp-versions.ts';
 import { webMatches } from './web/findings.ts';
 
 /**
@@ -104,6 +105,9 @@ const MAIL_OK: EmailInfo = {
   error: null,
 };
 
+const demoReadme = (name: string, stable: string) =>
+  `=== ${name} ===\nContributors: auteur-fictif\nRequires at least: 6.0\nTested up to: 6.8\nStable tag: ${stable}\nLicense: GPLv2\n\n== Description ==\nExtension fictive.`;
+
 const v = (id: string, severity: Severity, summary: string, extra: Partial<DemoVuln> = {}): DemoVuln => ({
   id,
   severity,
@@ -175,7 +179,12 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
           redirect: true,
           certDays: 12,
           issuer: "Let's Encrypt",
-          exposed: { '/wp-content/debug.log': '[08-Dec-2026 09:12:44 UTC] PHP Warning:  Undefined array key "page" in /home/site/wp-content/themes/tilleuls/functions.php on line 42' },
+          exposed: {
+            '/wp-content/debug.log': '[08-Dec-2026 09:12:44 UTC] PHP Warning:  Undefined array key "page" in /home/site/wp-content/themes/tilleuls/functions.php on line 42',
+            // La production a été mise à jour sans la copie locale : écart signalé comme indication.
+            '/wp-content/plugins/formulaire-contact-pro/readme.txt': demoReadme('Formulaire Contact Pro', '2.4.3'),
+            '/wp-content/plugins/galerie-photos-lite/readme.txt': demoReadme('Galerie Photos Lite', '1.8.2'),
+          },
           domainDays: 240,
           registrar: 'Registraire fictif',
           email: MAIL_OK,
@@ -588,6 +597,14 @@ async function demoReport(site: DemoSite, now: number): Promise<HttpReport> {
     ...report,
     checkedAt: new Date(now).toISOString(),
     exposures: await checkExposures(site.url!, site.stack, fetcher, report.scripts),
+    wpPlugins: site.stack.includes('wordpress')
+      ? await checkWpPluginVersions(
+          site.url!,
+          (site.components ?? []).filter((c) => c.ecosystem === 'wp-plugin').map((c) => ({ slug: c.name, version: c.version })),
+          fetcher,
+          { sleep: async () => {} },
+        )
+      : undefined,
     domain,
     email: web.email,
   };

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { AlertCircle, ChevronRight, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { updateLag } from '../../../../../src/core/version.ts';
+import { versionGaps } from '../../../../../src/core/web/wp-versions.ts';
 
 const route = useRoute();
 const id = computed(() => Number(route.params.id));
@@ -56,6 +57,14 @@ const compShowDev = ref(true);
 const compScope = ref<'direct' | 'all'>('direct');
 const onlyUpdates = ref(false);
 const LAG_LABELS = { major: 'Majeure', minor: 'Mineure', patch: 'Correctif' } as const;
+/** Plugins dont la version annoncée en ligne (readme.txt) diffère de la copie locale : indication seulement. */
+const onlineVersions = computed(() => {
+  const report = data.value?.http?.wpPlugins;
+  return new Map(report ? versionGaps(report).map((p) => [p.slug, p.production]) : []);
+});
+const ONLINE_VERSION_HINT =
+  'Version déclarée dans le readme.txt public, qui peut être absent, modifié ou pas à jour : la version réellement installée peut différer.';
+
 const directComponents = computed(() => (data.value?.components ?? []).filter((c) => c.direct));
 const updates = computed(() => directComponents.value.filter((c) => updateLag(c.version, c.latest)));
 const majorUpdates = computed(() => updates.value.filter((c) => updateLag(c.version, c.latest) === 'major').length);
@@ -405,7 +414,16 @@ async function removeSite() {
                 </span>
               </td>
               <td class="muted">{{ ECOSYSTEM_LABELS[c.ecosystem] ?? c.ecosystem }}</td>
-              <td class="mono">{{ c.version }}</td>
+              <td class="mono">
+                {{ c.version }}
+                <div
+                  v-if="c.ecosystem === 'wp-plugin' && onlineVersions.get(c.name)"
+                  class="subtle small online-version"
+                  :title="ONLINE_VERSION_HINT"
+                >
+                  en ligne : {{ onlineVersions.get(c.name) }} ?
+                </div>
+              </td>
               <td>
                 <span v-if="updateLag(c.version, c.latest)" class="latest">
                   <span class="mono">{{ c.latest }}</span>

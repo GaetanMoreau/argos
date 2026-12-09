@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { AlertTriangle, Check, ExternalLink, X } from 'lucide-vue-next';
 import type { HttpReport } from '../../../src/core/web/check.ts';
+import { versionGaps } from '../../../src/core/web/wp-versions.ts';
 
 const props = defineProps<{
   siteId: number;
@@ -40,6 +41,7 @@ const certTone = computed(() => {
 });
 const tech = computed(() => props.report?.tech ?? null);
 const pathOf = (url: string) => new URL(url).pathname;
+const onlineGaps = computed(() => (props.report?.wpPlugins ? versionGaps(props.report.wpPlugins).length : 0));
 const exposed = computed(() => props.report?.exposures?.filter((e) => e.status === 'exposed') ?? []);
 const domainDays = computed(() => daysUntil(props.report?.domain?.expiresAt));
 const domainTone = computed(() =>
@@ -148,6 +150,18 @@ const securityHeadersUrl = computed(() =>
           </li>
         </ul>
       </details>
+    </section>
+
+    <section v-if="report.wpPlugins" class="block">
+      <h3>Versions en ligne</h3>
+      <p v-if="!report.wpPlugins.plugins.length" class="small muted">
+        Aucun readme.txt de plugin lisible sur le site : versions en ligne non vérifiables.
+      </p>
+      <p v-else class="small muted" title="D’après le champ « Stable tag » des readme.txt publics : une indication, pas une certitude.">
+        {{ plural(report.wpPlugins.plugins.length, 'plugin lu', 'plugins lus') }} sur {{ report.wpPlugins.checked }} :
+        <template v-if="onlineGaps">{{ plural(onlineGaps, 'écart possible', 'écarts possibles') }} avec la copie locale (voir l’inventaire).</template>
+        <template v-else>mêmes versions que la copie locale.</template>
+      </p>
     </section>
 
     <section v-if="report.domain" class="block">
