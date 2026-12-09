@@ -65,6 +65,11 @@ describe('modification de site', () => {
     expect(updateSite(db, site.id, { url: '' }).url).toBeNull();
     expect(() => updateSite(db, site.id, { url: 'pas une url' })).toThrow(/URL invalide/);
     expect(() => updateSite(db, 999, { hosting: 'x' })).toThrow(/introuvable/);
+    expect(updateSite(db, site.id, { dkimSelector: ' S2024 ' }).dkimSelector).toBe('s2024');
+    expect(updateSite(db, site.id, { dkimSelector: 'k1.mail' }).dkimSelector).toBe('k1.mail');
+    expect(updateSite(db, site.id, { dkimSelector: '' }).dkimSelector).toBeNull();
+    expect(() => updateSite(db, site.id, { dkimSelector: 's2024._domainkey' })).toThrow(/Sélecteur DKIM invalide/);
+    expect(() => updateSite(db, site.id, { dkimSelector: 'avec espace' })).toThrow(/Sélecteur DKIM invalide/);
   });
 });
 

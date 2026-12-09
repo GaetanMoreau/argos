@@ -124,15 +124,26 @@ export function normalizePhpVersion(input: string | null | undefined): string | 
   return version;
 }
 
+/** Sélecteur DKIM : un ou plusieurs labels DNS (`s2024`, `k1.mail`) ; vide → null. */
+export function normalizeDkimSelector(input: string | null | undefined): string | null {
+  const selector = input?.trim().toLowerCase();
+  if (!selector) return null;
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/.test(selector)) {
+    throw new InputError(`Sélecteur DKIM invalide : ${input} (attendu : le nom avant « ._domainkey », ex. s2024)`);
+  }
+  return selector;
+}
+
 export function updateSite(
   db: Db,
   id: number,
-  changes: { url?: string | null; hosting?: string | null; phpVersion?: string | null },
+  changes: { url?: string | null; hosting?: string | null; phpVersion?: string | null; dkimSelector?: string | null },
 ) {
   const set: Partial<typeof sites.$inferInsert> = {};
   if ('url' in changes) set.url = normalizeUrl(changes.url);
   if ('hosting' in changes) set.hosting = changes.hosting?.trim() || null;
   if ('phpVersion' in changes) set.phpVersion = normalizePhpVersion(changes.phpVersion);
+  if ('dkimSelector' in changes) set.dkimSelector = normalizeDkimSelector(changes.dkimSelector);
   const row = db.update(sites).set(set).where(eq(sites.id, id)).returning().get();
   if (!row) throw new InputError('Site introuvable');
   return row;

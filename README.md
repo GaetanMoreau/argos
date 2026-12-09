@@ -94,7 +94,7 @@ Thème clair ou sombre, utilisable sur mobile.
 | `argos client add <nom>` · `client list` | Gérer les clients |
 | `argos site add --client <c> --path <dossier> [--url] [--hosting]` | Ajouter un site |
 | `argos site discover <dossier> [--client <c>]` | Reconnaître un projet ou les projets d'un dossier |
-| `argos site list` · `site set <site> [--url] [--hosting] [--php]` | Lister, modifier un site |
+| `argos site list` · `site set <site> [--url] [--hosting] [--php] [--dkim]` | Lister, modifier un site |
 | `argos site archive <site>` · `site remove <site> --yes` | Exclure des scans, supprimer |
 | `argos scan [--site <site>] [--notify]` | Scanner tous les sites ou un seul |
 | `argos findings [--site] [--status] [--prod]` | Lister les failles |
@@ -169,7 +169,7 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 - **WordPress** : les versions sont lues dans la copie locale. Un plugin mis à jour depuis l'administration en production n'est vu qu'après mise à jour de la copie.
 - **PHP** : sa version de production est rarement visible depuis l'extérieur. Argos l'estime d'après `composer.json` ; elle peut être saisie par site.
-- **DKIM** ne se découvre qu'en connaissant le sélecteur du fournisseur d'e-mail : seuls les sélecteurs courants sont essayés.
+- **DKIM** ne se découvre qu'en connaissant le sélecteur du fournisseur d'e-mail : sans sélecteur indiqué pour le site (`argos site set <site> --dkim <sélecteur>` ou onglet « Sécurité en ligne »), seuls les sélecteurs courants sont essayés et rien n'est signalé. Avec lui, une clé absente devient une alerte.
 - macOS uniquement, interface en français.
 
 ## Développement

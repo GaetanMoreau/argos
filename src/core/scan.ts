@@ -53,13 +53,20 @@ interface ScanDeps {
  * Fichiers exposés et, pour WordPress, versions des plugins annoncées en ligne (si le site répond) ; nom de domaine et
  * e-mail (indépendants du site).
  */
-async function runOnlineChecks(db: Db, fetcher: Fetch, report: HttpReport, stack: string[], components: Component[]) {
+async function runOnlineChecks(
+  db: Db,
+  fetcher: Fetch,
+  report: HttpReport,
+  stack: string[],
+  components: Component[],
+  dkimSelector: string | null,
+) {
   const base = report.finalUrl ?? report.url;
   const plugins = components.filter((c) => c.ecosystem === 'wp-plugin').map((c) => ({ slug: c.name, version: c.version }));
   const domain = await checkDomain(db, fetcher, new URL(base).hostname);
   const [exposures, email, wpPlugins] = await Promise.all([
     report.error ? undefined : checkExposures(base, stack, fetcher, report.scripts),
-    checkEmail(domain.domain),
+    checkEmail(domain.domain, undefined, dkimSelector),
     report.error || !stack.includes('wordpress') || !plugins.length ? undefined : checkWpPluginVersions(base, plugins, fetcher),
   ]);
   return { exposures, domain, email, wpPlugins };
@@ -103,7 +110,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
     const httpReport = site.url ? await (httpCheck ?? ((url) => runHttpCheck(url, { fetcher })))(site.url) : null;
     const report = httpReport && {
       ...httpReport,
-      ...(await (onlineChecks ?? ((r, stack, comps) => runOnlineChecks(db, fetcher, r, stack, comps)))(httpReport, inv.stack, inv.components)),
+      ...(await (onlineChecks ?? ((r, stack, comps) => runOnlineChecks(db, fetcher, r, stack, comps, site.dkimSelector)))(httpReport, inv.stack, inv.components)),
     };
     inv.components = resolvePhp(inv.components, inv.stack, { manual: site.phpVersion, production: phpFromReport(report) });
     inv.components = await markDirect(site.path, inv.components);

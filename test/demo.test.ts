@@ -73,6 +73,7 @@ describe('base de démonstration', () => {
     const ids = db.select().from(findings).all().map((f) => f.vulnerabilityId);
     expect(ids).toContain('EXPOSED-SOURCEMAP');
     expect(ids).toContain('EOL-react-17');
+    expect(ids).toContain('DNS-DKIM-MISSING');
   });
 
   it('WordPress : écart possible entre la version en ligne et la copie locale, lu par le vrai code', async () => {

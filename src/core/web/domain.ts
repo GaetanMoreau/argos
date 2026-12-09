@@ -16,6 +16,8 @@ export interface EmailInfo {
   dmarc: { record: string; policy: string | null } | null;
   /** Sélecteurs DKIM trouvés parmi les plus courants (le vrai sélecteur peut être ailleurs). */
   dkim: string[];
+  /** Sélecteur indiqué pour le site, et s'il publie bien une clé (absent si aucun n'est indiqué). */
+  selector?: { name: string; found: boolean };
   error: string | null;
 }
 
@@ -33,7 +35,7 @@ async function txt(resolver: Resolver, name: string): Promise<string[]> {
   }
 }
 
-export async function checkEmail(domain: string, resolver: Resolver = dns): Promise<EmailInfo> {
+export async function checkEmail(domain: string, resolver: Resolver = dns, selector?: string | null): Promise<EmailInfo> {
   try {
     const [mx, root, dmarcTxt] = await Promise.all([
       resolver.resolveMx(domain).then((r) => r.length > 0, () => false),
@@ -42,13 +44,14 @@ export async function checkEmail(domain: string, resolver: Resolver = dns): Prom
     ]);
     const dmarc = dmarcTxt.find((r) => /^v=DMARC1/i.test(r)) ?? null;
     const dkim = (
-      await Promise.all(DKIM_SELECTORS.map(async (s) => ((await txt(resolver, `${s}._domainkey.${domain}`)).some((r) => /p=/.test(r)) ? s : null)))
+      await Promise.all([...new Set([...(selector ? [selector] : []), ...DKIM_SELECTORS])].map(async (s) => ((await txt(resolver, `${s}._domainkey.${domain}`)).some((r) => /p=/.test(r)) ? s : null)))
     ).filter((s): s is string => Boolean(s));
     return {
       mx,
       spf: root.find((r) => /^v=spf1/i.test(r)) ?? null,
       dmarc: dmarc ? { record: dmarc, policy: dmarc.match(/;\s*p=(\w+)/i)?.[1]?.toLowerCase() ?? null } : null,
       dkim,
+      ...(selector && { selector: { name: selector, found: dkim.includes(selector) } }),
       error: null,
     };
   } catch (err) {

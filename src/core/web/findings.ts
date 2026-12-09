@@ -89,6 +89,10 @@ export function webMatches(report: HttpReport, now = Date.now()): Match[] {
     } else if (!email.spf || !email.dmarc || email.dmarc.policy === 'none') {
       dns('DNS-NOMAIL-UNPROTECTED', 'low', 'Domaine sans e-mail mais usurpable : SPF « -all » et DMARC « p=reject » le protègent');
     }
+    // Sans sélecteur indiqué, l'absence de DKIM ne prouve rien ; avec lui, une clé manquante est certaine.
+    if (email.selector && !email.selector.found) {
+      dns('DNS-DKIM-MISSING', 'low', 'Clé DKIM introuvable pour le sélecteur indiqué : les e-mails ne sont pas signés, ou le sélecteur a changé');
+    }
   }
   return out;
 }

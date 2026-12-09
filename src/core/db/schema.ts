@@ -21,6 +21,8 @@ export const sites = sqliteTable('site', {
   hosting: text(),
   /** Version de PHP du serveur, saisie à la main ; prime sur l'estimation et sur la production. */
   phpVersion: text('php_version'),
+  /** Sélecteur DKIM du domaine, essayé avant les sélecteurs courants (DKIM ne se découvre pas sans lui). */
+  dkimSelector: text('dkim_selector'),
   notes: text(),
   archived: integer({ mode: 'boolean' }).notNull().default(false),
 });

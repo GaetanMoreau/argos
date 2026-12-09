@@ -458,6 +458,7 @@ async function removeSite() {
         :url="data.site.url"
         :report="data.http"
         :local-versions="data.localVersions"
+        :dkim-selector="data.site.dkimSelector"
         @changed="refresh"
       />
     </section>

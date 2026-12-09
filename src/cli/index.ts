@@ -138,16 +138,20 @@ site
   .option('--php <version>', 'version de PHP du serveur (ex. 8.5)')
   .option('--url <url>')
   .option('--hosting <texte>')
-  .action(async (ref: string, opts: { php?: string; url?: string; hosting?: string }) => {
+  .option('--dkim <sélecteur>', 'sélecteur DKIM du domaine, le nom avant « ._domainkey » (ex. s2024)')
+  .action(async (ref: string, opts: { php?: string; url?: string; hosting?: string; dkim?: string }) => {
     const s = findSite(ref);
     const changes = {
       ...(opts.php !== undefined && { phpVersion: opts.php }),
       ...(opts.url !== undefined && { url: opts.url }),
       ...(opts.hosting !== undefined && { hosting: opts.hosting }),
+      ...(opts.dkim !== undefined && { dkimSelector: opts.dkim }),
     };
-    if (!Object.keys(changes).length) fail('Rien à modifier : --php, --url ou --hosting');
+    if (!Object.keys(changes).length) fail('Rien à modifier : --php, --url, --hosting ou --dkim');
     const row = await guard(() => updateSite(db(), s.id, changes));
-    console.log(`✓ « ${row.name} » : PHP ${row.phpVersion ?? 'estimé'}, URL ${row.url ?? '—'}, hébergement ${row.hosting ?? '—'}`);
+    console.log(
+      `✓ « ${row.name} » : PHP ${row.phpVersion ?? 'estimé'}, URL ${row.url ?? '—'}, hébergement ${row.hosting ?? '—'}, DKIM ${row.dkimSelector ?? 'sélecteurs courants'}`,
+    );
     console.log(`  Pris en compte au prochain scan : argos scan --site ${row.id}`);
   });
 

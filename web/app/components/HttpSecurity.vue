@@ -9,10 +9,38 @@ const props = defineProps<{
   report: HttpReport | null;
   /** Versions de la copie locale par techno (wordpress, nuxt, kirby). */
   localVersions: Record<string, string>;
+  /** Sélecteur DKIM indiqué pour le site, essayé avant les sélecteurs courants. */
+  dkimSelector: string | null;
 }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const { running, run } = useScan();
+
+// Sélecteur DKIM : saisie en place, puis nouveau scan pour vérifier la clé.
+const editingDkim = ref(false);
+const dkimInput = ref('');
+const savingDkim = ref(false);
+const dkimError = ref<string | null>(null);
+function startDkimEdit() {
+  dkimInput.value = props.dkimSelector ?? '';
+  dkimError.value = null;
+  editingDkim.value = true;
+  nextTick(() => document.getElementById('dkim-selector')?.focus());
+}
+async function saveDkim() {
+  savingDkim.value = true;
+  dkimError.value = null;
+  try {
+    await $fetch(`/api/sites/${props.siteId}`, { method: 'PATCH', body: { dkimSelector: dkimInput.value } });
+    editingDkim.value = false;
+    await run(props.siteId);
+    emit('changed');
+  } catch (err: any) {
+    dkimError.value = err?.data?.statusMessage ?? 'Impossible d’enregistrer le sélecteur';
+  } finally {
+    savingDkim.value = false;
+  }
+}
 
 // Site sans URL : saisie en place, puis vérification immédiate.
 const urlInput = ref('');
@@ -202,10 +230,43 @@ const securityHeadersUrl = computed(() =>
           </div>
           <div>
             <dt>DKIM</dt>
-            <dd>
-              <span v-if="report.email.dkim.length" class="ok-text">Trouvé ({{ report.email.dkim.join(', ') }})</span>
-              <span v-else class="muted">Non trouvé</span>
-              <div class="subtle small">parmi les sélecteurs courants</div>
+            <dd v-if="!editingDkim">
+              <template v-if="report.email.selector">
+                <span v-if="report.email.selector.found" class="ok-text">Trouvé ({{ report.email.selector.name }})</span>
+                <span v-else class="warning-text">Sélecteur « {{ report.email.selector.name }} » introuvable</span>
+              </template>
+              <template v-else>
+                <span v-if="report.email.dkim.length" class="ok-text">Trouvé ({{ report.email.dkim.join(', ') }})</span>
+                <span v-else class="muted">Non trouvé</span>
+              </template>
+              <button class="inline-edit link small" :disabled="running" @click="startDkimEdit">
+                {{ dkimSelector ? 'Modifier' : 'Indiquer le sélecteur' }}
+              </button>
+              <div v-if="report.email.selector" class="subtle small">
+                sélecteur du site
+                <template v-if="!report.email.selector.found && report.email.dkim.length">
+                  ; trouvé parmi les courants : {{ report.email.dkim.join(', ') }}
+                </template>
+              </div>
+              <div v-else class="subtle small">parmi les sélecteurs courants</div>
+              <div v-if="dkimSelector && !report.email.selector" class="subtle small">
+                « {{ dkimSelector }} » sera vérifié au prochain scan
+              </div>
+            </dd>
+            <dd v-else>
+              <form class="dkim-form" @submit.prevent="saveDkim">
+                <input
+                  id="dkim-selector"
+                  v-model="dkimInput"
+                  class="input mono"
+                  placeholder="s2024"
+                  aria-label="Sélecteur DKIM du domaine"
+                  @keydown.esc="editingDkim = false"
+                />
+                <button class="btn btn-primary btn-sm" type="submit" :disabled="savingDkim">OK</button>
+              </form>
+              <p class="small subtle">Le nom avant « ._domainkey ». Vide = sélecteurs courants.</p>
+              <p v-if="dkimError" class="critical-text small" role="alert">{{ dkimError }}</p>
             </dd>
           </div>
         </template>
@@ -267,6 +328,17 @@ const securityHeadersUrl = computed(() =>
 </template>
 
 <style scoped>
+.inline-edit {
+  margin-left: 8px;
+}
+.dkim-form {
+  display: flex;
+  gap: 6px;
+}
+.dkim-form .input {
+  width: 140px;
+  height: 26px;
+}
 .notice + .facts {
   margin-top: 16px;
 }

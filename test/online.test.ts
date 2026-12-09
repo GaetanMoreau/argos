@@ -120,6 +120,22 @@ describe('checkEmail', () => {
     expect(e).toEqual({ mx: true, spf: 'v=spf1 include:_spf.google.com ~all', dmarc: { record: 'v=DMARC1; p=quarantine; rua=mailto:x@a.fr', policy: 'quarantine' }, dkim: ['google'], error: null });
   });
 
+  it('sélecteur DKIM du site essayé en premier, sans doublon ; introuvable signalé comme tel', async () => {
+    const records = { 's2024._domainkey.a.fr': ['v=DKIM1; k=rsa; p=MIIB'], 'google._domainkey.a.fr': ['v=DKIM1; p=MIIB'] };
+    const found = await checkEmail('a.fr', resolver(records, true), 's2024');
+    expect(found.dkim).toEqual(['s2024', 'google']);
+    expect(found.selector).toEqual({ name: 's2024', found: true });
+
+    const dup = await checkEmail('a.fr', resolver(records, true), 'google');
+    expect(dup.dkim).toEqual(['google']);
+
+    const missing = await checkEmail('a.fr', resolver({ 'google._domainkey.a.fr': ['v=DKIM1; p=MIIB'] }, true), 'mailchimp');
+    expect(missing.dkim).toEqual(['google']);
+    expect(missing.selector).toEqual({ name: 'mailchimp', found: false });
+
+    expect((await checkEmail('a.fr', resolver(records, true))).selector).toBeUndefined();
+  });
+
   it('erreur DNS réelle signalée (pas confondue avec « pas d’enregistrement »)', async () => {
     const broken = { resolveTxt: async () => { throw Object.assign(new Error('timeout'), { code: 'ETIMEOUT' }); }, resolveMx: async () => [] };
     expect((await checkEmail('a.fr', broken)).error).toBe('DNS injoignable (ETIMEOUT)');
@@ -165,6 +181,15 @@ describe('alertes en ligne', () => {
     expect(ids({ ...base, domain: domain('2026-10-30') })).toEqual(['DOMAIN-EXPIRING-7:high']);
     expect(ids({ ...base, domain: domain('2026-11-20') })).toEqual(['DOMAIN-EXPIRING-30:medium']);
     expect(ids({ ...base, domain: domain('2027-06-01') })).toEqual([]);
+  });
+
+  it('DKIM : alerte low seulement pour un sélecteur indiqué sans clé publiée', () => {
+    const d = domain('2027-06-01');
+    const mail = (selector?: { name: string; found: boolean }) => ({ ...email(true, 'v=spf1 -all', 'reject'), selector });
+    const ids = (e: ReturnType<typeof mail>) => webMatches({ ...base, domain: d, email: e }).map((m) => [m.vulnerability.id, m.vulnerability.severity]);
+    expect(ids(mail({ name: 'mailchimp', found: false }))).toEqual([['DNS-DKIM-MISSING', 'low']]);
+    expect(ids(mail({ name: 's2024', found: true }))).toEqual([]);
+    expect(ids(mail())).toEqual([]);
   });
 
   it('e-mail : sévérité selon que le domaine reçoit des e-mails', () => {

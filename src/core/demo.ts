@@ -80,6 +80,7 @@ interface DemoSite {
   stack: string[];
   /** Frameworks d'un projet JavaScript (voir `detectFrameworks`). */
   framework?: string[];
+  dkimSelector?: string;
   /** Le scan échoue : seul le message d'erreur est enregistré. */
   error?: string;
   components?: DemoComponent[];
@@ -426,6 +427,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
         hosting: 'Hébergement statique',
         stack: ['javascript'],
         framework: ['react'],
+        dkimSelector: 'resa2025',
         components: [
           { ecosystem: 'npm', name: 'react', version: '17.0.2', latest: '19.2.1', direct: true, source: 'lockfile' },
           { ecosystem: 'npm', name: 'react-dom', version: '17.0.2', latest: '19.2.1', direct: true, source: 'lockfile' },
@@ -467,7 +469,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             '/assets/index-4f2a9c.js.map': '{"version":3,"file":"index-4f2a9c.js","sources":["../../src/main.tsx","../../src/Reservation.tsx"],"mappings":"AAAA"}',
           },
           domainDays: 220,
-          email: MAIL_OK,
+          email: { ...MAIL_OK, dkim: ['default'], selector: { name: 'resa2025', found: false } },
         },
         perf: { performance: 86, accessibility: 95, bestPractices: 100, seo: 92 },
       },
@@ -478,6 +480,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
         hosting: 'Hébergeur Node',
         stack: ['javascript'],
         framework: ['next'],
+        dkimSelector: 'nord2025',
         components: [
           { ecosystem: 'npm', name: 'next', version: '16.0.4', latest: '16.1.0', direct: true, source: 'lockfile' },
           { ecosystem: 'npm', name: 'react', version: '19.2.0', latest: '19.2.1', direct: true, source: 'lockfile' },
@@ -511,7 +514,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
           certDays: 75,
           issuer: "Let's Encrypt",
           domainDays: 500,
-          email: MAIL_OK,
+          email: { ...MAIL_OK, dkim: ['nord2025', 'default'], selector: { name: 'nord2025', found: true } },
         },
         perf: { performance: 94, accessibility: 98, bestPractices: 100, seo: 100 },
       },
@@ -675,7 +678,7 @@ export async function seedDemo(db: Db, now = Date.now()) {
     for (const s of group.sites) {
       const site = db
         .insert(sites)
-        .values({ clientId: client.id, name: s.name, path: s.path, url: s.url ?? null, hosting: s.hosting ?? null, stack: s.stack.join(','), framework: s.framework?.join(',') ?? null })
+        .values({ clientId: client.id, name: s.name, path: s.path, url: s.url ?? null, hosting: s.hosting ?? null, stack: s.stack.join(','), framework: s.framework?.join(',') ?? null, dkimSelector: s.dkimSelector ?? null })
         .returning()
         .get();
 

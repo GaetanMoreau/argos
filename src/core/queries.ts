@@ -322,6 +322,7 @@ export function siteDetail(db: Db, id: number, now = Date.now()) {
       path: site.path,
       hosting: site.hosting,
       notes: site.notes,
+      dkimSelector: site.dkimSelector,
       stack: site.stack ? site.stack.split(',') : [],
       framework: site.framework ? site.framework.split(',') : [],
       status: statusOf(history[0], counts),
