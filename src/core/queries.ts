@@ -316,6 +316,17 @@ export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false 
   const client = db.select().from(clients).where(eq(clients.id, site.clientId)).get()!;
   const bySite = openCounts(db, [id]);
   const history = db.select().from(scans).where(eq(scans.siteId, id)).orderBy(desc(scans.id)).limit(15).all();
+  // Note des en-têtes relevée par chaque scan (un contrôle HTTP par scan, aucun sans URL ni pour un scan en erreur).
+  const grades = history.length
+    ? new Map(
+        db
+          .select({ scanId: httpChecks.scanId, grade: httpChecks.grade })
+          .from(httpChecks)
+          .where(inArray(httpChecks.scanId, history.map((s) => s.id)))
+          .all()
+          .map((h) => [h.scanId, h.grade]),
+      )
+    : new Map<number | null, string | null>();
   const lastOk = lastOkScans(db, [id]).get(id);
   const siteCounts = bySite.get(id) ?? emptySiteCounts();
   const counts = siteCounts.all;
@@ -383,6 +394,9 @@ export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false 
       finishedAt: s.finishedAt?.toISOString() ?? null,
       status: s.status,
       error: s.error,
+      opened: s.opened,
+      fixed: s.fixed,
+      httpGrade: grades.get(s.id) ?? null,
     })),
   };
 }

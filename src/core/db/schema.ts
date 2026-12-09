@@ -34,6 +34,9 @@ export const scans = sqliteTable('scan', {
   finishedAt: integer('finished_at', { mode: 'timestamp' }),
   status: text({ enum: ['running', 'ok', 'error'] }).notNull().default('running'),
   error: text(),
+  // Failles nouvelles (ou réapparues) et corrigées par ce scan ; null pour les scans antérieurs à leur enregistrement.
+  opened: integer(),
+  fixed: integer(),
 });
 
 export const components = sqliteTable('component', {

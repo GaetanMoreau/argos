@@ -237,14 +237,15 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
         tx.update(findings).set({ status: 'fixed' }).where(and(eq(findings.siteId, site.id), inArray(findings.id, gone))).run();
       }
 
-      tx.update(scans).set({ status: 'ok', finishedAt: now }).where(eq(scans.id, scan.id)).run();
+      tx.update(scans).set({ status: 'ok', finishedAt: now, opened: opened.length, fixed: gone.length }).where(eq(scans.id, scan.id)).run();
       return { opened, fixAvailable, fixed: gone.length };
     });
 
     return { site, components: inv.components.length, untracked: untracked.size, ...result };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    db.update(scans).set({ status: 'error', error, finishedAt: new Date() }).where(eq(scans.id, scan.id)).run();
+    // Un scan en erreur n'ouvre ni ne corrige rien : les failles connues restent en l'état.
+    db.update(scans).set({ status: 'error', error, finishedAt: new Date(), opened: 0, fixed: 0 }).where(eq(scans.id, scan.id)).run();
     return { site, error, components: 0, untracked: 0, opened: [], fixAvailable: [], fixed: 0 };
   }
 }

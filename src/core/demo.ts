@@ -1,4 +1,5 @@
 import { rmSync } from 'node:fs';
+import { eq } from 'drizzle-orm';
 import { openDb, type Db } from './db/index.ts';
 import { clients, components, findings, httpChecks, pagespeedRuns, scans, sites, vulnerabilities } from './db/schema.ts';
 import type { FixPath } from './lockfiles/fix-path.ts';
@@ -696,20 +697,21 @@ export async function seedDemo(db: Db, now = Date.now()) {
         .get();
 
       if (s.error) {
-        db.insert(scans).values({ siteId: site.id, startedAt: at(0.2), finishedAt: at(0.2), status: 'error', error: s.error }).run();
+        db.insert(scans).values({ siteId: site.id, startedAt: at(0.2), finishedAt: at(0.2), status: 'error', error: s.error, opened: 0, fixed: 0 }).run();
         continue;
       }
 
-      // Une semaine de scans quotidiens ; l'inventaire est rattaché au dernier.
-      let lastScan = 0;
+      // Une semaine de scans quotidiens ; l'inventaire est rattaché au dernier. weekScans[d] : scan d'il y a d jours.
+      const weekScans: number[] = [];
       for (let d = 6; d >= 0; d--) {
         const started = at(d + 0.25);
-        lastScan = db
+        weekScans[d] = db
           .insert(scans)
           .values({ siteId: site.id, startedAt: started, finishedAt: new Date(started.getTime() + 4000 + d * 300), status: 'ok' })
           .returning()
           .get().id;
       }
+      const lastScan = weekScans[0]!;
       if (s.components?.length) {
         db.insert(components)
           .values(
@@ -767,6 +769,17 @@ export async function seedDemo(db: Db, now = Date.now()) {
           })
           .run();
       }
+
+      // Nouveautés et corrections de chaque scan de la semaine, d'après les dates des failles fictives : une faille
+      // apparaît au scan de son premier jour, une faille corrigée disparaît au scan qui suit son dernier jour.
+      const tally = weekScans.map(() => ({ opened: 0, fixed: 0 }));
+      for (const f of rows) {
+        const day = Math.round(f.daysAgo ?? 1);
+        if (f.status === 'fixed') {
+          if (day >= 1 && day <= 6) tally[day - 1]!.fixed++;
+        } else if (day <= 6) tally[day]!.opened++;
+      }
+      tally.forEach((t, d) => db.update(scans).set(t).where(eq(scans.id, weekScans[d]!)).run());
 
       if (s.perf && s.url) {
         db.insert(pagespeedRuns)

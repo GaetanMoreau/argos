@@ -78,6 +78,13 @@
       "when": 1796812426312,
       "tag": "0010_site_dkim_selector",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796836427076,
+      "tag": "0011_scan_counts",
+      "breakpoints": true
     }
   ]
 }

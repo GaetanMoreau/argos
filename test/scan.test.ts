@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { clients, findings, httpCache, sites, vulnerabilities } from '../src/core/db/schema.ts';
+import { clients, findings, httpCache, scans, sites, vulnerabilities } from '../src/core/db/schema.ts';
 import type { Fetch } from '../src/core/http.ts';
 import { scanSite } from '../src/core/scan.ts';
 
@@ -67,6 +67,20 @@ describe('scanSite', () => {
     const third = await scanSite(db, site, { fetcher });
     expect(third.fixed).toBe(1);
     expect(db.select().from(findings).get()?.status).toBe('fixed');
+
+    // L'historique garde ce que chaque scan a ouvert et corrigé.
+    const counts = db.select({ opened: scans.opened, fixed: scans.fixed }).from(scans).orderBy(scans.id).all();
+    expect(counts).toEqual([
+      { opened: 1, fixed: 0 },
+      { opened: 0, fixed: 0 },
+      { opened: 0, fixed: 1 },
+    ]);
+  });
+
+  it('un scan en erreur n’ouvre ni ne corrige rien', async () => {
+    const result = await scanSite(db, site, { fetcher: fakeOsv({}) }); // dossier vide : aucune stack reconnue
+    expect(result.error).toBeDefined();
+    expect(db.select({ opened: scans.opened, fixed: scans.fixed }).from(scans).get()).toEqual({ opened: 0, fixed: 0 });
   });
 
   it('ne ré-alerte pas une faille ignorée, ré-alerte une faille réapparue', async () => {

@@ -38,6 +38,15 @@ describe('base de démonstration', () => {
     expect(all.some((s) => s.indicators.config !== s.indicators.deps && s.status !== 'unknown')).toBe(true);
   });
 
+  it('l’historique des scans montre des nouveautés et des corrections', async () => {
+    const { db } = await demo();
+    const scans = overview(db).clients.flatMap((c) => c.sites).flatMap((s) => siteDetail(db, s.id, NOW)!.scans);
+    expect(scans.every((s) => s.opened !== null && s.fixed !== null)).toBe(true);
+    expect(scans.some((s) => s.opened! > 0)).toBe(true);
+    expect(scans.some((s) => s.fixed! > 0)).toBe(true);
+    expect(scans.some((s) => s.httpGrade)).toBe(true);
+  });
+
   it('contient les cas à montrer : dev, fichier exposé, certificat, KEV, fin de support, plugin fermé, indications de correction', async () => {
     const { db } = await demo();
     const rows = db.select().from(findings).all();
