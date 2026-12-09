@@ -238,7 +238,7 @@ async function removeSite() {
     </p>
 
     <p v-if="data.site.status !== 'unknown'" class="indicators-line small">
-      <SiteIndicators :indicators="data.site.indicators" detailed />
+      <SiteIndicators :indicators="data.site.indicators" />
     </p>
 
     <div v-if="data.scans[0]?.status === 'error'" class="panel scan-failed" role="alert">

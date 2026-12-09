@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Loader2, Plus, RefreshCw } from 'lucide-vue-next';
+import { Loader2, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
+import { STATUS_ORDER, type SiteStatus } from '../../../src/core/site-status.ts';
 
 const { data, status, error, refresh } = await useFetch('/api/overview');
 
@@ -16,47 +17,82 @@ watch(
 );
 onBeforeUnmount(() => clearInterval(perfPoll));
 
-useHead({ title: 'Sites · Argos' });
+useHead({ title: 'Parc · Argos' });
 
 const adding = ref(false);
 const { running, run } = useScan();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
-// Un client choisi dans la barre latérale (?client=) restreint la liste à ses sites.
+// Filtres dans l'URL : un client choisi dans la barre latérale (?client=), un état choisi dans la légende (?statut=).
 const route = useRoute();
+const router = useRouter();
+const STATUS_FILTERS: Record<string, SiteStatus> = { urgent: 'critical', planifier: 'warning', sain: 'ok', inconnu: 'unknown' };
+const statusFilter = computed(() => {
+  const v = route.query.statut;
+  return typeof v === 'string' && v in STATUS_FILTERS ? v : null;
+});
 const clientFilter = computed(() => data.value?.clients.find((c) => c.id === Number(route.query.client)) ?? null);
+const setFilter = (key: 'statut' | 'client', value?: string) =>
+  router.replace({ query: { ...route.query, [key]: value } });
+const toggleStatus = (key: string) => setFilter('statut', statusFilter.value === key ? undefined : key);
 
-/** Failles à traiter : celles sans correctif publié et les dépendances de dev n'en font pas partie. */
-const toHandle = (c: { urgent: number; action: number; info: number }) => c.urgent + c.action + c.info;
+// Recherche libre sur le site, son client et son URL, sans tenir compte des accents ni de la casse.
+const search = ref('');
+const searchInput = ref<HTMLInputElement>();
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function removeLastFilter() {
+  if (search.value) return;
+  if (clientFilter.value) setFilter('client');
+  else if (statusFilter.value) setFilter('statut');
+}
 
-// Les chiffres du résumé filtrent la liste des sites, comme dans Plausible.
-type Filter = 'all' | 'critical' | 'warning' | 'lifecycle' | 'unknown';
-const filter = ref<Filter>('all');
-const toggle = (f: Filter) => (filter.value = filter.value === f ? 'all' : f);
+const sites = computed(() => {
+  const needle = fold(search.value.trim());
+  return (data.value?.clients ?? [])
+    .flatMap((c) => c.sites.map((s) => ({ ...s, clientName: c.name })))
+    .filter((s) => !clientFilter.value || s.clientId === clientFilter.value.id)
+    .filter((s) => !statusFilter.value || s.status === STATUS_FILTERS[statusFilter.value])
+    .filter((s) => !needle || fold(`${s.name} ${s.clientName} ${s.url ?? ''}`).includes(needle))
+    .sort(
+      (a, b) =>
+        STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) ||
+        b.counts.urgent - a.counts.urgent ||
+        b.counts.action - a.counts.action ||
+        a.name.localeCompare(b.name, 'fr'),
+    );
+});
+type SiteRow = (typeof sites.value)[number];
 
-type SiteRow = NonNullable<typeof data.value>['clients'][number]['sites'][number];
-const matches = (s: SiteRow) =>
-  filter.value === 'all' ||
-  (filter.value === 'lifecycle' ? s.counts.lifecycle > 0 : s.status === filter.value);
+const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const dateLine = computed(() => {
+  const last = data.value?.totals.lastScanAt;
+  return `${today.charAt(0).toUpperCase()}${today.slice(1)} · ${last ? `scanné ${fromNow(last)}` : 'jamais scanné'}`;
+});
 
-const clients = computed(() =>
-  (data.value?.clients ?? [])
-    .filter((c) => !clientFilter.value || c.id === clientFilter.value.id)
-    .map((c) => ({ ...c, sites: c.sites.filter(matches) }))
-    .filter((c) => c.sites.length),
-);
-
-const stats = computed(() => {
+/** Répartition des sites suivis par état, dans l'ordre de gravité ; chaque entrée filtre la liste. */
+const legend = computed(() => {
   const t = data.value?.totals;
   if (!t) return [];
   return [
-    { key: 'all' as const, label: 'Tous les sites', value: t.sites, dot: null },
-    { key: 'critical' as const, label: 'Action urgente', value: t.critical, dot: 'critical' as const },
-    { key: 'warning' as const, label: 'À surveiller', value: t.warning, dot: 'warning' as const },
-    { key: 'lifecycle' as const, label: 'En fin de support', value: t.lifecycle, dot: null },
-    { key: 'unknown' as const, label: 'Non scannés', value: t.unknown, dot: 'unknown' as const },
-  ];
+    { key: 'urgent', status: 'critical' as const, count: t.critical, label: t.critical > 1 ? 'urgents' : 'urgent' },
+    { key: 'planifier', status: 'warning' as const, count: t.warning, label: 'à planifier' },
+    // Jamais scanné ou dernier scan en erreur.
+    { key: 'inconnu', status: 'unknown' as const, count: t.unknown, label: t.unknown > 1 ? 'états inconnus' : 'état inconnu' },
+    { key: 'sain', status: 'ok' as const, count: t.sites - t.critical - t.warning - t.unknown, label: 'sans action' },
+  ].filter((l) => l.count);
 });
+
+const TODO_TONE: Record<SiteStatus, string> = { critical: 'critical-text', warning: 'warning-text', ok: 'muted', unknown: 'muted' };
+
+/** En second plan : failles sans correctif publié, mises à jour disponibles, composants inconnus des bases. */
+const extras = (s: SiteRow) =>
+  [
+    s.counts.waiting && `${s.counts.waiting} en attente de correctif`,
+    s.components.updates && `${s.components.updates} à mettre à jour`,
+    s.components.untracked && plural(s.components.untracked, 'non suivi', 'non suivis'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 </script>
 
 <template>
@@ -65,39 +101,47 @@ const stats = computed(() => {
     <p class="muted">{{ error.statusMessage || error.message }}</p>
   </div>
 
-  <template v-else-if="status === 'pending' && !data">
-    <div class="skeleton" style="height: 28px; width: 160px" />
-    <div class="skeleton" style="height: 88px; margin-top: 24px" />
-    <div class="skeleton" style="height: 240px; margin-top: 32px" />
-  </template>
+  <div v-else-if="status === 'pending' && !data" class="parc" aria-busy="true">
+    <div class="skeleton" style="height: 40px" />
+    <div class="skeleton" style="height: 112px" />
+    <div class="skeleton" style="height: 320px" />
+  </div>
 
-  <template v-else-if="data">
-    <div class="head">
-      <h1>Sites</h1>
-      <p class="muted">
-        {{ plural(data.totals.sites, 'site', 'sites') }} chez {{ plural(data.totals.clients, 'client', 'clients') }}
-        <template v-if="data.totals.lastScanAt"> · dernier scan {{ fromNow(data.totals.lastScanAt) }}</template>
-      </p>
-      <div v-if="data.totals.sites" class="actions">
-        <button v-if="!adding" class="btn" @click="adding = true">
-          <Plus :size="14" aria-hidden="true" />
-          Ajouter un site
-        </button>
-        <button
-          class="btn btn-primary"
-          :disabled="running || demo"
-          :title="demo ? 'Démonstration : lecture seule' : undefined"
-          @click="run()"
-        >
-          <RefreshCw :size="14" :class="{ spin: running }" aria-hidden="true" />
-          {{ running ? 'Scan en cours…' : 'Tout scanner' }}
-        </button>
+  <div v-else-if="data" class="parc">
+    <div v-if="data.totals.sites" class="toolbar">
+      <div class="searchbar" role="search" @click.self="searchInput?.focus()">
+        <Search :size="16" aria-hidden="true" @click="searchInput?.focus()" />
+        <span v-if="statusFilter" class="chip">
+          <span class="chip-key">statut:</span>{{ statusFilter }}
+          <button aria-label="Retirer le filtre d’état" @click="setFilter('statut')"><X :size="12" aria-hidden="true" /></button>
+        </span>
+        <span v-if="clientFilter" class="chip">
+          <span class="chip-key">client:</span>{{ clientFilter.name }}
+          <button aria-label="Retirer le filtre client" @click="setFilter('client')"><X :size="12" aria-hidden="true" /></button>
+        </span>
+        <input
+          ref="searchInput"
+          v-model="search"
+          type="search"
+          aria-label="Filtrer les sites"
+          placeholder="Filtrer : site, client, URL…"
+          @keydown.backspace="removeLastFilter"
+        />
       </div>
+      <button v-if="!adding" class="btn" @click="adding = true">
+        <Plus :size="16" aria-hidden="true" />
+        Ajouter un site
+      </button>
+      <button
+        class="btn btn-primary"
+        :disabled="running || demo"
+        :title="demo ? 'Démonstration : lecture seule' : undefined"
+        @click="run()"
+      >
+        <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
+        {{ running ? 'Scan en cours…' : 'Tout scanner' }}
+      </button>
     </div>
-    <p v-if="clientFilter" class="client-filter muted">
-      Sites de <strong class="client-name">{{ clientFilter.name }}</strong> ·
-      <NuxtLink to="/" class="link">voir tous les clients</NuxtLink>
-    </p>
 
     <AddSiteForm v-if="adding" @close="adding = false" />
 
@@ -109,7 +153,7 @@ const stats = computed(() => {
       </p>
       <div>
         <button class="btn btn-primary" @click="adding = true">
-          <Plus :size="14" aria-hidden="true" />
+          <Plus :size="16" aria-hidden="true" />
           Ajouter un premier site
         </button>
       </div>
@@ -120,293 +164,250 @@ const stats = computed(() => {
     </div>
 
     <template v-else-if="data.totals.sites">
-      <section class="panel stats" aria-label="Filtrer les sites">
-        <button
-          v-for="s in stats"
-          :key="s.key"
-          class="stat"
-          :aria-pressed="filter === s.key || (s.key === 'all' && filter === 'all')"
-          :disabled="s.key !== 'all' && !s.value"
-          @click="toggle(s.key)"
-        >
-          <span class="stat-label"><StatusDot v-if="s.dot" :status="s.dot" /> {{ s.label }}</span>
-          <span class="stat-value" :class="{ critical: s.key === 'critical' && s.value }">{{ s.value }}</span>
-        </button>
+      <section class="panel summary">
+        <div class="headline">
+          <p class="date">{{ dateLine }}</p>
+          <h1>
+            {{
+              data.totals.critical + data.totals.warning
+                ? `${plural(data.totals.critical + data.totals.warning, 'site', 'sites')} à traiter`
+                : 'Aucun site à traiter'
+            }}
+            <span class="of">sur {{ plural(data.totals.sites, 'suivi', 'suivis') }}</span>
+          </h1>
+        </div>
+        <div class="spread">
+          <div class="bar" aria-hidden="true">
+            <span v-for="l in legend" :key="l.key" :class="['segment', l.status]" :style="{ flexGrow: l.count }" />
+          </div>
+          <div class="legend" aria-label="Filtrer les sites par état">
+            <button
+              v-for="l in legend"
+              :key="l.key"
+              class="legend-item"
+              :aria-pressed="statusFilter === l.key"
+              @click="toggleStatus(l.key)"
+            >
+              <span :class="['swatch', l.status]" />
+              <span class="count">{{ l.count }}</span> {{ l.label }}
+            </button>
+            <span v-if="data.totals.waiting" class="waiting">
+              {{ plural(data.totals.waiting, 'faille', 'failles') }} en attente de correctif
+            </span>
+          </div>
+        </div>
       </section>
 
-      <section v-for="client in clients" :key="client.id" class="client">
-        <div class="client-head">
-          <h2>{{ client.name }}</h2>
-          <span class="subtle small">{{ plural(client.sites.length, 'site', 'sites') }}</span>
-        </div>
-        <div class="panel table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th class="col-state" title="Configuration du site en ligne et dépendances de la copie locale, chacune avec son état">État</th>
-                <th class="col-site">Site</th>
-                <th class="col-stack hide-sm">Stack</th>
-                <th class="col-components hide-sm num">Composants</th>
-                <th class="col-http hide-sm" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
-                <th class="col-perf hide-sm" title="Performance mobile (PageSpeed Insights)">Perf</th>
-                <th>À traiter</th>
-                <th class="col-scan num hide-sm">Dernier scan</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="site in client.sites"
-                :key="site.id"
-                class="clickable"
-                @click="navigateTo(`/sites/${site.id}`)"
-              >
-                <td><SiteIndicators :indicators="site.indicators" /></td>
-                <td>
-                  <NuxtLink :to="`/sites/${site.id}`" class="site-name" @click.stop>{{ site.name }}</NuxtLink>
-                  <div v-if="site.url" class="subtle small host">{{ displayUrl(site.url) }}</div>
-                  <div class="subtle small show-sm">
-                    {{ site.lastScan ? `scanné ${fromNow(site.lastScan.at)}` : 'jamais scanné' }}
-                  </div>
-                </td>
-                <td class="hide-sm">
-                  <span class="stack">
-                    <span v-for="label in stackLabels(site.stack, site.framework)" :key="label" class="tag">{{ label }}</span>
-                  </span>
-                </td>
-                <td class="hide-sm num">
-                  {{ site.components.total }}
-                  <div v-if="site.components.updates" class="small nowrap" :class="site.components.majorUpdates ? 'warning-text' : 'subtle'">
-                    {{ site.components.updates }} à mettre à jour
-                  </div>
-                  <div v-if="site.components.untracked" class="subtle small">
-                    {{ site.components.untracked }} non suivi{{ site.components.untracked > 1 ? 's' : '' }}
-                  </div>
-                </td>
-                <td class="hide-sm"><GradeTag :grade="site.httpGrade" /></td>
-                <td class="hide-sm">
-                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
-                  <ScoreTag v-else :score="site.perfScore" />
-                </td>
-                <td>
-                  <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="subtle small">
-                    Pas encore scanné
-                  </span>
-                  <div v-if="site.lastScan?.status === 'error'" class="scan-error small" :title="site.lastScan.error ?? ''">
-                    <span class="critical-text">{{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur' }}</span>
-                    <span v-if="site.lastScan.error" class="muted"> : {{ site.lastScan.error }}</span>
-                  </div>
-                  <template v-if="site.status !== 'unknown'">
-                    <span v-if="!toHandle(site.counts)" class="todo">
-                      <span class="ok-text small">Rien à signaler</span>
-                      <span v-if="site.counts.waiting" class="subtle small" title="Failles connues sans correctif publié : surveillées">
-                        {{ site.counts.waiting }} en attente de correctif
-                      </span>
-                    </span>
-                    <span v-else class="todo">
-                      <span v-if="site.counts.kev" class="tag tag-kev">Exploitée</span>
-                      <span v-if="site.counts.urgent" class="tag tag-critical">
-                        {{ plural(site.counts.urgent, 'urgente', 'urgentes') }}
-                      </span>
-                      <span v-if="site.counts.lifecycle" class="tag tag-warning">Fin de support</span>
-                      <span v-if="site.counts.medium" class="tag tag-warning">{{ plural(site.counts.medium, 'moyenne', 'moyennes') }}</span>
-                      <span v-if="site.counts.low" class="tag">{{ plural(site.counts.low, 'faible', 'faibles') }}</span>
-                      <span v-if="site.counts.unknown" class="tag tag-unknown">
-                        {{ site.counts.unknown }} à sévérité non publiée
-                      </span>
-                      <span v-if="site.counts.waiting" class="subtle small" title="Failles connues sans correctif publié : surveillées">
-                        {{ site.counts.waiting }} en attente de correctif
-                      </span>
-                    </span>
-                  </template>
-                </td>
-                <td class="num subtle small hide-sm">{{ fromNow(site.lastScan?.at) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <section class="panel table-wrap" aria-label="Sites suivis">
+        <table class="table sites">
+          <thead>
+            <tr>
+              <th>Site</th>
+              <th title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
+              <th title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
+              <th>À faire</th>
+              <th class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
+              <th class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="site in sites" :key="site.id" class="clickable" @click="navigateTo(`/sites/${site.id}`)">
+              <td :title="site.lastScan ? `Dernier scan ${fromNow(site.lastScan.at)}` : 'Jamais scanné'">
+                <NuxtLink :to="`/sites/${site.id}`" class="site-name" @click.stop>{{ site.name }}</NuxtLink>
+                <div class="site-meta">
+                  {{ [site.clientName, ...stackLabels(site.stack, site.framework)].join(' · ') }}
+                </div>
+              </td>
+              <td>
+                <StatusDot
+                  :status="site.indicators.config ?? 'none'"
+                  :label="`Configuration : ${indicatorState(site.indicators.config)}`"
+                />
+              </td>
+              <td>
+                <StatusDot :status="site.indicators.deps" :label="`Dépendances : ${indicatorState(site.indicators.deps)}`" />
+              </td>
+              <td class="todo">
+                <span v-if="site.lastScan?.status === 'error'" class="critical-text scan-error" :title="site.lastScan.error ?? ''">
+                  {{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur'
+                  }}<template v-if="site.lastScan.error"> : {{ site.lastScan.error }}</template>
+                </span>
+                <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="muted">Pas encore scanné</span>
+                <span v-else-if="site.status !== 'unknown'" :class="TODO_TONE[site.status]">{{ todoSummary(site.counts) || 'Rien à faire' }}</span>
+                <span v-if="site.status !== 'unknown' && extras(site)" class="subtle small">{{ extras(site) }}</span>
+              </td>
+              <td class="center"><GradeTag :grade="site.httpGrade" /></td>
+              <td class="num">
+                <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
+                <span v-else-if="site.perfScore != null" :class="`${scoreStatus(site.perfScore)}-text`">{{ site.perfScore }}</span>
+                <span v-else class="subtle">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="!sites.length" class="no-match muted">Aucun site ne correspond à ce filtre.</p>
       </section>
-      <p v-if="!clients.length" class="muted filtered-empty">Aucun site dans cette catégorie.</p>
     </template>
-  </template>
+  </div>
 </template>
 
 <style scoped>
-.scan-error {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-width: 36ch;
-  overflow-wrap: anywhere;
-}
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.actions {
-  display: flex;
-  gap: 10px;
-  align-self: center;
-  margin-left: auto;
-}
-.client-filter {
-  margin-top: 8px;
-}
-.client-name {
-  color: var(--text);
-  font-weight: 600;
-}
-.stats {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  margin-top: 24px;
-  overflow: hidden;
-}
-.stat {
-  position: relative;
+.parc {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 22px;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar .searchbar {
+  flex: 1 1 420px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 22px 24px;
+}
+.headline {
+  display: flex;
+  flex: 1 1 360px;
+  flex-direction: column;
   gap: 6px;
-  padding: 18px 20px;
+}
+.date {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.of {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.spread {
+  display: flex;
+  flex: 1 1 380px;
+  flex-direction: column;
+  gap: 10px;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+.segment.critical,
+.swatch.critical {
+  background: var(--critical);
+}
+.segment.warning,
+.swatch.warning {
+  background: var(--warning);
+}
+.segment.ok,
+.swatch.ok {
+  background: var(--ok);
+}
+/* Inconnu : contour pointillé, jamais un aplat. */
+.segment.unknown,
+.swatch.unknown {
+  border: 1.5px dashed var(--unknown);
+}
+.segment.unknown {
+  border-radius: var(--radius-pill);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease;
 }
-.stat + .stat {
-  border-left: 1px solid var(--border);
+.legend-item:hover,
+.legend-item[aria-pressed='true'] {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.stat:hover:not(:disabled) {
-  background: var(--surface-2);
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
-.stat:disabled {
-  cursor: default;
+.count {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-.stat:disabled .stat-value {
+.waiting {
   color: var(--text-4);
 }
-.stat[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: var(--accent);
+.sites {
+  min-width: 720px;
+  font-size: 13.5px;
 }
-.stat:focus-visible {
-  outline-offset: -2px;
+.sites th,
+.sites td {
+  padding-inline: 8px;
 }
-.host {
-  max-width: 260px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.sites th:first-child,
+.sites td:first-child {
+  padding-left: 20px;
 }
-.filtered-empty {
-  margin-top: 32px;
+.sites th:last-child,
+.sites td:last-child {
+  padding-right: 20px;
 }
-.stat-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.stat-value.critical {
-  color: var(--critical);
-}
-.client {
-  margin-top: 40px;
-}
-.client-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-/* Largeurs fixes : les colonnes restent alignées d'un client à l'autre, quel que soit le contenu. */
-.table-wrap .table {
-  table-layout: fixed;
-  min-width: 860px;
-}
-.col-state {
-  width: 120px;
-}
-.col-site {
-  width: 22%;
-}
-.col-stack {
-  width: 120px;
-}
-.col-components {
-  width: 140px;
-}
-.col-http {
-  width: 76px;
-}
-.col-perf {
-  width: 76px;
-}
-.col-scan {
-  width: 120px;
+.sites .center {
+  text-align: center;
 }
 .site-name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 600;
 }
 .site-name:hover {
   color: var(--accent);
 }
-.stack,
+.site-meta {
+  color: var(--text-4);
+  font-size: 12.5px;
+}
 .todo {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  font-size: 13px;
+}
+.todo > span {
+  display: block;
+}
+.todo .scan-error {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 40ch;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.no-match {
+  padding: 20px;
+  border-top: 1px solid var(--border-soft);
 }
 .empty {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 24px;
   padding: 32px;
-}
-@media (max-width: 720px) {
-  .table-wrap .table {
-    min-width: 0;
-  }
-  .col-site {
-    width: 50%;
-  }
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .stat:first-child {
-    grid-column: 1 / -1;
-  }
-  .stat:nth-child(2),
-  .stat:nth-child(4) {
-    border-left: 0;
-  }
-  .stat:nth-child(n + 2) {
-    border-top: 1px solid var(--border);
-  }
-  .host {
-    max-width: 150px;
-  }
 }
 </style>

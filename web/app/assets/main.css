@@ -29,10 +29,11 @@
   --ok: #2f8f57;
   --unknown: #8a8f99;
 
-  /* Panneaux, encarts et notifications, champs, puis boutons, onglets et étiquettes en pilule. */
+  /* Panneaux, encarts et notifications, champs, filtres actifs, puis boutons, onglets et étiquettes en pilule. */
   --radius: 16px;
   --radius-md: 12px;
   --radius-sm: 10px;
+  --radius-xs: 6px;
   --radius-pill: 999px;
 
   --font: 'Schibsted Grotesk', system-ui, sans-serif;
@@ -229,6 +230,66 @@ code,
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* Barre de filtre (Parc, Failles) : filtres actifs (« statut:urgent ») puis recherche libre. */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-4);
+  cursor: text;
+}
+.searchbar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.searchbar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.searchbar input::placeholder {
+  color: var(--text-4);
+}
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--border-soft);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.chip-key {
+  color: var(--text-4);
+}
+.chip button {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-4);
+  cursor: pointer;
+}
+.chip button:hover {
+  color: var(--text);
 }
 
 .table {

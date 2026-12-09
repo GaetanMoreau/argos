@@ -4,8 +4,8 @@ const props = defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' | 
 
 const LABELS = {
   critical: 'Action urgente',
-  warning: 'À surveiller',
-  ok: 'À jour',
+  warning: 'À planifier',
+  ok: 'Rien à faire',
   unknown: 'Non scanné',
   none: 'Non vérifié',
 };
@@ -39,10 +39,8 @@ const text = computed(() => props.label ?? LABELS[props.status]);
 .ok {
   color: var(--ok);
 }
-.unknown {
-  background: transparent;
-  border: 1.5px solid var(--unknown);
-}
+/* Inconnu (jamais scanné, en erreur) ou non vérifié : contour pointillé, jamais un aplat rassurant. */
+.unknown,
 .none {
   background: transparent;
   border: 1.5px dashed var(--unknown);

@@ -67,3 +67,31 @@ export function displayUrl(url: string): string {
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
 }
+
+/**
+ * Ce qu'il reste à faire, en une phrase : « 1 exploitée, 2 urgentes, 3 à planifier ». Une faille exploitée (KEV) est
+ * toujours urgente : elle est nommée à part et n'est pas comptée deux fois. Rien à traiter : chaîne vide.
+ */
+export function todoSummary(c: { urgent: number; action: number; info: number; kev: number }): string {
+  return [
+    c.kev && plural(c.kev, 'exploitée', 'exploitées'),
+    c.urgent - c.kev > 0 && plural(c.urgent - c.kev, 'urgente', 'urgentes'),
+    c.action && `${c.action} à planifier`,
+    c.info && plural(c.info, 'faible', 'faibles'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+type Status = 'critical' | 'warning' | 'ok' | 'unknown';
+
+/** État d'un indicateur (configuration, dépendances) en toutes lettres ; null : configuration non vérifiée. */
+export function indicatorState(status: Status | null): string {
+  if (!status) return 'non vérifiée (pas d’URL)';
+  return { critical: 'action urgente', warning: 'à planifier', ok: 'rien à faire', unknown: 'pas encore scanné' }[status];
+}
+
+/** Seuils de PageSpeed Insights : 90 et plus bon, 50 à 89 à améliorer, moins de 50 mauvais. */
+export function scoreStatus(score: number): Exclude<Status, 'unknown'> {
+  return score >= 90 ? 'ok' : score >= 50 ? 'warning' : 'critical';
+}
