@@ -1,5 +1,6 @@
 import type { Component, Match, Severity } from '../types.ts';
 import type { HttpReport } from './check.ts';
+import { caaAllows } from './caa-authorities.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -9,6 +10,8 @@ export const WEB_CHECKS = {
   exposures: ['EXPOSED-'],
   domain: ['DOMAIN-'],
   email: ['DNS-'],
+  caa: ['DNS-CAA-'],
+  mtaSts: ['DNS-MTA-STS-'],
 } as const;
 
 /** Échéance : expiré, moins de 7 jours, moins de 30 jours, ou rien à signaler. */
@@ -93,6 +96,18 @@ export function webMatches(report: HttpReport, now = Date.now()): Match[] {
     if (email.selector && !email.selector.found) {
       dns('DNS-DKIM-MISSING', 'low', 'Clé DKIM introuvable pour le sélecteur indiqué : les e-mails ne sont pas signés, ou le sélecteur a changé');
     }
+    // Absente, la politique n'est pas signalée ; publiée mais inutilisable, elle fait refuser des e-mails ou ne protège rien.
+    if (email.mtaSts?.status === 'broken') {
+      dns('DNS-MTA-STS-BROKEN', 'medium', 'Politique MTA-STS publiée mais inutilisable : des e-mails peuvent être refusés, ou la protection ne s’applique pas');
+    }
+  }
+  // CAA qui n'autorise pas l'autorité du certificat actuel : le prochain renouvellement échouera.
+  const caa = report.caa;
+  const issuer = report.cert?.issuer;
+  if (caa && !caa.error && caa.issue && issuer && caaAllows([issuer], caa.issue) === false) {
+    out.push(
+      match(caa.domain ?? host, 'caa', 'DNS-CAA-MISMATCH', 'medium', 'Enregistrement CAA incompatible avec l’autorité du certificat actuel : son renouvellement échouera', 'https://letsencrypt.org/fr/docs/caa/'),
+    );
   }
   return out;
 }

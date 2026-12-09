@@ -3,6 +3,7 @@ import type { Fetch } from '../http.ts';
 import { analyzeResponse, type HeaderAnalysis } from './analyze.ts';
 import type { DomainInfo, EmailInfo } from './domain.ts';
 import { mainScripts, type Exposure } from './exposure.ts';
+import type { CaaInfo } from './dns-policies.ts';
 import type { WpVersionsReport } from './wp-versions.ts';
 
 interface CertInfo {
@@ -31,6 +32,8 @@ export interface HttpReport extends Partial<HeaderAnalysis> {
   /** WordPress : versions des plugins annoncées par leur readme.txt public (indication, pas une certitude). */
   wpPlugins?: WpVersionsReport;
   domain?: DomainInfo;
+  /** Autorités autorisées à émettre un certificat (enregistrement CAA). */
+  caa?: CaaInfo;
   email?: EmailInfo;
 }
 

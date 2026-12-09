@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { AlertTriangle, Check, ExternalLink, X } from 'lucide-vue-next';
 import type { HttpReport } from '../../../src/core/web/check.ts';
+import { caaAllows } from '../../../src/core/web/caa-authorities.ts';
 import { versionGaps } from '../../../src/core/web/wp-versions.ts';
 
 const props = defineProps<{
@@ -70,6 +71,10 @@ const certTone = computed(() => {
 const tech = computed(() => props.report?.tech ?? null);
 const pathOf = (url: string) => new URL(url).pathname;
 const onlineGaps = computed(() => (props.report?.wpPlugins ? versionGaps(props.report.wpPlugins).length : 0));
+const caaMismatch = computed(() => {
+  const { caa, cert } = props.report ?? {};
+  return Boolean(caa?.issue && cert?.issuer && caaAllows([cert.issuer], caa.issue) === false);
+});
 const exposed = computed(() => props.report?.exposures?.filter((e) => e.status === 'exposed') ?? []);
 const domainDays = computed(() => daysUntil(props.report?.domain?.expiresAt));
 const domainTone = computed(() =>
@@ -206,6 +211,29 @@ const securityHeadersUrl = computed(() =>
           </dd>
           <dd v-else class="subtle small">{{ report.domain.error ?? 'Date non publiée par le registre' }}</dd>
         </div>
+        <div v-if="!report.domain.error">
+          <dt>DNSSEC</dt>
+          <dd>
+            <span v-if="report.domain.dnssec" class="ok-text">Activé</span>
+            <span v-else-if="report.domain.dnssec === false" class="muted">Absent</span>
+            <span v-else class="subtle">Non indiqué par le registre</span>
+            <div class="subtle small">signature des réponses DNS du domaine</div>
+          </dd>
+        </div>
+        <div v-if="report.caa">
+          <dt>CAA</dt>
+          <dd>
+            <span v-if="report.caa.error" class="subtle small">{{ report.caa.error }}</span>
+            <span v-else-if="caaMismatch" class="warning-text">N’autorise pas {{ report.cert?.issuer }}</span>
+            <span v-else-if="report.caa.issue?.length" class="ok-text">{{ report.caa.issue.join(', ') }}</span>
+            <span v-else-if="report.caa.issue" class="warning-text">Aucune autorité autorisée</span>
+            <span v-else class="muted">Absent</span>
+            <div class="subtle small">
+              autorités autorisées à émettre un certificat<template v-if="report.caa.domain && report.caa.domain !== report.domain.domain">
+                (via {{ report.caa.domain }})</template>
+            </div>
+          </dd>
+        </div>
         <template v-if="report.email && !report.email.error">
           <div>
             <dt>SPF</dt>
@@ -267,6 +295,20 @@ const securityHeadersUrl = computed(() =>
               </form>
               <p class="small subtle">Le nom avant « ._domainkey ». Vide = sélecteurs courants.</p>
               <p v-if="dkimError" class="critical-text small" role="alert">{{ dkimError }}</p>
+            </dd>
+          </div>
+          <div v-if="report.email.mtaSts">
+            <dt>MTA-STS</dt>
+            <dd>
+              <template v-if="report.email.mtaSts.status === 'ok'">
+                <span :class="report.email.mtaSts.mode === 'enforce' ? 'ok-text' : 'muted'">
+                  {{ { enforce: 'Chiffrement obligatoire', testing: 'Mode test', none: 'Désactivée' }[report.email.mtaSts.mode ?? 'none'] }}
+                </span>
+              </template>
+              <span v-else-if="report.email.mtaSts.status === 'broken'" class="warning-text">{{ report.email.mtaSts.problem }}</span>
+              <span v-else-if="report.email.mtaSts.status === 'absent'" class="muted">Absent</span>
+              <span v-else class="subtle">Non vérifiable</span>
+              <div class="subtle small">chiffrement des e-mails reçus</div>
             </dd>
           </div>
         </template>

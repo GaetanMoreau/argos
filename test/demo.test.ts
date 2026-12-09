@@ -74,6 +74,7 @@ describe('base de démonstration', () => {
     expect(ids).toContain('EXPOSED-SOURCEMAP');
     expect(ids).toContain('EOL-react-17');
     expect(ids).toContain('DNS-DKIM-MISSING');
+    expect(ids).toEqual(expect.arrayContaining(['DNS-CAA-MISMATCH', 'DNS-MTA-STS-BROKEN']));
   });
 
   it('WordPress : écart possible entre la version en ligne et la copie locale, lu par le vrai code', async () => {

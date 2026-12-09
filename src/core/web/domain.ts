@@ -1,11 +1,14 @@
 import { promises as dns } from 'node:dns';
 import type { Db } from '../db/index.ts';
 import { getJson, type Fetch } from '../http.ts';
+import type { MtaStsInfo } from './dns-policies.ts';
 
 export interface DomainInfo {
   domain: string;
   expiresAt: string | null;
   registrar: string | null;
+  /** DNSSEC activé au registre (champ RDAP `secureDNS`) ; `null` si le registre ne l'indique pas. */
+  dnssec?: boolean | null;
   error: string | null;
 }
 
@@ -16,6 +19,8 @@ export interface EmailInfo {
   dmarc: { record: string; policy: string | null } | null;
   /** Sélecteurs DKIM trouvés parmi les plus courants (le vrai sélecteur peut être ailleurs). */
   dkim: string[];
+  /** Politique MTA-STS (domaine qui reçoit des e-mails seulement). */
+  mtaSts?: MtaStsInfo;
   /** Sélecteur indiqué pour le site, et s'il publie bien une clé (absent si aucun n'est indiqué). */
   selector?: { name: string; found: boolean };
   error: string | null;
@@ -88,6 +93,7 @@ export async function checkDomain(db: Db, fetcher: Fetch, hostname: string): Pro
         domain,
         expiresAt: data.events?.find((e: any) => e.eventAction === 'expiration')?.eventDate ?? null,
         registrar: vcardName(data.entities?.find((e: any) => e.roles?.includes('registrar'))),
+        dnssec: typeof data.secureDNS?.delegationSigned === 'boolean' ? data.secureDNS.delegationSigned : null,
         error: null,
       };
     }

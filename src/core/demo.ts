@@ -69,6 +69,9 @@ interface DemoWeb {
   exposed?: Record<string, string>;
   domainDays: number;
   registrar?: string;
+  dnssec?: boolean;
+  /** Autorités autorisées par l'enregistrement CAA ; absent = pas de CAA. */
+  caa?: string[];
   email: EmailInfo;
 }
 
@@ -469,7 +472,13 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             '/assets/index-4f2a9c.js.map': '{"version":3,"file":"index-4f2a9c.js","sources":["../../src/main.tsx","../../src/Reservation.tsx"],"mappings":"AAAA"}',
           },
           domainDays: 220,
-          email: { ...MAIL_OK, dkim: ['default'], selector: { name: 'resa2025', found: false } },
+          caa: ['sectigo.com'],
+          email: {
+            ...MAIL_OK,
+            dkim: ['default'],
+            selector: { name: 'resa2025', found: false },
+            mtaSts: { status: 'broken', problem: 'Serveur de messagerie non couvert par la politique : mx2.mail.example' },
+          },
         },
         perf: { performance: 86, accessibility: 95, bestPractices: 100, seo: 92 },
       },
@@ -514,7 +523,9 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
           certDays: 75,
           issuer: "Let's Encrypt",
           domainDays: 500,
-          email: { ...MAIL_OK, dkim: ['nord2025', 'default'], selector: { name: 'nord2025', found: true } },
+          dnssec: true,
+          caa: ['letsencrypt.org'],
+          email: { ...MAIL_OK, dkim: ['nord2025', 'default'], selector: { name: 'nord2025', found: true }, mtaSts: { status: 'ok', mode: 'enforce' } },
         },
         perf: { performance: 94, accessibility: 98, bestPractices: 100, seo: 100 },
       },
@@ -594,6 +605,7 @@ async function demoReport(site: DemoSite, now: number): Promise<HttpReport> {
     domain: host.split('.').slice(-2).join('.'),
     expiresAt: new Date(now + web.domainDays * DAY).toISOString(),
     registrar: web.registrar ?? 'Registraire fictif',
+    dnssec: web.dnssec ?? false,
     error: null,
   };
   return {
@@ -609,6 +621,7 @@ async function demoReport(site: DemoSite, now: number): Promise<HttpReport> {
         )
       : undefined,
     domain,
+    caa: { domain: web.caa ? domain.domain : null, issue: web.caa ?? null, error: null },
     email: web.email,
   };
 }

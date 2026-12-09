@@ -158,11 +158,18 @@ describe('checkDomain', () => {
   it('du nom le plus long au plus court : sous-domaine inconnu, puis domaine ; bbc.co.uk avant co.uk', async () => {
     const db = openDb(':memory:');
     expect(await checkDomain(db, registry({ 'site.fr': record('2027-02-06T00:00:00Z') }), 'blog.site.fr')).toEqual({
-      domain: 'site.fr', expiresAt: '2027-02-06T00:00:00Z', registrar: 'OVH', error: null,
+      domain: 'site.fr', expiresAt: '2027-02-06T00:00:00Z', registrar: 'OVH', dnssec: null, error: null,
     });
     const uk = await checkDomain(openDb(':memory:'), registry({ 'bbc.co.uk': record('2034-12-13T00:00:00Z'), 'co.uk': record('2099-01-01T00:00:00Z') }), 'www.bbc.co.uk');
     expect(uk.domain).toBe('bbc.co.uk');
     expect((await checkDomain(openDb(':memory:'), registry({}), 'absent.fr')).error).toBe('Domaine inconnu du registre');
+  });
+
+  it('DNSSEC lu dans la réponse du registre ; non indiqué = inconnu, pas « désactivé »', async () => {
+    const signed = (delegationSigned: boolean) => ({ ...record('2027-02-06T00:00:00Z'), secureDNS: { delegationSigned } });
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': signed(true) }), 'a.fr')).dnssec).toBe(true);
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': signed(false) }), 'a.fr')).dnssec).toBe(false);
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': record('2027-02-06T00:00:00Z') }), 'a.fr')).dnssec).toBeNull();
   });
 });
 

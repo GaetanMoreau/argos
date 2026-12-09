@@ -10,6 +10,7 @@ import { markDirect, withLatestVersions } from './updates.ts';
 import { runHttpCheck, type HttpReport } from './web/check.ts';
 import { checkDomain, checkEmail } from './web/domain.ts';
 import { checkExposures } from './web/exposure.ts';
+import { checkCaa, checkMtaSts } from './web/dns-policies.ts';
 import { checkWpPluginVersions } from './web/wp-versions.ts';
 import { WEB_CHECKS, webMatches } from './web/findings.ts';
 import type { Fetch } from './http.ts';
@@ -46,7 +47,7 @@ interface ScanDeps {
     report: HttpReport,
     stack: string[],
     components: Component[],
-  ) => Promise<Pick<HttpReport, 'exposures' | 'domain' | 'email' | 'wpPlugins'>>;
+  ) => Promise<Pick<HttpReport, 'exposures' | 'domain' | 'email' | 'wpPlugins' | 'caa'>>;
 }
 
 /**
@@ -64,12 +65,15 @@ async function runOnlineChecks(
   const base = report.finalUrl ?? report.url;
   const plugins = components.filter((c) => c.ecosystem === 'wp-plugin').map((c) => ({ slug: c.name, version: c.version }));
   const domain = await checkDomain(db, fetcher, new URL(base).hostname);
-  const [exposures, email, wpPlugins] = await Promise.all([
+  const [exposures, email, wpPlugins, caa] = await Promise.all([
     report.error ? undefined : checkExposures(base, stack, fetcher, report.scripts),
-    checkEmail(domain.domain, undefined, dkimSelector),
+    checkEmail(domain.domain, undefined, dkimSelector).then(async (e) =>
+      e.mx && !e.error ? { ...e, mtaSts: await checkMtaSts(domain.domain, fetcher) } : e,
+    ),
     report.error || !stack.includes('wordpress') || !plugins.length ? undefined : checkWpPluginVersions(base, plugins, fetcher),
+    checkCaa(new URL(base).hostname, domain.domain),
   ]);
-  return { exposures, domain, email, wpPlugins };
+  return { exposures, domain, email, wpPlugins, caa };
 }
 
 async function inventory(site: Site): Promise<{ stack: string[]; framework: string | null; components: Component[] }> {
@@ -131,6 +135,8 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
           ...(!report.exposures ? WEB_CHECKS.exposures : []),
           ...(report.domain?.error ? WEB_CHECKS.domain : []),
           ...(report.email?.error || report.domain?.error === 'Domaine inconnu du registre' ? WEB_CHECKS.email : []),
+          ...(!report.caa || report.caa.error || !report.cert ? WEB_CHECKS.caa : []),
+          ...(report.email?.mtaSts?.status === 'unknown' ? WEB_CHECKS.mtaSts : []),
         ]
       : [];
 
