@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Plus } from 'lucide-vue-next';
+import { Loader2, Plus, RefreshCw } from 'lucide-vue-next';
 
 const { data, status, error, refresh } = await useFetch('/api/overview');
 
@@ -19,6 +19,12 @@ onBeforeUnmount(() => clearInterval(perfPoll));
 useHead({ title: 'Sites · Argos' });
 
 const adding = ref(false);
+const { running, run } = useScan();
+const demo = Boolean(useRuntimeConfig().public.demo);
+
+// Un client choisi dans la barre latérale (?client=) restreint la liste à ses sites.
+const route = useRoute();
+const clientFilter = computed(() => data.value?.clients.find((c) => c.id === Number(route.query.client)) ?? null);
 
 /** Failles à traiter : celles sans correctif publié et les dépendances de dev n'en font pas partie. */
 const toHandle = (c: { urgent: number; action: number; info: number }) => c.urgent + c.action + c.info;
@@ -35,6 +41,7 @@ const matches = (s: SiteRow) =>
 
 const clients = computed(() =>
   (data.value?.clients ?? [])
+    .filter((c) => !clientFilter.value || c.id === clientFilter.value.id)
     .map((c) => ({ ...c, sites: c.sites.filter(matches) }))
     .filter((c) => c.sites.length),
 );
@@ -71,11 +78,26 @@ const stats = computed(() => {
         {{ plural(data.totals.sites, 'site', 'sites') }} chez {{ plural(data.totals.clients, 'client', 'clients') }}
         <template v-if="data.totals.lastScanAt"> · dernier scan {{ fromNow(data.totals.lastScanAt) }}</template>
       </p>
-      <button v-if="data.totals.sites && !adding" class="btn add" @click="adding = true">
-        <Plus :size="14" aria-hidden="true" />
-        Ajouter un site
-      </button>
+      <div v-if="data.totals.sites" class="actions">
+        <button v-if="!adding" class="btn" @click="adding = true">
+          <Plus :size="14" aria-hidden="true" />
+          Ajouter un site
+        </button>
+        <button
+          class="btn btn-primary"
+          :disabled="running || demo"
+          :title="demo ? 'Démonstration : lecture seule' : undefined"
+          @click="run()"
+        >
+          <RefreshCw :size="14" :class="{ spin: running }" aria-hidden="true" />
+          {{ running ? 'Scan en cours…' : 'Tout scanner' }}
+        </button>
+      </div>
     </div>
+    <p v-if="clientFilter" class="client-filter muted">
+      Sites de <strong class="client-name">{{ clientFilter.name }}</strong> ·
+      <NuxtLink to="/" class="link">voir tous les clients</NuxtLink>
+    </p>
 
     <AddSiteForm v-if="adding" @close="adding = false" />
 
@@ -223,9 +245,18 @@ const stats = computed(() => {
   gap: 16px;
   flex-wrap: wrap;
 }
-.head .add {
+.actions {
+  display: flex;
+  gap: 10px;
   align-self: center;
   margin-left: auto;
+}
+.client-filter {
+  margin-top: 8px;
+}
+.client-name {
+  color: var(--text);
+  font-weight: 600;
 }
 .stats {
   display: grid;

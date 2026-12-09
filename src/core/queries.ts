@@ -8,13 +8,8 @@ import { updateLag } from './version.ts';
 import { lastPageSpeedScores, latestPageSpeed, type PageSpeedResult } from './pagespeed.ts';
 import type { FixPath } from './lockfiles/fix-path.ts';
 import { classifyFinding, type Priority } from './priority.ts';
+import { worstStatus, type SiteStatus } from './site-status.ts';
 import type { HttpReport } from './web/check.ts';
-
-/**
- * critical : au moins une faille `urgent` · warning : au moins une `action` · ok : rien à faire (les failles `info`,
- * `waiting` et `dev` ne colorent pas le site) · unknown : jamais scanné ou en erreur. Voir `classifyFinding`.
- */
-type SiteStatus = 'critical' | 'warning' | 'ok' | 'unknown';
 
 /** Failles ouvertes d'un site. Les compteurs par sévérité, KEV et fin de support ne portent que sur les failles à traiter. */
 interface SeverityCounts extends Record<Priority, number> {
@@ -205,7 +200,10 @@ export function overview(db: Db) {
   return {
     totals,
     clients: clientRows
-      .map((c) => ({ id: c.id, name: c.name, sites: siteRows.filter((s) => s.clientId === c.id) }))
+      .map((c) => {
+        const clientSites = siteRows.filter((s) => s.clientId === c.id);
+        return { id: c.id, name: c.name, status: worstStatus(clientSites.map((s) => s.status)), sites: clientSites };
+      })
       .filter((c) => c.sites.length),
   };
 }

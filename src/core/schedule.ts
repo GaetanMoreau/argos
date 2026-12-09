@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { dataDir, dbPath, root } from './db/index.ts';
@@ -68,4 +68,18 @@ export async function isLoaded(): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+/** Heure du scan (« 09:00 ») écrite dans l'agent par `buildPlist`, ou null si elle est illisible. */
+export function scheduledTime(plist: string): string | null {
+  const read = (key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<integer>(\\d+)</integer>`))?.[1];
+  const hour = read('Hour');
+  const minute = read('Minute');
+  return hour && minute ? `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}` : null;
+}
+
+/** Scan quotidien : actif seulement si launchd a chargé l'agent, avec son heure. */
+export async function scheduleStatus(): Promise<{ active: boolean; at: string | null }> {
+  if (!existsSync(plistPath) || !(await isLoaded())) return { active: false, at: null };
+  return { active: true, at: scheduledTime(readFileSync(plistPath, 'utf8')) };
 }

@@ -29,8 +29,9 @@
   --ok: #2f8f57;
   --unknown: #8a8f99;
 
-  /* Panneaux, champs, puis boutons, onglets et étiquettes en pilule. */
+  /* Panneaux, encarts et notifications, champs, puis boutons, onglets et étiquettes en pilule. */
   --radius: 16px;
+  --radius-md: 12px;
   --radius-sm: 10px;
   --radius-pill: 999px;
 
@@ -118,13 +119,6 @@ code,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-.container {
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 24px;
 }
 
 .nowrap {
@@ -423,12 +417,11 @@ code,
   }
 }
 
-/* Impression (rapport client) : feuille blanche, sans la barre de l'application ni les commandes. */
+/* Impression (rapport client) : feuille blanche, sans la barre latérale ni les commandes. */
 @media print {
   body {
     background: var(--sheet);
   }
-  .topbar,
   .no-print {
     display: none !important;
   }
@@ -451,9 +444,6 @@ code,
 }
 
 @media (max-width: 720px) {
-  .container {
-    padding: 0 16px;
-  }
   .hide-sm {
     display: none;
   }

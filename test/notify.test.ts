@@ -3,7 +3,7 @@ import { openDb } from '../src/core/db/index.ts';
 import { vulnerabilities } from '../src/core/db/schema.ts';
 import { buildReport } from '../src/core/notify.ts';
 import type { ScanResult } from '../src/core/scan.ts';
-import { buildPlist } from '../src/core/schedule.ts';
+import { buildPlist, scheduledTime } from '../src/core/schedule.ts';
 
 describe('buildReport', () => {
   const db = openDb(':memory:');
@@ -69,5 +69,11 @@ describe('buildPlist', () => {
     const plist = buildPlist(7, 30);
     expect(plist).toContain('<string>scan</string>\n    <string>--notify</string>');
     expect(plist).toMatch(/<key>Hour<\/key>\s*<integer>7<\/integer>\s*<key>Minute<\/key>\s*<integer>30<\/integer>/);
+  });
+
+  it('l’heure se relit dans l’agent installé', () => {
+    expect(scheduledTime(buildPlist(7, 5))).toBe('07:05');
+    expect(scheduledTime(buildPlist(21, 30))).toBe('21:30');
+    expect(scheduledTime('<plist></plist>')).toBeNull();
   });
 });
