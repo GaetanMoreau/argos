@@ -23,7 +23,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 
 **Failles et fins de support**
 - Croise chaque version installée avec [OSV](https://osv.dev) (npm, Packagist) et [WPVulnerability](https://www.wpvulnerability.net) (cœur, plugins et thèmes WordPress).
-- Signale les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, Laravel, Symfony, Craft CMS, Statamic, Drupal, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
+- Signale les paquets malveillants (à supprimer immédiatement, même en dépendance de dev) et les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, Laravel, Symfony, Craft CMS, Statamic, Drupal, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
 - Pour chaque faille : sévérité, version corrigée, lien vers l'avis de sécurité. Une faille peut être ignorée avec une justification.
 
 **Site en ligne**
@@ -115,7 +115,7 @@ Thème clair ou sombre, utilisable sur mobile.
 argos schedule install --at 09:00
 ```
 
-Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Le détail est écrit dans `data/logs/scan.log`.
+Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (paquet malveillant, faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Le détail est écrit dans `data/logs/scan.log`.
 
 Le chemin de Node est figé dans l'agent : relancez `argos schedule install` après avoir changé de version de Node.
 

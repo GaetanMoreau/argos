@@ -2,7 +2,7 @@ import { inArray } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { vulnerabilities } from './db/schema.ts';
 import { appleScriptString, exec } from './macos.ts';
-import { classifyFinding } from './priority.ts';
+import { classifyFinding, isMalicious } from './priority.ts';
 import type { ScanResult } from './scan.ts';
 
 interface Message {
@@ -37,10 +37,10 @@ export function buildReport(db: Db, results: ScanResult[]): Report {
   const lines = events
     .map(({ site, f, fixAvailable }) => {
       const v = vulns.get(f.vulnerabilityId)!;
-      const priority = classifyFinding({ ...f, vulnId: v.id, source: v.source, severity: v.severity, isKev: v.isKev });
+      const priority = classifyFinding({ ...f, vulnId: v.id, aliases: v.aliases, source: v.source, severity: v.severity, isKev: v.isKev });
       const urgent = priority === 'urgent';
       const state = fixAvailable ? ', correctif disponible' : priority === 'waiting' ? ', sans correctif' : '';
-      const tag = v.isKev ? 'EXPLOITÉE' : `${v.severity}${state}`;
+      const tag = isMalicious(v.id, v.aliases) ? 'MALVEILLANT' : v.isKev ? 'EXPLOITÉE' : `${v.severity}${state}`;
       const fix = f.fixedIn ? ` → ${f.fixedIn}` : '';
       return {
         urgent,

@@ -14,6 +14,7 @@ describe('buildReport', () => {
       { id: 'KEV', source: 'osv', severity: 'medium', summary: 'Exploitée', isKev: true },
       { id: 'DEV', source: 'osv', severity: 'critical', summary: 'Outil de build' },
       { id: 'NOFIX', source: 'osv', severity: 'critical', summary: 'Sans correctif' },
+      { id: 'MAL-2025-1', source: 'osv', severity: 'critical', summary: 'Paquet malveillant : à supprimer immédiatement' },
     ])
     .run();
 
@@ -51,6 +52,11 @@ describe('buildReport', () => {
     expect(report.urgent?.body).toBe('[critical, correctif disponible] site-a · a@1.0 → 2.0\n   Sans correctif');
     expect(report.digest?.short).toBe('Correctif disponible pour : b (site-a)');
     expect(report.digest?.body).toBe('[medium, correctif disponible] site-a · b@1.0 → 1.1\n   XSS');
+  });
+
+  it('paquet malveillant : urgent même sans correctif ni en dev, étiqueté comme tel', () => {
+    const report = buildReport(db, [result('site-a', [finding('MAL-2025-1', 'evil', true, null)])]);
+    expect(report.urgent?.body).toBe('[MALVEILLANT] site-a · evil@1.0\n   Paquet malveillant : à supprimer immédiatement');
   });
 
   it('rien à signaler → aucun message', () => {

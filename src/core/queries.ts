@@ -58,6 +58,7 @@ function openCounts(db: Db, siteIds?: number[]) {
       siteId: findings.siteId,
       ecosystem: findings.ecosystem,
       vulnId: vulnerabilities.id,
+      aliases: vulnerabilities.aliases,
       source: vulnerabilities.source,
       severity: vulnerabilities.severity,
       isDev: findings.isDev,

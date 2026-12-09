@@ -2,7 +2,7 @@ import type { Severity } from './types.ts';
 
 /**
  * Ce qu'un finding ouvert demande de faire :
- * - `urgent` : à traiter vite (site en rouge) ;
+ * - `urgent` : à traiter vite (site en rouge), dont tout paquet malveillant ;
  * - `action` : à planifier (site en orange) ;
  * - `info` : à faire à l'occasion, ne colore pas le site ;
  * - `waiting` : aucun correctif publié, rien à faire pour l'instant (surveillé) ;
@@ -22,6 +22,8 @@ export interface ClassifiableFinding {
   isKev: boolean;
   isDev: boolean;
   fixedIn: string | null;
+  /** Alias de la faille, séparés par des virgules (tels que stockés). */
+  aliases?: string | null;
 }
 
 /** Fins de support, cœur WordPress non sûr, plugin fermé : se traitent sans attendre de version corrigée. */
@@ -33,7 +35,17 @@ export function isPseudoVuln(vulnId: string): boolean {
   return PSEUDO.test(vulnId);
 }
 
+/**
+ * Paquet malveillant (base OSV/OpenSSF, identifiants `MAL-`) : ce n'est pas une faille à corriger mais du code hostile,
+ * déjà exécuté à l'installation. Il n'y a pas de version corrigée à attendre, et une dépendance de dev est aussi grave.
+ */
+export function isMalicious(vulnId: string, aliases?: string | string[] | null): boolean {
+  const list = Array.isArray(aliases) ? aliases : (aliases ?? '').split(',');
+  return [vulnId, ...list].some((id) => id.trim().startsWith('MAL-'));
+}
+
 export function classifyFinding(f: ClassifiableFinding): Priority {
+  if (isMalicious(f.vulnId, f.aliases)) return 'urgent';
   if (f.isDev) return 'dev';
   // Exploitée activement : il faut le savoir, et envisager un contournement même sans correctif.
   if (f.isKev) return 'urgent';

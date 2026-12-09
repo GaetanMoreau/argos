@@ -13,6 +13,14 @@ const dep = (over: Partial<ClassifiableFinding> = {}): ClassifiableFinding => ({
 });
 
 describe('classifyFinding', () => {
+  it('urgent : paquet malveillant (MAL-), même sans correctif, même en dépendance de dev', () => {
+    expect(classifyFinding(dep({ vulnId: 'MAL-2025-1234', fixedIn: null, severity: 'unknown' }))).toBe('urgent');
+    expect(classifyFinding(dep({ vulnId: 'MAL-2025-1234', fixedIn: null, isDev: true }))).toBe('urgent');
+    // Identifiant GHSA, alias MAL- : même traitement.
+    expect(classifyFinding(dep({ vulnId: 'GHSA-xxxx', aliases: 'CVE-2025-1,MAL-2025-99', fixedIn: null }))).toBe('urgent');
+    expect(classifyFinding(dep({ vulnId: 'GHSA-xxxx', aliases: 'CVE-2025-1', fixedIn: null }))).toBe('waiting');
+  });
+
   it('urgent : critique ou haute avec un correctif', () => {
     expect(classifyFinding(dep({ severity: 'critical' }))).toBe('urgent');
     expect(classifyFinding(dep({ severity: 'high' }))).toBe('urgent');
