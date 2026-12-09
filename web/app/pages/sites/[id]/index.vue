@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, ChevronRight, FileJson, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { Loader2, RefreshCw, Search } from 'lucide-vue-next';
 import { updateLag } from '../../../../../src/core/version.ts';
 import { versionGaps } from '../../../../../src/core/web/wp-version-gaps.ts';
 
@@ -7,6 +7,7 @@ const route = useRoute();
 const id = computed(() => Number(route.params.id));
 const { data, error, refresh } = await useFetch(() => `/api/sites/${id.value}`);
 const { running, run } = useScan();
+const demo = Boolean(useRuntimeConfig().public.demo);
 
 // PageSpeed tourne en arrière-plan côté serveur : tant qu'il est en cours, on interroge son état toutes les 3 s.
 const perfRunning = computed(() => data.value?.pagespeed?.status === 'running');
@@ -33,6 +34,16 @@ const tab = computed<Tab>(() =>
 );
 const setTab = (t: Tab) => navigateTo({ query: t === 'todo' ? {} : { tab: t } }, { replace: true });
 
+/** La techno détectée, avec la version de la copie locale quand Argos la connaît (« WordPress 6.8.2 »). */
+const stackTags = computed(() =>
+  data.value
+    ? stackLabels(data.value.site.stack, data.value.site.framework).map((label) =>
+        [label, data.value!.localVersions[label.toLowerCase()]].filter(Boolean).join(' '),
+      )
+    : [],
+);
+const lastScan = computed(() => data.value?.scans[0]);
+
 const showDev = ref(false);
 const open = computed(
   () => data.value?.findings.filter((f) => f.status === 'open' && f.priority !== 'waiting' && (showDev.value || !f.isDev)) ?? [],
@@ -44,57 +55,78 @@ const devCount = computed(() => data.value?.findings.filter((f) => f.status === 
 const ignored = computed(() => data.value?.findings.filter((f) => f.status === 'ignored') ?? []);
 const fixed = computed(() => data.value?.findings.filter((f) => f.status === 'fixed') ?? []);
 
-const STATUS_SENTENCES = {
-  critical: 'Action urgente : une faille élevée ou critique avec un correctif disponible, ou une faille exploitée.',
-  warning: 'À surveiller : des failles moyennes à corriger, une fin de support ou un réglage à revoir.',
-  ok: 'Rien d’urgent : aucune faille à corriger dans l’immédiat sur les composants suivis.',
-  unknown: 'Pas encore scanné avec succès.',
-};
-
+// Composants : portée (directes ou toutes), recherche et un filtre rapide.
 const search = ref('');
-const ecosystem = ref('');
-const compShowDev = ref(true);
 const compScope = ref<'direct' | 'all'>('direct');
-const onlyUpdates = ref(false);
-const LAG_LABELS = { major: 'Majeure', minor: 'Mineure', patch: 'Correctif' } as const;
+const compFilter = ref<'updates' | 'untracked' | null>(null);
+const toggleFilter = (f: 'updates' | 'untracked') => (compFilter.value = compFilter.value === f ? null : f);
+const LAG_LABELS = { major: 'majeure', minor: 'mineure', patch: 'correctif' } as const;
+const LAG_RANK = { major: 3, minor: 2, patch: 1 } as const;
 /** Plugins dont la version annoncée en ligne (readme.txt) diffère de la copie locale : indication seulement. */
 const onlineVersions = computed(() => {
   const report = data.value?.http?.wpPlugins;
   return new Map(report ? versionGaps(report).map((p) => [p.slug, p.production]) : []);
 });
-const ONLINE_VERSION_HINT =
-  'Version déclarée dans le readme.txt public, qui peut être absent, modifié ou pas à jour : la version réellement installée peut différer.';
 
 const directComponents = computed(() => (data.value?.components ?? []).filter((c) => c.direct));
-const updates = computed(() => directComponents.value.filter((c) => updateLag(c.version, c.latest)));
-const majorUpdates = computed(() => updates.value.filter((c) => updateLag(c.version, c.latest) === 'major').length);
+const scoped = computed(() => (compScope.value === 'all' ? (data.value?.components ?? []) : directComponents.value));
+const updatesCount = computed(() => scoped.value.filter((c) => updateLag(c.version, c.latest)).length);
+const untrackedCount = computed(() => scoped.value.filter((c) => c.untracked).length);
+
+/** Failles ouvertes par composant ; les fins de support (`EOL-…`) sont comptées à part. */
 const openByComponent = computed(() => {
-  const counts = new Map<string, number>();
+  const byKey = new Map<string, { vulns: number; eol: 'past' | 'soon' | null }>();
   for (const f of data.value?.findings ?? []) {
     if (f.status !== 'open') continue;
     const key = `${f.ecosystem}|${f.component}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const entry = byKey.get(key) ?? { vulns: 0, eol: null };
+    if (f.vulnId.startsWith('EOL-SOON-')) entry.eol ??= 'soon';
+    else if (f.vulnId.startsWith('EOL-')) entry.eol = 'past';
+    else entry.vulns++;
+    byKey.set(key, entry);
   }
-  return counts;
-});
-const ecosystems = computed(() => [...new Set(data.value?.components.map((c) => c.ecosystem))]);
-const components = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  return (data.value?.components ?? []).filter(
-    (c) =>
-      (compScope.value === 'all' || c.direct) &&
-      (!onlyUpdates.value || updateLag(c.version, c.latest)) &&
-      (compShowDev.value || !c.isDev) &&
-      (!ecosystem.value || c.ecosystem === ecosystem.value) &&
-      (!q || c.name.toLowerCase().includes(q)),
-  );
+  return byKey;
 });
 
-function duration(start: string, end: string | null) {
-  if (!end) return '—';
-  const s = (Date.parse(end) - Date.parse(start)) / 1000;
-  return s < 60 ? `${s.toFixed(1)} s` : `${Math.round(s / 60)} min`;
+type Component = NonNullable<typeof data.value>['components'][number];
+/** État d'un composant, du plus grave au plus rassurant ; un composant non suivi passe avant « à jour ». */
+function componentState(c: Component) {
+  const found = openByComponent.value.get(`${c.ecosystem}|${c.name}`);
+  if (found?.vulns) return { rank: 0, tone: 'tag-critical', label: found.vulns > 1 ? `${found.vulns} failles` : 'Faille' };
+  if (found?.eol === 'past') return { rank: 1, tone: 'tag-warning', label: 'Fin de support' };
+  if (found?.eol === 'soon') return { rank: 1, tone: 'tag-warning', label: 'Fin de support proche' };
+  if (updateLag(c.version, c.latest)) return { rank: 2, tone: '', label: 'Mise à jour' };
+  if (c.untracked) return { rank: 3, tone: 'tag-unknown', label: 'Non suivi' };
+  if (c.latest) return { rank: 5, tone: 'tag-ok', label: 'À jour' };
+  return { rank: 4, tone: null, label: null };
 }
+
+/** Précision sous le nom : origine de la version de PHP, version annoncée en ligne, absence des bases de failles. */
+function componentNote(c: Component) {
+  if (c.ecosystem === 'runtime' && c.name === 'php') return phpOrigin.value.text;
+  const online = c.ecosystem === 'wp-plugin' ? onlineVersions.value.get(c.name) : undefined;
+  if (online) return `en ligne : ${online} ?`;
+  return c.untracked ? 'inconnu des bases de failles' : null;
+}
+
+const components = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return scoped.value
+    .filter(
+      (c) =>
+        (compFilter.value !== 'updates' || updateLag(c.version, c.latest)) &&
+        (compFilter.value !== 'untracked' || c.untracked) &&
+        (!q || c.name.toLowerCase().includes(q)),
+    )
+    .map((c) => ({ ...c, lag: updateLag(c.version, c.latest), state: componentState(c), note: componentNote(c) }))
+    .sort(
+      (a, b) =>
+        a.state.rank - b.state.rank ||
+        (b.lag ? LAG_RANK[b.lag] : 0) - (a.lag ? LAG_RANK[a.lag] : 0) ||
+        a.name.localeCompare(b.name),
+    );
+});
+const showsOnlineVersion = computed(() => components.value.some((c) => c.note?.startsWith('en ligne')));
 
 async function scanThis() {
   await run(id.value);
@@ -105,14 +137,14 @@ async function scanThis() {
 const showPhp = computed(() => Boolean(data.value?.php) || data.value?.site.stack.some((s) => s === 'kirby' || s === 'wordpress'));
 const phpOrigin = computed(() => {
   const php = data.value?.php;
-  if (!php) return { tone: 'subtle', text: 'Non annoncée par le serveur' };
+  if (!php) return { tone: 'subtle', text: 'PHP non annoncé par le serveur' };
   if (php.manual) {
     return php.source === 'manual' && php.version === php.manual
-      ? { tone: 'subtle', text: 'Saisie à la main' }
-      : { tone: 'subtle', text: 'Saisie, prise en compte au prochain scan' };
+      ? { tone: 'subtle', text: 'version saisie à la main' }
+      : { tone: 'subtle', text: 'version saisie, prise en compte au prochain scan' };
   }
-  if (php.source === 'production') return { tone: 'subtle', text: 'Annoncée par le serveur' };
-  return { tone: 'warning-text', text: 'Estimée d’après composer.json' };
+  if (php.source === 'production') return { tone: 'subtle', text: 'version lue sur le serveur en ligne' };
+  return { tone: 'warning-text', text: 'version estimée d’après composer.json' };
 });
 const editingPhp = ref(false);
 const phpInput = ref('');
@@ -166,28 +198,35 @@ async function removeSite() {
 <template>
   <div v-if="error" class="panel notice">
     <h2>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h2>
-    <NuxtLink to="/" class="link">Retour aux sites</NuxtLink>
+    <NuxtLink to="/" class="link">Retour au parc</NuxtLink>
   </div>
 
-  <template v-else-if="data">
-    <nav class="crumbs small muted" aria-label="Fil d’Ariane">
-      <NuxtLink to="/">Sites</NuxtLink>
-      <ChevronRight :size="13" aria-hidden="true" />
-      <span>{{ data.client.name }}</span>
+  <div v-else-if="data" class="site">
+    <nav class="crumbs" aria-label="Fil d’Ariane">
+      <NuxtLink to="/">Parc</NuxtLink>
+      <span aria-hidden="true">›</span>
+      <NuxtLink :to="{ path: '/', query: { client: data.client.id } }">{{ data.client.name }}</NuxtLink>
     </nav>
 
     <header class="site-head">
-      <div class="title">
-        <h1>{{ data.site.name }}</h1>
-        <span class="stack">
-          <span v-for="label in stackLabels(data.site.stack, data.site.framework)" :key="label" class="tag">{{ label }}</span>
-        </span>
+      <div class="head-main">
+        <div class="title">
+          <h1>{{ data.site.name }}</h1>
+          <span v-for="label in stackTags" :key="label" class="tag stack">{{ label }}</span>
+        </div>
+        <p class="indicators">
+          <SiteIndicators :indicators="data.site.indicators" :counts="data.indicatorCounts" />
+          <span v-if="data.counts.waiting && data.site.status !== 'unknown'" class="subtle">
+            {{ data.counts.waiting }} en attente de correctif
+          </span>
+          <NuxtLink v-if="perfRunning" :to="{ query: { tab: 'perf' } }" class="perf-running">
+            <Loader2 :size="13" class="spin" aria-hidden="true" />
+            Analyse PageSpeed en cours
+          </NuxtLink>
+        </p>
       </div>
       <div class="head-actions">
-        <NuxtLink :to="`/sites/${data.site.id}/rapport`" class="btn">
-          <FileText :size="14" aria-hidden="true" />
-          Rapport
-        </NuxtLink>
+        <NuxtLink :to="`/sites/${data.site.id}/rapport`" class="btn">Rapport client</NuxtLink>
         <a
           v-if="data.scans.some((s) => s.status === 'ok')"
           :href="`/api/sites/${data.site.id}/sbom`"
@@ -195,57 +234,42 @@ async function removeSite() {
           download
           title="Inventaire du dernier scan réussi, au format CycloneDX (JSON)"
         >
-          <FileJson :size="14" aria-hidden="true" />
           SBOM
         </a>
-        <button class="btn btn-ghost" :disabled="confirmingDelete" @click="askDelete">
-          <Trash2 :size="14" aria-hidden="true" />
-          Supprimer
-        </button>
-        <button class="btn" :disabled="running" @click="scanThis">
-          <RefreshCw :size="14" :class="{ spin: running }" aria-hidden="true" />
-          Scanner ce site
+        <button class="btn btn-ghost delete" :disabled="confirmingDelete" @click="askDelete">Supprimer…</button>
+        <button
+          class="btn"
+          :class="{ 'btn-primary': !demo }"
+          :disabled="running || demo"
+          :title="demo ? 'Démonstration : lecture seule' : undefined"
+          @click="scanThis"
+        >
+          <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
+          {{ running ? 'Scan en cours…' : demo ? 'Indisponible en démo' : 'Scanner ce site' }}
         </button>
       </div>
     </header>
 
     <div v-if="confirmingDelete" class="panel confirm" role="alertdialog" aria-labelledby="confirm-title">
-      <div>
-        <p id="confirm-title" class="confirm-title">Supprimer « {{ data.site.name }} » d’Argos ?</p>
-        <p class="muted small">
-          Son historique de scans, ses failles et son inventaire seront effacés. Les fichiers du projet ne sont pas
-          touchés : le site pourra être ajouté à nouveau.
-        </p>
-        <p v-if="deleteError" class="critical-text small" role="alert">{{ deleteError }}</p>
-      </div>
+      <h2 id="confirm-title">Supprimer « {{ data.site.name }} » ?</h2>
+      <p>
+        Ses scans, failles et inventaire seront effacés d’Argos. Le client {{ data.client.name }} et les fichiers du
+        projet sont conservés : le site pourra être ajouté à nouveau.
+      </p>
+      <p v-if="deleteError" class="critical-text small" role="alert">{{ deleteError }}</p>
       <div class="confirm-actions">
-        <button ref="cancelDeleteButton" class="btn btn-ghost" @click="confirmingDelete = false">Annuler</button>
+        <button ref="cancelDeleteButton" class="btn" @click="confirmingDelete = false">Annuler</button>
         <button class="btn btn-danger" :disabled="deleting" @click="removeSite">
           {{ deleting ? 'Suppression…' : 'Supprimer définitivement' }}
         </button>
       </div>
     </div>
-    <p class="status-line">
-      <StatusDot :status="data.site.status" />
-      <span>{{ STATUS_SENTENCES[data.site.status] }}</span>
-      <span v-if="data.counts.waiting && data.site.status !== 'unknown'" class="subtle small">
-        {{ data.counts.waiting }} en attente de correctif
-      </span>
-      <NuxtLink v-if="perfRunning" :to="{ query: { tab: 'perf' } }" class="perf-running small">
-        <Loader2 :size="13" class="spin" aria-hidden="true" />
-        Analyse PageSpeed en cours…
-      </NuxtLink>
-    </p>
 
-    <p v-if="data.site.status !== 'unknown'" class="indicators-line small">
-      <SiteIndicators :indicators="data.site.indicators" />
-    </p>
-
-    <div v-if="data.scans[0]?.status === 'error'" class="panel scan-failed" role="alert">
-      <AlertCircle :size="16" class="critical-text" aria-hidden="true" />
+    <div v-if="lastScan?.status === 'error'" class="panel scan-failed" role="alert">
+      <StatusDot status="critical" decorative />
       <div>
-        <p class="scan-failed-title">Le dernier scan a échoué ({{ formatDate(data.scans[0].at) }})</p>
-        <p class="small mono scan-failed-error">{{ data.scans[0].error || 'Erreur inconnue' }}</p>
+        <h2>Le dernier scan a échoué</h2>
+        <p class="scan-failed-error">{{ lastScan.error || 'Erreur inconnue' }}</p>
         <p v-if="data.scans.some((s) => s.status === 'ok')" class="small muted">
           Les informations ci-dessous viennent du dernier scan réussi.
         </p>
@@ -255,8 +279,8 @@ async function removeSite() {
     <dl class="panel facts">
       <div>
         <dt>URL</dt>
-        <dd>
-          <a v-if="data.site.url" :href="data.site.url" target="_blank" rel="noopener" class="link">
+        <dd class="cut">
+          <a v-if="data.site.url" :href="data.site.url" target="_blank" rel="noopener" class="url">
             {{ displayUrl(data.site.url) }}
           </a>
           <span v-else class="subtle">Non renseignée</span>
@@ -264,31 +288,22 @@ async function removeSite() {
       </div>
       <div>
         <dt>Dossier local</dt>
-        <dd class="mono path" :title="data.site.path">{{ shortPath(data.site.path) }}</dd>
+        <dd class="mono cut" :title="data.site.path">{{ shortPath(data.site.path) }}</dd>
       </div>
       <div>
         <dt>Hébergement</dt>
-        <dd>
-          <span v-if="data.site.hosting">{{ data.site.hosting }}</span>
-          <span v-else class="subtle">Non renseigné</span>
-        </dd>
-      </div>
-      <div>
-        <dt>Copie locale</dt>
-        <dd>
-          <span v-if="data.site.copyModifiedAt" :title="formatDate(data.site.copyModifiedAt)">
-            modifiée {{ fromNow(data.site.copyModifiedAt) }}
-          </span>
-          <span v-else class="subtle">Dossier introuvable</span>
-        </dd>
-      </div>
-      <div v-if="showPhp">
-        <dt>PHP en production</dt>
         <dd v-if="!editingPhp">
-          <span v-if="data.php?.version" class="mono">{{ data.php.manual ?? data.php.version }}</span>
-          <span v-else class="subtle">Inconnu</span>
-          <button class="inline-edit link small" @click="startPhpEdit">{{ data.php?.manual ? 'Modifier' : 'Corriger' }}</button>
-          <div class="small" :class="phpOrigin.tone">{{ phpOrigin.text }}</div>
+          <span v-if="data.site.hosting">{{ data.site.hosting }}</span>
+          <span v-else-if="!showPhp" class="subtle">Non renseigné</span>
+          <template v-if="showPhp">
+            <template v-if="data.site.hosting">, </template>
+            <span v-if="data.php?.version" :title="phpOrigin.text">PHP {{ data.php.manual ?? data.php.version }}</span>
+            <span v-else class="subtle">PHP inconnu</span>
+            <button class="inline-edit link small" @click="startPhpEdit">
+              {{ data.php?.manual ? 'Modifier' : 'Corriger' }}
+            </button>
+            <div v-if="data.php?.source !== 'production'" class="small" :class="phpOrigin.tone">{{ phpOrigin.text }}</div>
+          </template>
         </dd>
         <dd v-else>
           <form class="php-form" @submit.prevent="savePhp">
@@ -303,42 +318,57 @@ async function removeSite() {
             />
             <button class="btn btn-primary btn-sm" type="submit" :disabled="savingPhp">OK</button>
           </form>
-          <p class="small subtle">Vide = revenir à l’estimation.</p>
+          <p class="small subtle">Vide : revenir à l’estimation.</p>
           <p v-if="phpError" class="critical-text small" role="alert">{{ phpError }}</p>
+        </dd>
+      </div>
+      <div>
+        <dt>Copie locale</dt>
+        <dd>
+          <span v-if="data.site.copyModifiedAt" :title="formatDate(data.site.copyModifiedAt)">
+            modifiée {{ fromNow(data.site.copyModifiedAt) }}
+          </span>
+          <span v-else class="subtle">Dossier introuvable</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Dernier scan</dt>
+        <dd>
+          <span v-if="lastScan" :class="{ 'critical-text': lastScan.status === 'error' }">
+            {{ dayTime(lastScan.at) }}<template v-if="lastScan.status === 'error'">, en échec</template>
+          </span>
+          <span v-else class="subtle">Jamais</span>
         </dd>
       </div>
     </dl>
 
-    <div class="tabs" role="tablist">
-      <button role="tab" :aria-selected="tab === 'todo'" class="tab" @click="setTab('todo')">
-        À traiter <span class="count">{{ toHandle }}</span>
+    <div class="tabs" role="tablist" aria-label="Onglets du site">
+      <button role="tab" :aria-selected="tab === 'todo'" class="pill" @click="setTab('todo')">
+        À traiter <span class="pill-count">{{ toHandle }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'components'" class="tab" @click="setTab('components')">
-        Composants <span class="count">{{ directComponents.length }}</span>
+      <button role="tab" :aria-selected="tab === 'components'" class="pill" @click="setTab('components')">
+        Composants <span class="pill-count">{{ directComponents.length }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'http'" class="tab" @click="setTab('http')">
-        Sécurité en ligne <GradeTag v-if="data.http?.grade" :grade="data.http.grade" />
+      <button role="tab" :aria-selected="tab === 'http'" class="pill" @click="setTab('http')">
+        Sécurité en ligne
+        <span v-if="data.http?.grade" class="pill-count" :title="`Note des en-têtes de sécurité : ${data.http.grade}`">
+          {{ data.http.grade }}
+        </span>
       </button>
-      <button role="tab" :aria-selected="tab === 'perf'" class="tab" @click="setTab('perf')">
+      <button role="tab" :aria-selected="tab === 'perf'" class="pill" @click="setTab('perf')">
         Performance
-        <Loader2 v-if="perfRunning" :size="13" class="spin subtle" aria-label="Analyse en cours" />
-        <ScoreTag v-else-if="data.pagespeed?.result" :score="data.pagespeed.result.scores.performance" />
+        <Loader2 v-if="perfRunning" :size="13" class="spin" aria-label="Analyse en cours" />
+        <span v-else-if="data.pagespeed?.result" class="pill-count">{{ data.pagespeed.result.scores.performance }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'history'" class="tab" @click="setTab('history')">
-        Historique
-      </button>
+      <button role="tab" :aria-selected="tab === 'history'" class="pill" @click="setTab('history')">Historique</button>
     </div>
 
-    <section v-if="tab === 'todo'" role="tabpanel">
-      <div v-if="devCount" class="toolbar">
-        <label class="check small muted">
-          <input v-model="showDev" type="checkbox" />
-          Inclure les dépendances de dev ({{ devCount }})
-        </label>
-      </div>
-      <div v-if="open.length" class="panel">
-        <FindingList :findings="open" grouped @changed="refresh" />
-      </div>
+    <section v-if="tab === 'todo'" role="tabpanel" class="tab-panel">
+      <label v-if="devCount" class="check small muted">
+        <input v-model="showDev" type="checkbox" />
+        Inclure les dépendances de dev ({{ devCount }})
+      </label>
+      <FindingList v-if="open.length" :findings="open" grouped @changed="refresh" />
       <div v-else class="panel notice">
         <h2>Rien à traiter</h2>
         <p class="muted">
@@ -352,62 +382,68 @@ async function removeSite() {
         </p>
       </div>
 
-      <details v-if="waiting.length" class="more-block">
-        <summary>En attente de correctif ({{ waiting.length }})</summary>
-        <p class="small muted waiting-help">
-          Failles connues pour lesquelles aucune version corrigée n’est publiée : rien à faire pour l’instant. Argos les
-          surveille et vous préviendra dès qu’un correctif paraîtra.
-        </p>
-        <div class="panel"><FindingList :findings="waiting" grouped @changed="refresh" /></div>
-      </details>
-
-      <details v-if="ignored.length" class="more-block">
-        <summary>Ignorées ({{ ignored.length }})</summary>
-        <div class="panel"><FindingList :findings="ignored" grouped @changed="refresh" /></div>
-      </details>
-      <details v-if="fixed.length" class="more-block">
-        <summary>Corrigées ces 90 derniers jours ({{ fixed.length }})</summary>
-        <div class="panel"><FindingList :findings="fixed" grouped /></div>
-      </details>
+      <div v-if="waiting.length || ignored.length || fixed.length" class="more">
+        <details v-if="waiting.length">
+          <summary>En attente de correctif ({{ waiting.length }})</summary>
+          <p class="small muted waiting-help">
+            Failles connues pour lesquelles aucune version corrigée n’est publiée : rien à faire pour l’instant. Argos les
+            surveille et vous préviendra dès qu’un correctif paraîtra.
+          </p>
+          <FindingList :findings="waiting" grouped @changed="refresh" />
+        </details>
+        <details v-if="ignored.length">
+          <summary>Ignorées ({{ ignored.length }})</summary>
+          <FindingList :findings="ignored" grouped @changed="refresh" />
+        </details>
+        <details v-if="fixed.length">
+          <summary>Corrigées ces 90 derniers jours ({{ fixed.length }})</summary>
+          <FindingList :findings="fixed" grouped />
+        </details>
+      </div>
     </section>
 
-    <section v-else-if="tab === 'components'" role="tabpanel">
-      <p v-if="directComponents.length" class="small muted comp-summary">
-        {{ plural(directComponents.length, 'composant direct', 'composants directs') }} ·
-        <template v-if="updates.length">
-          {{ plural(updates.length, 'mise à jour disponible', 'mises à jour disponibles')
-          }}<template v-if="majorUpdates">, dont {{ plural(majorUpdates, 'majeure', 'majeures') }}</template>
-        </template>
-        <span v-else class="ok-text">tout est à jour</span>
-      </p>
+    <section v-else-if="tab === 'components'" role="tabpanel" class="tab-panel">
       <div class="toolbar">
         <div class="segmented" role="radiogroup" aria-label="Portée">
-          <button role="radio" :aria-checked="compScope === 'direct'" @click="compScope = 'direct'">Directes</button>
-          <button role="radio" :aria-checked="compScope === 'all'" @click="compScope = 'all'">Toutes</button>
+          <button role="radio" :aria-checked="compScope === 'direct'" @click="compScope = 'direct'">
+            Directes · {{ directComponents.length }}
+          </button>
+          <button role="radio" :aria-checked="compScope === 'all'" @click="compScope = 'all'">
+            Toutes · {{ data.components.length }}
+          </button>
         </div>
-        <input v-model="search" class="input search" type="search" placeholder="Rechercher un composant" />
-        <select v-model="ecosystem" class="select" aria-label="Type de composant">
-          <option value="">Tous les types</option>
-          <option v-for="e in ecosystems" :key="e" :value="e">{{ ECOSYSTEM_LABELS[e] ?? e }}</option>
-        </select>
-        <label class="check small muted">
-          <input v-model="compShowDev" type="checkbox" />
-          Dépendances de dev
+        <label class="searchbar">
+          <Search :size="16" aria-hidden="true" />
+          <input v-model="search" type="search" placeholder="Chercher un composant" aria-label="Chercher un composant" />
         </label>
-        <label class="check small muted">
-          <input v-model="onlyUpdates" type="checkbox" />
-          À mettre à jour
-        </label>
+        <button
+          v-if="updatesCount || compFilter === 'updates'"
+          class="pill"
+          :aria-pressed="compFilter === 'updates'"
+          @click="toggleFilter('updates')"
+        >
+          À mettre à jour · {{ updatesCount }}
+        </button>
+        <button
+          v-if="untrackedCount || compFilter === 'untracked'"
+          class="pill pill-dashed"
+          :aria-pressed="compFilter === 'untracked'"
+          title="Inconnus des bases de failles : ni sains ni vulnérables, à vérifier à la main"
+          @click="toggleFilter('untracked')"
+        >
+          Non suivis · {{ untrackedCount }}
+        </button>
       </div>
       <div class="panel table-wrap">
-        <table class="table">
+        <table class="table components">
           <thead>
             <tr>
               <th>Composant</th>
               <th>Type</th>
-              <th>Version</th>
-              <th>Dernière version</th>
-              <th class="num">Failles ouvertes</th>
+              <th>Installée</th>
+              <th>Dernière</th>
+              <th>Retard</th>
+              <th>État</th>
             </tr>
           </thead>
           <tbody>
@@ -415,54 +451,35 @@ async function removeSite() {
               <td>
                 <span class="comp-name">{{ c.name }}</span>
                 <span v-if="c.isDev" class="tag">dev</span>
-                <span
-                  v-if="c.untracked"
-                  class="tag tag-warning"
-                  title="Inconnu des bases de failles : ni sain ni vulnérable, à vérifier à la main"
-                >
-                  Non suivi
-                </span>
+                <div v-if="c.note" class="small subtle">{{ c.note }}</div>
               </td>
               <td class="muted">{{ ECOSYSTEM_LABELS[c.ecosystem] ?? c.ecosystem }}</td>
-              <td class="mono">
-                {{ c.version }}
-                <div
-                  v-if="c.ecosystem === 'wp-plugin' && onlineVersions.get(c.name)"
-                  class="subtle small online-version"
-                  :title="ONLINE_VERSION_HINT"
-                >
-                  en ligne : {{ onlineVersions.get(c.name) }} ?
-                </div>
+              <td class="mono">{{ c.version }}</td>
+              <td class="mono" :class="c.lag ? 'latest' : 'subtle'">
+                <span v-if="c.latest">{{ c.latest }}</span>
+                <span v-else-if="c.direct" title="Version introuvable sur npm, Packagist ou wordpress.org">inconnue</span>
               </td>
+              <td class="muted">{{ c.lag ? LAG_LABELS[c.lag] : '' }}</td>
               <td>
-                <span v-if="updateLag(c.version, c.latest)" class="latest">
-                  <span class="mono">{{ c.latest }}</span>
-                  <span class="tag" :class="{ 'tag-warning': updateLag(c.version, c.latest) === 'major' }">
-                    {{ LAG_LABELS[updateLag(c.version, c.latest)!] }}
-                  </span>
-                </span>
-                <span v-else-if="c.latest" class="ok-text small">à jour</span>
-                <span v-else-if="c.direct" class="subtle small" title="Version introuvable sur npm, Packagist ou wordpress.org">inconnue</span>
-              </td>
-              <td class="num">
-                <span v-if="openByComponent.get(`${c.ecosystem}|${c.name}`)" class="critical-text">
-                  {{ openByComponent.get(`${c.ecosystem}|${c.name}`) }}
-                </span>
-                <span v-else class="subtle">—</span>
+                <span v-if="c.state.label" class="tag" :class="c.state.tone">{{ c.state.label }}</span>
               </td>
             </tr>
             <tr v-if="!components.length">
-              <td colspan="5" class="muted empty-row">Aucun composant ne correspond.</td>
+              <td colspan="6" class="muted empty-row">Aucun composant ne correspond.</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p v-if="showsOnlineVersion" class="small muted foot">
+        « en ligne : … ? » : version annoncée par le readme.txt public de l’extension. C’est une indication, les failles
+        restent calculées sur la copie locale.
+      </p>
     </section>
 
-    <section v-else-if="tab === 'perf'" role="tabpanel">
+    <section v-else-if="tab === 'perf'" role="tabpanel" class="tab-panel">
       <PageSpeedPanel :site-id="data.site.id" :url="data.site.url" :view="data.pagespeed" @changed="refresh" />
     </section>
-    <section v-else-if="tab === 'http'" role="tabpanel">
+    <section v-else-if="tab === 'http'" role="tabpanel" class="tab-panel">
       <HttpSecurity
         :site-id="data.site.id"
         :url="data.site.url"
@@ -473,65 +490,172 @@ async function removeSite() {
       />
     </section>
 
-    <section v-else role="tabpanel">
+    <section v-else role="tabpanel" class="tab-panel">
       <div class="panel table-wrap">
-        <table class="table">
+        <table class="table history">
           <thead>
             <tr>
               <th>Date</th>
-              <th>Durée</th>
               <th>Résultat</th>
+              <th class="num">Nouveaux</th>
+              <th class="num">Corrigés</th>
+              <th>HTTP</th>
+              <th>Détail</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="s in data.scans" :key="s.id">
-              <td>{{ formatDate(s.at) }}</td>
-              <td class="muted">{{ duration(s.at, s.finishedAt) }}</td>
+              <td class="date">{{ formatDate(s.at, 'short') }}</td>
               <td>
-                <span v-if="s.status === 'ok'" class="tag tag-ok">Réussi</span>
-                <span v-else-if="s.status === 'running'" class="tag">En cours</span>
-                <template v-else>
-                  <span class="tag tag-critical">Erreur</span>
-                  <span class="small critical-text scan-error">{{ s.error }}</span>
-                </template>
+                <span class="result">
+                  <Loader2 v-if="s.status === 'running'" :size="13" class="spin" aria-hidden="true" />
+                  <StatusDot v-else :status="s.status === 'ok' ? 'ok' : 'critical'" decorative />
+                  <span v-if="s.status === 'ok'">Terminé</span>
+                  <span v-else-if="s.status === 'running'">En cours</span>
+                  <span v-else class="critical-text">Erreur</span>
+                </span>
               </td>
+              <td class="num">
+                <span v-if="s.opened == null" class="subtle">—</span>
+                <span v-else :class="s.opened ? 'critical-text strong' : 'subtle'">{{ s.opened }}</span>
+              </td>
+              <td class="num">
+                <span v-if="s.fixed == null" class="subtle">—</span>
+                <span v-else :class="s.fixed ? 'ok-text strong' : 'subtle'">{{ s.fixed }}</span>
+              </td>
+              <td>
+                <span v-if="s.httpGrade">{{ s.httpGrade }}</span>
+                <span v-else class="subtle">—</span>
+              </td>
+              <td class="detail">{{ s.error }}</td>
             </tr>
             <tr v-if="!data.scans.length">
-              <td colspan="3" class="muted empty-row">Ce site n’a jamais été scanné.</td>
+              <td colspan="6" class="muted empty-row">Ce site n’a jamais été scanné.</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p class="small muted foot">Un scan en erreur ne marque aucune faille comme corrigée.</p>
     </section>
-  </template>
+  </div>
 </template>
 
 <style scoped>
+.site {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
 .crumbs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 13px;
 }
 .crumbs a:hover {
   color: var(--text);
 }
 .site-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 16px;
-  margin-top: 10px;
+}
+.head-main {
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 .title {
   display: flex;
   align-items: center;
-  gap: 12px;
   flex-wrap: wrap;
-  min-width: 0;
+  gap: 10px;
 }
 .stack {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.indicators {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.perf-running {
   display: inline-flex;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.delete {
+  color: var(--critical);
+}
+.confirm,
+.scan-failed {
+  border-color: var(--critical);
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 24px;
+}
+.confirm p {
+  max-width: 72ch;
+  color: var(--text-2);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.scan-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 22px;
+}
+.scan-failed > .dot {
+  margin-top: 6px;
+}
+.scan-failed h2 {
+  font-size: 14px;
+}
+.scan-failed-error {
+  margin: 4px 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.facts {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.facts dd {
+  font-size: 14px;
+}
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.url {
+  color: var(--accent);
+}
+.url:hover {
+  text-decoration: underline;
 }
 .inline-edit {
   margin-left: 8px;
@@ -542,174 +666,78 @@ async function removeSite() {
 }
 .php-form .input {
   width: 90px;
-  height: 26px;
-}
-.head-actions {
-  display: flex;
-  gap: 8px;
-  flex: none;
-}
-.scan-failed {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  margin-top: 16px;
-  padding: 14px 18px;
-  border-color: var(--critical);
-}
-.scan-failed > svg {
-  flex: none;
-  margin-top: 2px;
-}
-.scan-failed-title {
-  font-weight: 600;
-}
-.scan-failed-error {
-  margin: 4px 0;
-  overflow-wrap: anywhere;
-}
-.confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-top: 16px;
-  padding: 16px 20px;
-  border-color: var(--critical);
-}
-.confirm-title {
-  font-weight: 600;
-}
-.confirm-actions {
-  display: flex;
-  gap: 8px;
-  flex: none;
-}
-.perf-running {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  color: var(--accent);
-}
-.status-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  color: var(--text-3);
-}
-.path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  height: 32px;
 }
 .tabs {
   display: flex;
-  gap: 20px;
-  margin-top: 32px;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tab {
-  flex: none;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: -1px;
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-3);
-  font: 500 14px/1 var(--font);
+}
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tab-panel > .check {
+  align-self: flex-start;
+}
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.more summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--text-2);
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease;
 }
-.tab:hover {
+.more summary:hover {
   color: var(--text);
 }
-.tab[aria-selected='true'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+.more details[open] summary {
+  margin-bottom: 8px;
 }
-.count {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  color: var(--text-3);
-  font-size: 12px;
-}
-section {
-  margin-top: 20px;
+.waiting-help {
+  max-width: 72ch;
+  margin-bottom: 10px;
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
 }
-.search {
-  width: 260px;
+.toolbar .searchbar {
+  flex: 1 1 260px;
 }
-.more-block {
-  margin-top: 20px;
-}
-.waiting-help {
-  margin: 0 0 10px;
-  max-width: 72ch;
-}
-.indicators-line {
-  margin-top: 8px;
-  color: var(--text-3);
-}
-.more-block summary {
-  margin-bottom: 10px;
-  color: var(--text-3);
-  font-weight: 500;
-  cursor: pointer;
-}
-.more-block summary:hover {
-  color: var(--text);
-}
-.comp-name {
+.components .comp-name {
   margin-right: 6px;
+  font-weight: 600;
+}
+.latest {
   font-weight: 500;
 }
 .empty-row {
   padding: 24px 16px;
   text-align: center;
 }
-@media (max-width: 720px) {
-  .site-head {
-    flex-wrap: wrap;
-  }
-  .confirm {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .confirm-actions {
-    justify-content: flex-end;
-  }
-  .search {
-    width: 100%;
-  }
+.foot {
+  margin-top: -4px;
 }
-.facts {
-  margin-top: 24px;
+.history .date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.comp-summary {
-  margin-bottom: 12px;
-}
-.latest {
+.result {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
-.scan-error {
-  margin-left: 8px;
+.strong {
+  font-weight: 700;
+}
+.detail {
+  color: var(--text-3);
 }
 </style>

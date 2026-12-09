@@ -357,6 +357,8 @@ export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false 
     },
     client: { id: client.id, name: client.name },
     counts,
+    /** Failles ouvertes par indicateur, pour détailler l'en-tête de la fiche. */
+    indicatorCounts: { config: siteCounts.config, deps: siteCounts.deps },
     http: httpRow ? (JSON.parse(httpRow.report) as HttpReport) : null,
     pagespeed: pageSpeedView(latestPageSpeed(db, [id]).get(id)),
     /** PHP retenu au dernier scan et d'où il vient ; `manual` = valeur saisie (peut être plus récente que le scan). */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** `none` : rien de vérifié (ex. configuration d'un site sans URL), à ne pas confondre avec « à jour ». */
-const props = defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' | 'none'; label?: string }>();
+/** `decorative` : l'état est déjà écrit à côté du point, il n'est pas répété aux lecteurs d'écran. */
+const props = defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' | 'none'; label?: string; decorative?: boolean }>();
 
 const LABELS = {
   critical: 'Action urgente',
@@ -13,7 +14,8 @@ const text = computed(() => props.label ?? LABELS[props.status]);
 </script>
 
 <template>
-  <span class="dot" :class="status" :title="text" role="img" :aria-label="text" />
+  <span v-if="decorative" class="dot" :class="status" aria-hidden="true" />
+  <span v-else class="dot" :class="status" :title="text" role="img" :aria-label="text" />
 </template>
 
 <style scoped>

@@ -471,9 +471,6 @@ const securityHeadersUrl = computed(() =>
     flex-direction: column;
   }
 }
-.facts {
-  margin: 0;
-}
 .show-sm {
   margin-top: 2px;
 }

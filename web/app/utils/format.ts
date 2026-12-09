@@ -1,3 +1,5 @@
+import { formatEpss } from '../../../src/core/vulns/epss-format.ts';
+
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],
@@ -28,9 +30,30 @@ export function formatDay(iso: string | null | undefined, style: 'medium' | 'lon
   return iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: style }) : '—';
 }
 
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+/** « 9 déc. 2026, 09:01 », ou « 09/12/2026 09:01 » en style court. */
+export function formatDate(iso: string, style: 'medium' | 'short' = 'medium'): string {
+  return new Date(iso).toLocaleString('fr-FR', { dateStyle: style, timeStyle: 'short' });
 }
+
+/** « aujourd’hui 09:01 », « hier 09:01 », sinon « 3 déc. 09:01 » (avec l'année si ce n'est pas l'année en cours). */
+export function dayTime(iso: string): string {
+  const date = new Date(iso);
+  const now = new Date();
+  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000);
+  if (days === 0) return `aujourd’hui ${time}`;
+  if (days === 1) return `hier ${time}`;
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return `${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' })} ${time}`;
+}
+
+/** Infobulle du score EPSS : probabilité d'exploitation et rang parmi les failles notées. */
+export function epssTitle(epss: number, percentile: number | null): string {
+  const rank = percentile == null ? '' : `, plus élevée que ${Math.floor(percentile * 100)} % des failles notées`;
+  return `Probabilité d’exploitation dans les 30 jours (EPSS, FIRST) : ${formatEpss(epss)}${rank}`;
+}
+
+export { formatEpss, isNotableEpss } from '../../../src/core/vulns/epss-format.ts';
 
 export { SEVERITY_LABELS, severityCount } from '../../../src/core/severity-format.ts';
 
@@ -39,10 +62,10 @@ export { STACK_LABELS, stackLabels } from '../../../src/core/frameworks.ts';
 export const ECOSYSTEM_LABELS: Record<string, string> = {
   npm: 'npm',
   packagist: 'Composer',
-  'wp-core': 'WordPress',
-  'wp-plugin': 'Plugin',
+  'wp-core': 'Cœur',
+  'wp-plugin': 'Extension',
   'wp-theme': 'Thème',
-  runtime: 'Runtime',
+  runtime: 'Serveur',
   web: 'Site en ligne',
 };
 

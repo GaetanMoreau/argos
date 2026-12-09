@@ -385,6 +385,51 @@ code,
   overflow-x: auto;
 }
 
+/* Onglets et filtres en pilule ; l'état actif (onglet choisi, filtre enclenché) passe en encre. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: 400 14px/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.pill[aria-selected='true'],
+.pill[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--sheet);
+  font-weight: 600;
+}
+/* Filtre sur ce qui n'est pas vérifié : même contour pointillé que l'état inconnu. */
+.pill-dashed {
+  border-style: dashed;
+  border-color: var(--unknown);
+}
+.pill-count {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+[aria-selected='true'] > .pill-count,
+[aria-pressed='true'] > .pill-count {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
 .segmented {
   display: inline-flex;
   gap: 4px;
@@ -415,6 +460,7 @@ code,
 /* Une colonne par case, quel que soit leur nombre (4 ou 5 sur la fiche site). */
 .facts {
   display: grid;
+  margin: 0;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
