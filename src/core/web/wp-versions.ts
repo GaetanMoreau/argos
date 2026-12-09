@@ -1,25 +1,14 @@
 import type { Fetch } from '../http.ts';
-import { compareVersions } from '../version.ts';
 import { readBody, USER_AGENT } from './check.ts';
+import type { PluginVersion, WpVersionsReport } from './wp-version-gaps.ts';
+
+export { versionGaps, type PluginVersion, type WpVersionsReport } from './wp-version-gaps.ts';
 
 /**
  * Versions des plugins WordPress telles que le site en ligne les annonce : champ « Stable tag » de leur readme.txt
  * public. C'est la version déclarée par l'auteur dans ce fichier, pas forcément celle réellement installée : le
  * résultat reste une indication, jamais une alerte.
  */
-
-export interface PluginVersion {
-  slug: string;
-  local: string;
-  production: string;
-}
-
-export interface WpVersionsReport {
-  /** Plugins interrogés. */
-  checked: number;
-  /** Ceux dont le readme.txt a pu être lu, avec un Stable tag exploitable. */
-  plugins: PluginVersion[];
-}
 
 const MAX_PLUGINS = 40;
 const DELAY = 300;
@@ -67,9 +56,4 @@ export async function checkWpPluginVersions(
     if (production) found.push({ slug, local: version, production });
   }
   return { checked: asked.length, plugins: found };
-}
-
-/** Plugins dont la version annoncée en ligne diffère de la copie locale. */
-export function versionGaps(report: WpVersionsReport): PluginVersion[] {
-  return report.plugins.filter((p) => compareVersions(p.local, p.production) !== 0);
 }

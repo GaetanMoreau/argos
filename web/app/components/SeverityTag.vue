@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEpss, isNotableEpss } from '../../../src/core/vulns/epss.ts';
+import { formatEpss, isNotableEpss } from '../../../src/core/vulns/epss-format.ts';
 
 const props = defineProps<{ severity: string; kev?: boolean; epss?: number | null; epssPercentile?: number | null }>();
 

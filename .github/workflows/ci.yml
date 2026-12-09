@@ -23,5 +23,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # L'interface (fichiers .vue) n'est couverte ni par tsc ni par les tests : la compiler attrape ses erreurs.
+      # Un module Node importé côté navigateur (code serveur embarqué par erreur) fait aussi échouer l'étape.
       - name: Compilation de l'interface
-        run: npx nuxt build web
+        run: |
+          npx nuxt build web 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "externalized for browser compatibility" build.log; then
+            echo "Code serveur importé côté navigateur :"
+            grep "externalized for browser compatibility" build.log
+            exit 1
+          fi

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AlertCircle, ChevronRight, FileJson, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { updateLag } from '../../../../../src/core/version.ts';
-import { versionGaps } from '../../../../../src/core/web/wp-versions.ts';
+import { versionGaps } from '../../../../../src/core/web/wp-version-gaps.ts';
 
 const route = useRoute();
 const id = computed(() => Number(route.params.id));

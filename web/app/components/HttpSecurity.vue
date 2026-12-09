@@ -2,7 +2,7 @@
 import { AlertTriangle, Check, ExternalLink, X } from 'lucide-vue-next';
 import type { HttpReport } from '../../../src/core/web/check.ts';
 import { caaAllows } from '../../../src/core/web/caa-authorities.ts';
-import { versionGaps } from '../../../src/core/web/wp-versions.ts';
+import { versionGaps } from '../../../src/core/web/wp-version-gaps.ts';
 
 const props = defineProps<{
   siteId: number;

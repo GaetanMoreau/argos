@@ -57,14 +57,4 @@ export function epssOf(cves: string[], scores: Map<string, Epss | null>): Epss |
   return known.reduce<Epss | null>((best, s) => (s && (!best || s.score > best.score) ? s : best), null);
 }
 
-/** Seuil à partir duquel une faille est considérée comme probablement exploitée (mise en avant à l'affichage). */
-export const EPSS_NOTABLE = 0.1;
-export const isNotableEpss = (score: number) => score >= EPSS_NOTABLE;
-
-/** « 42 % », « 3,5 % », « < 1 % » (un score infime n'est pas nul). */
-export function formatEpss(score: number): string {
-  const pct = score * 100;
-  if (pct < 1) return '< 1 %';
-  const value = pct >= 10 ? Math.round(pct).toString() : pct.toFixed(1).replace('.', ',').replace(/,0$/, '');
-  return `${value} %`;
-}
+export { EPSS_NOTABLE, formatEpss, isNotableEpss } from './epss-format.ts';

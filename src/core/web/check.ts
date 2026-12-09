@@ -4,7 +4,7 @@ import { analyzeResponse, type HeaderAnalysis } from './analyze.ts';
 import type { DomainInfo, EmailInfo } from './domain.ts';
 import { mainScripts, type Exposure } from './exposure.ts';
 import type { CaaInfo } from './dns-policies.ts';
-import type { WpVersionsReport } from './wp-versions.ts';
+import type { WpVersionsReport } from './wp-version-gaps.ts';
 
 interface CertInfo {
   validTo: string; // ISO
