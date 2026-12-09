@@ -133,6 +133,13 @@ const PROBES: Probe[] = [
   },
 ];
 
+/** Identifiants de toutes les vérifications d'exposition (finding `EXPOSED-<ID en majuscules>`). */
+export const EXPOSURE_IDS: string[] = [
+  ...PROBES.map((p) => p.id),
+  'sourcemap',
+  ...Object.keys(SECRET_TITLES).map((kind) => `secret-${kind}`),
+];
+
 /** Stacks dont le site public est une application JavaScript compilée. */
 const JS_STACKS = ['nuxt', 'javascript'];
 const MAX_SCRIPTS = 3;

@@ -31,8 +31,16 @@ const FRIENDLY_NAMES: Record<string, string> = {
 const friendly = (component: string) => FRIENDLY_NAMES[component] ?? component;
 const isUrgent = (f: Finding) => f.priority === 'urgent';
 
-/** `2026-11-20` → `20/11/2026` (date calendaire, sans décalage de fuseau). */
-const frDay = (iso: string) => new Date(iso.slice(0, 10)).toLocaleDateString('fr-FR', { timeZone: 'UTC' });
+/**
+ * `2026-11-20` → `20 nov. 2026`, la forme qu'emploie le reste du rapport (certificat, domaine). Date calendaire, sans
+ * décalage de fuseau.
+ */
+const frDay = (iso: string) => new Date(iso.slice(0, 10)).toLocaleDateString('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' });
+/** Date `31/12/2025` des libellés de fin de support → même forme que les autres dates du rapport. */
+const frDayFromSlashes = (d: string) => {
+  const m = d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? frDay(`${m[3]}-${m[2]}-${m[1]}`) : d;
+};
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}/.test(v);
 
 /** Avertissements DNS et e-mail, formulés comme l'action qui les règle. */
@@ -62,12 +70,39 @@ function siteAction(f: Finding, d: Detail): string {
   return `Renouveler ${what}${date ? ` avant le ${date}` : ' sans attendre'}`;
 }
 
-/** Fichier exposé : le titre (« Journal de débogage WordPress public : … ») sans son explication. */
-function blockAction(f: Finding): string {
-  const head = (f.summary ?? f.vulnId).split(' : ')[0];
+/** Fichier ou page exposé (`EXPOSED-<id>`) : ce qu'il faut faire, dans une phrase. */
+const EXPOSURE_ACTIONS: Record<string, string> = {
+  GIT: 'Bloquer l’accès public au dépôt Git du site (.git)',
+  ENV: 'Bloquer l’accès public au fichier .env et changer les mots de passe qu’il contient',
+  PHPINFO: 'Supprimer la page phpinfo() publique',
+  'SERVER-STATUS': 'Bloquer l’accès public à la page d’état d’Apache',
+  COMPOSER: 'Bloquer l’accès public au fichier composer.json',
+  'DS-STORE': 'Supprimer les fichiers .DS_Store publiés avec le site',
+  'WP-CONFIG-BACKUP': 'Supprimer la copie de wp-config.php et changer le mot de passe de la base de données',
+  'WP-DEBUG-LOG': 'Bloquer l’accès public au journal de débogage WordPress',
+  'WP-USERS': 'Masquer la liste publique des comptes WordPress',
+  'WP-XMLRPC': 'Désactiver xmlrpc.php s’il ne sert pas',
+  'WP-UPLOADS-LISTING': 'Désactiver le listage du dossier /wp-content/uploads/',
+  'WP-README': 'Bloquer l’accès public au fichier readme.html de WordPress',
+  'KIRBY-CONTENT': 'Bloquer l’accès direct au dossier content/ de Kirby',
+  'KIRBY-VERSION': 'Bloquer l’accès public au fichier kirby/composer.json',
+  SOURCEMAP: 'Ne plus publier les source maps du site',
+  'SECRET-PRIVATE-KEY': 'Remplacer la clé privée et la retirer du JavaScript public',
+  'SECRET-STRIPE': 'Révoquer la clé secrète Stripe et la retirer du JavaScript public',
+  'SECRET-AWS': 'Révoquer les identifiants AWS et les retirer du JavaScript public',
+  'SECRET-SUPABASE': 'Révoquer la clé service_role Supabase et la retirer du JavaScript public',
+};
+
+/** Action pour un fichier exposé ; à défaut de phrase dédiée, son titre sans l'explication qui suit le deux-points. */
+export function exposureAction(vulnId: string, summary: string | null): string {
+  const action = EXPOSURE_ACTIONS[vulnId.replace(/^EXPOSED-/, '')];
+  if (action) return action;
+  const head = (summary || vulnId).split(' : ')[0];
   const lower = /^\p{Lu}\p{Ll}/u.test(head) ? head[0].toLowerCase() + head.slice(1) : head;
-  return `Bloquer l’accès : ${lower}`;
+  return `Bloquer l’accès public (${lower})`;
 }
+
+const blockAction = (f: Finding) => exposureAction(f.vulnId, f.summary);
 
 /** Fin de support, cœur WordPress : la mise à jour à faire et son échéance. */
 function lifecycleAction(f: Finding): string {
@@ -76,9 +111,9 @@ function lifecycleAction(f: Finding): string {
   if (f.vulnId === 'WP-CORE-INSECURE') return 'Mettre à jour WordPress dès que possible : version jugée non sûre par wordpress.org';
   if (f.vulnId === 'WP-CORE-OUTDATED') return `Mettre à jour WordPress${target}`;
   const soon = summary.match(/^(.*) : fin de support le (\S+)$/);
-  if (soon) return `Mettre à jour ${soon[1]}${target} avant le ${soon[2]}, date de sa fin de support`;
+  if (soon) return `Mettre à jour ${soon[1]}${target} avant le ${frDayFromSlashes(soon[2])}, date de sa fin de support`;
   const ended = summary.match(/^(.*) n'est plus maintenu depuis le (\S+)$/);
-  if (ended) return `Mettre à jour ${ended[1]}${target || ' vers une version maintenue'} : plus de correctif de sécurité depuis le ${ended[2]}`;
+  if (ended) return `Mettre à jour ${ended[1]}${target || ' vers une version maintenue'} : plus de correctif de sécurité depuis le ${frDayFromSlashes(ended[2])}`;
   return summary;
 }
 

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import { eq } from 'drizzle-orm';
 import { components, findings, scans, sites, vulnerabilities } from '../src/core/db/schema.ts';
-import { siteMaintenanceReport } from '../src/core/report.ts';
+import { exposureAction, siteMaintenanceReport } from '../src/core/report.ts';
+import { EXPOSURE_IDS } from '../src/core/web/exposure.ts';
 import { createClient, createSite } from '../src/core/sites.ts';
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -52,7 +53,7 @@ describe('siteMaintenanceReport', () => {
         { id: 'TLS-EXPIRING-30', severity: 'medium', summary: 'Certificat TLS expirant dans moins de 30 jours' },
         { id: 'EOL-SOON-kirby-4', severity: 'medium', summary: 'Kirby 4 : fin de support le 28/11/2026' },
         { id: 'WEB-NO-HTTPS-REDIRECT', severity: 'medium', summary: 'http:// ne redirige pas vers https://' },
-        { id: 'EXPOSED-COMPOSER', severity: 'low', summary: 'composer.json public : versions exposées' },
+        { id: 'EXPOSED-COMPOSER', severity: 'low', summary: 'composer.json public : dépendances et versions exposées' },
       ],
       [
         { vulnId: 'GHSA-1', component: 'getkirby/cms', fixedIn: '4.9.0' },
@@ -66,11 +67,11 @@ describe('siteMaintenanceReport', () => {
     );
     const { site } = siteMaintenanceReport(db, siteId, 30, NOW)!;
     expect(site.recommendations).toEqual([
-      'Renouveler le certificat de sécurité avant le 20/11/2026',
+      'Renouveler le certificat de sécurité avant le 20 nov. 2026',
       'Mettre à jour Kirby vers 4.9.5 : 2 failles de sécurité corrigées',
-      'Mettre à jour Kirby 4 avant le 28/11/2026, date de sa fin de support',
+      'Mettre à jour Kirby 4 avant le 28 nov. 2026, date de sa fin de support',
       'Rediriger automatiquement http:// vers https://',
-      'Bloquer l’accès : composer.json public',
+      'Bloquer l’accès public au fichier composer.json',
     ]);
     expect(site.open).toMatchObject({ total: 6, urgent: 2 });
   });
@@ -96,7 +97,7 @@ describe('siteMaintenanceReport', () => {
       [
         { id: 'TLS-EXPIRED', severity: 'critical', summary: 'Certificat TLS expiré : le site affiche une alerte de sécurité' },
         { id: 'DOMAIN-EXPIRING-30', severity: 'medium', summary: 'Nom de domaine expirant dans moins de 30 jours : renouvellement à vérifier' },
-        { id: 'EXPOSED-DEBUG-LOG', severity: 'high', summary: 'Journal de débogage WordPress public : chemins et erreurs du serveur' },
+        { id: 'EXPOSED-WP-DEBUG-LOG', severity: 'high', summary: 'Journal de débogage WordPress public : chemins et erreurs du serveur' },
         { id: 'EOL-php-8.1', severity: 'high', summary: "PHP 8.1 n'est plus maintenu depuis le 31/12/2025" },
         { id: 'WP-CORE-OUTDATED', severity: 'low', summary: 'Version de WordPress à jour de sécurité mais pas la dernière' },
         { id: 'DNS-NO-SPF', severity: 'medium', summary: 'Pas d’enregistrement SPF : n’importe quel serveur peut envoyer des e-mails au nom du domaine' },
@@ -106,7 +107,7 @@ describe('siteMaintenanceReport', () => {
       [
         { vulnId: 'TLS-EXPIRED', component: 'a.fr', ecosystem: 'web', version: '2026-10-20' },
         { vulnId: 'DOMAIN-EXPIRING-30', component: 'a.fr', ecosystem: 'web', version: '2026-11-15' },
-        { vulnId: 'EXPOSED-DEBUG-LOG', component: 'a.fr', ecosystem: 'web' },
+        { vulnId: 'EXPOSED-WP-DEBUG-LOG', component: 'a.fr', ecosystem: 'web' },
         { vulnId: 'EOL-php-8.1', component: 'php', ecosystem: 'runtime', fixedIn: '8.5.1', version: '8.1' },
         { vulnId: 'WP-CORE-OUTDATED', component: 'wordpress', ecosystem: 'wp-core', fixedIn: '7.1.3' },
         { vulnId: 'DNS-NO-SPF', component: 'a.fr', ecosystem: 'web', version: 'dns' },
@@ -116,10 +117,10 @@ describe('siteMaintenanceReport', () => {
     );
     const recommendations = siteMaintenanceReport(db, siteId, 30, NOW)!.site.recommendations;
     expect(recommendations.slice(0, 5)).toEqual([
-      'Renouveler le certificat de sécurité dès que possible : il a expiré le 20/10/2026',
-      'Renouveler le nom de domaine avant le 15/11/2026',
-      'Bloquer l’accès : journal de débogage WordPress public',
-      'Mettre à jour PHP 8.1 vers 8.5.1 : plus de correctif de sécurité depuis le 31/12/2025',
+      'Renouveler le certificat de sécurité dès que possible : il a expiré le 20 oct. 2026',
+      'Renouveler le nom de domaine avant le 15 nov. 2026',
+      'Bloquer l’accès public au journal de débogage WordPress',
+      'Mettre à jour PHP 8.1 vers 8.5.1 : plus de correctif de sécurité depuis le 31 déc. 2025',
       'Mettre à jour WordPress vers 7.1.3',
     ]);
     // Alertes DNS : l'ordre entre deux alertes de même sévérité n'est pas garanti.
@@ -129,6 +130,17 @@ describe('siteMaintenanceReport', () => {
       'Publier un enregistrement SPF pour le domaine',
     ]);
     for (const r of recommendations) expect(r.split(' : ').length).toBeLessThanOrEqual(2);
+  });
+
+  it('fichier exposé : chaque vérification a son action, une clé publiée se révoque', () => {
+    for (const id of EXPOSURE_IDS) {
+      const action = exposureAction(`EXPOSED-${id.toUpperCase()}`, 'Titre : détail');
+      expect(action, id).not.toContain(' : ');
+      expect(action, id).not.toContain('Titre');
+    }
+    expect(exposureAction('EXPOSED-SECRET-STRIPE', '')).toBe('Révoquer la clé secrète Stripe et la retirer du JavaScript public');
+    // Vérification ajoutée plus tard sans phrase dédiée : son titre, sans deux-points en trop.
+    expect(exposureAction('EXPOSED-NOUVEAU', 'Fichier nouveau public : détail')).toBe('Bloquer l’accès public (fichier nouveau public)');
   });
 
   it('faille sans correctif publié : ni prioritaire, ni recommandée', async () => {
