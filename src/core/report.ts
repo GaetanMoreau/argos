@@ -4,6 +4,7 @@ import { scans } from './db/schema.ts';
 import { frameworkComponent, frameworkLabel } from './frameworks.ts';
 import { isMalicious } from './priority.ts';
 import { listFindings, siteDetail } from './queries.ts';
+import { getSettings } from './settings.ts';
 import { updateLag } from './version.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -466,6 +467,7 @@ export function siteMaintenanceReport(db: Db, siteId: number, days = 30, now = D
   const items = todo(d);
   const done = interventions(db, d, now - days * DAY);
   return {
+    issuer: getSettings(db).issuer,
     client: d.client,
     number: `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}`,
     generatedAt: end.toISOString(),

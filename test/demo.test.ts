@@ -74,7 +74,9 @@ describe('base de démonstration', () => {
     expect(detail.http?.grade).toBeTruthy();
     expect(detail.pagespeed?.result?.scores.performance).toBeTypeOf('number');
     expect(detail.scans.length).toBeGreaterThan(1);
-    expect(siteMaintenanceReport(db, site.id, 30, NOW)!.site.interventions.length).toBeGreaterThan(0);
+    const report = siteMaintenanceReport(db, site.id, 30, NOW)!;
+    expect(report.site.interventions.length).toBeGreaterThan(0);
+    expect(report.issuer).toMatchObject({ name: 'Atelier Démo', mentionArgos: true });
   });
 
   it('copie locale : dossier fictif introuvable hors démo, date simulée et stable en démo, avant le dernier scan', async () => {

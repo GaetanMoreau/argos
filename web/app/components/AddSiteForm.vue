@@ -229,21 +229,6 @@ onMounted(() => document.getElementById('site-path')?.focus());
 .full {
   grid-column: 1 / -1;
 }
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.field label {
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.field .input,
-.field .select {
-  width: 100%;
-}
 .path-row {
   display: flex;
   gap: 8px;

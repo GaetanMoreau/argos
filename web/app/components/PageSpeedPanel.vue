@@ -244,14 +244,7 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   gap: 16px;
 }
 .key-form {
-  display: flex;
-  gap: 8px;
-  max-width: 560px;
   margin-top: 8px;
-}
-.key-form .input {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .running {
   display: flex;
@@ -421,9 +414,6 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   font-weight: 500;
 }
 @media (max-width: 720px) {
-  .key-form {
-    flex-direction: column;
-  }
   .scores > div:nth-child(odd) {
     border-left: 0;
   }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import { vulnerabilities } from '../src/core/db/schema.ts';
-import { buildReport } from '../src/core/notify.ts';
+import { applyNotificationMode, buildReport } from '../src/core/notify.ts';
 import type { ScanResult } from '../src/core/scan.ts';
-import { buildPlist, scheduledTime } from '../src/core/schedule.ts';
+import { buildPlist, parseTime, scheduledNode, scheduledTime } from '../src/core/schedule.ts';
 
 describe('buildReport', () => {
   const db = openDb(':memory:');
@@ -62,6 +62,13 @@ describe('buildReport', () => {
   it('rien à signaler → aucun message', () => {
     expect(buildReport(db, [result('site-a', [])])).toEqual({ urgent: null, digest: null });
   });
+
+  it('réglage des notifications : urgences seulement, ou aucune', () => {
+    const report = buildReport(db, [result('site-a', [finding('CRIT', 'b'), finding('MED', 'a')])]);
+    expect(applyNotificationMode(report, 'all')).toEqual(report);
+    expect(applyNotificationMode(report, 'urgent')).toEqual({ urgent: report.urgent, digest: null });
+    expect(applyNotificationMode(report, 'none')).toEqual({ urgent: null, digest: null });
+  });
 });
 
 describe('buildPlist', () => {
@@ -75,5 +82,16 @@ describe('buildPlist', () => {
     expect(scheduledTime(buildPlist(7, 5))).toBe('07:05');
     expect(scheduledTime(buildPlist(21, 30))).toBe('21:30');
     expect(scheduledTime('<plist></plist>')).toBeNull();
+  });
+
+  it('le Node de l’agent se relit pour détecter une réinstallation nécessaire', () => {
+    expect(scheduledNode(buildPlist(9, 0))).toBe(process.execPath);
+    expect(scheduledNode('<plist></plist>')).toBeNull();
+  });
+
+  it('heure saisie : HH:MM, rejetée sinon', () => {
+    expect(parseTime(' 9:05 ')).toEqual([9, 5]);
+    expect(() => parseTime('24:00')).toThrow('Heure invalide');
+    expect(() => parseTime('9h')).toThrow('Heure invalide');
   });
 });

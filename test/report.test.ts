@@ -180,6 +180,7 @@ describe('siteMaintenanceReport', () => {
       .run();
     const r = siteMaintenanceReport(db, siteId, 30, NOW)!;
     expect(r.client.name).toBe('Atelier');
+    expect(r.issuer.name).toBe('');
     expect(r.number).toBe('2026-10');
     expect(r.site.interventions).toEqual([
       { date: daysAgo(9).toISOString(), text: 'Certificat HTTPS renouvelé.' },

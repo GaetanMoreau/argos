@@ -243,6 +243,38 @@ code,
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
+/* Champ de formulaire : libellé au-dessus, « facultatif » en texte secondaire. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field label,
+.field-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.field .input,
+.field .select {
+  width: 100%;
+}
+.optional {
+  color: var(--text-4);
+  font-weight: 400;
+}
+
+/* Saisie de la clé PageSpeed : champ et bouton sur une ligne. */
+.key-form {
+  display: flex;
+  gap: 8px;
+  max-width: 560px;
+}
+.key-form .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Barre de filtre (Parc, Failles) : filtres actifs (« statut:urgent ») puis recherche libre. */
 .searchbar {
   display: flex;
@@ -584,5 +616,8 @@ code,
   }
   .facts > div:nth-child(n + 3) {
     border-top: 1px solid var(--border-soft);
+  }
+  .key-form {
+    flex-direction: column;
   }
 }

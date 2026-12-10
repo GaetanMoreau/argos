@@ -5,6 +5,7 @@ import { clients, components, findings, httpChecks, pagespeedRuns, scans, sites,
 import type { FixPath } from './lockfiles/fix-path.ts';
 import type { PageSpeedResult } from './pagespeed.ts';
 import type { Ecosystem, Severity } from './types.ts';
+import { updateSettings } from './settings.ts';
 import { runHttpCheck, type HttpReport } from './web/check.ts';
 import type { DomainInfo, EmailInfo } from './web/domain.ts';
 import { checkExposures } from './web/exposure.ts';
@@ -670,6 +671,9 @@ function demoPageSpeed(url: string, scores: NonNullable<DemoSite['perf']>): Page
 /** Remplit une base vide avec les données de démonstration. `now` : date de référence (tests). */
 export async function seedDemo(db: Db, now = Date.now()) {
   const at = (daysAgo: number) => new Date(now - daysAgo * DAY);
+  updateSettings(db, {
+    issuer: { name: 'Atelier Démo', activity: 'Création et maintenance de sites', city: 'Lyon', email: 'bonjour@atelier-demo.example' },
+  });
   const upsertVuln = (vuln: DemoVuln) =>
     db
       .insert(vulnerabilities)

@@ -6,6 +6,9 @@ import { readSecret } from './keychain.ts';
 
 export const KEY_ACCOUNT = 'pagespeed-api-key';
 
+/** Clé reconnaissable sans être révélée : ses 4 premiers et 3 derniers caractères (une clé Google commence par « AIza »). */
+export const maskKey = (key: string) => `${key.slice(0, 4)}${'•'.repeat(12)}${key.slice(-3)}`;
+
 const API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 const TIMEOUT = 120_000;
 /** Une analyse « en cours » plus vieille que ça a été interrompue (serveur arrêté pendant l'attente). */

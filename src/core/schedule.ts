@@ -3,6 +3,7 @@ import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { dataDir, dbPath, root } from './db/index.ts';
 import { exec } from './macos.ts';
+import { InputError } from './sites.ts';
 
 const LABEL = 'com.argos.scan';
 
@@ -70,6 +71,13 @@ export async function isLoaded(): Promise<boolean> {
   );
 }
 
+/** `9:05` ou `09:05` → [9, 5] ; seule donnée de l'agent qui vienne de l'utilisateur. */
+export function parseTime(at: string): [number, number] {
+  const m = at.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new InputError(`Heure invalide : ${at} (attendu : 09:00)`);
+  return [Number(m[1]), Number(m[2])];
+}
+
 /** Heure du scan (« 09:00 ») écrite dans l'agent par `buildPlist`, ou null si elle est illisible. */
 export function scheduledTime(plist: string): string | null {
   const read = (key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<integer>(\\d+)</integer>`))?.[1];
@@ -78,8 +86,22 @@ export function scheduledTime(plist: string): string | null {
   return hour && minute ? `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}` : null;
 }
 
+/** Programme lancé par l'agent : le Node enregistré à l'installation (premier argument de `buildPlist`). */
+export function scheduledNode(plist: string): string | null {
+  return plist.match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]+)<\/string>/)?.[1] ?? null;
+}
+
+export interface ScheduleStatus {
+  active: boolean;
+  at: string | null;
+  /** Le Node de l'agent n'existe plus (mise à jour via nvm ou Homebrew) : le scan échouera jusqu'à la réinstallation. */
+  needsReinstall: boolean;
+}
+
 /** Scan quotidien : actif seulement si launchd a chargé l'agent, avec son heure. */
-export async function scheduleStatus(): Promise<{ active: boolean; at: string | null }> {
-  if (!existsSync(plistPath) || !(await isLoaded())) return { active: false, at: null };
-  return { active: true, at: scheduledTime(readFileSync(plistPath, 'utf8')) };
+export async function scheduleStatus(): Promise<ScheduleStatus> {
+  if (!existsSync(plistPath) || !(await isLoaded())) return { active: false, at: null, needsReinstall: false };
+  const plist = readFileSync(plistPath, 'utf8');
+  const node = scheduledNode(plist);
+  return { active: true, at: scheduledTime(plist), needsReinstall: Boolean(node && !existsSync(node)) };
 }

@@ -4,6 +4,7 @@ import { vulnerabilities } from './db/schema.ts';
 import { appleScriptString, exec } from './macos.ts';
 import { classifyFinding, isMalicious } from './priority.ts';
 import type { ScanResult } from './scan.ts';
+import type { NotificationMode } from './settings.ts';
 
 interface Message {
   title: string;
@@ -13,7 +14,7 @@ interface Message {
   body: string;
 }
 
-interface Report {
+export interface Report {
   urgent: Message | null;
   digest: Message | null;
 }
@@ -82,6 +83,11 @@ export function buildReport(db: Db, results: ScanResult[]): Report {
           }
         : null,
   };
+}
+
+/** Ce que le réglage « Notifications » laisse afficher ; le journal du scan garde le rapport entier. */
+export function applyNotificationMode(report: Report, mode: NotificationMode): Report {
+  return { urgent: mode === 'none' ? null : report.urgent, digest: mode === 'all' ? report.digest : null };
 }
 
 async function notifyMac(m: Message, urgent: boolean) {

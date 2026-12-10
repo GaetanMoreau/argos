@@ -55,10 +55,7 @@ const print = () => window.print();
     </div>
 
     <article class="sheet">
-      <header class="sheet-head">
-        <h1>Rapport de maintenance</h1>
-        <p><span class="mono">n° {{ data.number }}</span> · {{ formatDay(data.generatedAt, 'long') }}</p>
-      </header>
+      <ReportHeader :issuer="data.issuer" :number="data.number" :date="formatDay(data.generatedAt, 'long')" />
 
       <dl class="info">
         <dt>Client</dt>
@@ -148,7 +145,7 @@ const print = () => window.print();
           installées comparées aux bases publiques de failles (OSV, WPVulnerability, catalogue CISA) et aux calendriers de fin de
           support<template v-if="site.url"> ; site en ligne, nom de domaine, e-mail et vitesse mobile</template>.
         </span>
-        <BrandMark class="mark-argos" />
+        <BrandMark v-if="data.issuer.mentionArgos" class="mark-argos" />
       </footer>
     </article>
   </template>
@@ -188,23 +185,6 @@ const print = () => window.print();
   box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
   font-size: 13px;
   line-height: 1.5;
-}
-.sheet-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  padding-bottom: 14px;
-  border-bottom: 2px solid var(--text);
-}
-.sheet-head h1 {
-  font-size: 17px;
-  letter-spacing: -0.01em;
-  line-height: 1.5;
-}
-.sheet-head p {
-  margin: 0;
-  color: var(--text-3);
-  font-size: 12px;
 }
 .info {
   margin: 0;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutGrid, Menu, ShieldCheck, X } from 'lucide-vue-next';
+import { LayoutGrid, Menu, Settings, ShieldCheck, X } from 'lucide-vue-next';
 import { STATUS_ORDER } from '../../src/core/site-status.ts';
 
 const { message } = useScan();
@@ -7,7 +7,7 @@ const route = useRoute();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
 const { data: overview } = await useFetch('/api/overview');
-const { data: schedule } = await useFetch('/api/schedule');
+const { data: schedule } = await useFetch('/api/schedule', { key: 'schedule' });
 
 // Les fiches site font partie du parc.
 const inParc = computed(() => route.path === '/' || route.path.startsWith('/sites/'));
@@ -65,6 +65,10 @@ watch(
             <ShieldCheck :size="16" aria-hidden="true" />
             Failles
           </NuxtLink>
+          <NuxtLink to="/reglages" class="nav-link" active-class="active">
+            <Settings :size="16" aria-hidden="true" />
+            Réglages
+          </NuxtLink>
         </nav>
 
         <nav v-if="clients.length" class="clients" aria-labelledby="clients-title">
@@ -83,13 +87,17 @@ watch(
         </nav>
 
         <p v-if="schedule" class="schedule">
-          <template v-if="schedule.active">
+          <template v-if="schedule.needsReinstall">
+            Scan automatique à réinstaller.<br />
+            <NuxtLink to="/reglages" class="link">Ouvrir les réglages</NuxtLink>
+          </template>
+          <template v-else-if="schedule.active">
             Scan automatique quotidien.<br />
             Prochain passage <span class="mono schedule-at">{{ nextRun ?? 'à l’heure prévue' }}</span>
           </template>
           <template v-else>
             Pas de scan automatique.<br />
-            Pour l’activer : <span class="mono schedule-at">argos schedule install</span>
+            <NuxtLink to="/reglages" class="link">L’activer dans les réglages</NuxtLink>
           </template>
         </p>
       </div>

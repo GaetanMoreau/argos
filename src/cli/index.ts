@@ -7,13 +7,14 @@ import { eq, sql } from 'drizzle-orm';
 import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
-import { buildReport, sendReport } from '../core/notify.ts';
+import { applyNotificationMode, buildReport, sendReport } from '../core/notify.ts';
 import { readSecret, writeSecret } from '../core/keychain.ts';
 import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
-import { install, isLoaded, logPath, plistPath, uninstall } from '../core/schedule.ts';
+import { getSettings } from '../core/settings.ts';
+import { install, logPath, parseTime, plistPath, scheduleStatus, uninstall } from '../core/schedule.ts';
 import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
@@ -222,8 +223,9 @@ program
     if (!opts.notify) return;
     const report = buildReport(db(), results);
     for (const message of [report.urgent, report.digest]) if (message) console.log(`\n${message.title}\n${message.body}`);
-    for (const failure of await sendReport(report)) console.error(`✗ Notification : ${failure}`);
-    if (report.urgent || report.digest) console.log('✓ Notifications envoyées');
+    const shown = applyNotificationMode(report, getSettings(db()).notifications);
+    for (const failure of await sendReport(shown)) console.error(`✗ Notification : ${failure}`);
+    if (shown.urgent || shown.digest) console.log('✓ Notifications envoyées');
   });
 
 program
@@ -326,9 +328,7 @@ schedule
   .command('install')
   .option('--at <HH:MM>', 'heure du scan', '09:00')
   .action(async (opts: { at: string }) => {
-    const m = opts.at.match(/^(\d{1,2}):(\d{2})$/);
-    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) fail(`Heure invalide : ${opts.at}`);
-    await install(Number(m[1]), Number(m[2]));
+    await install(...(await guard(() => parseTime(opts.at))));
     console.log(`✓ Scan quotidien à ${opts.at} (${plistPath})`);
     console.log(`  Logs : ${logPath}`);
     console.log(`  Node utilisé : ${process.execPath} — à réinstaller si cette version de Node est supprimée.`);
@@ -339,7 +339,10 @@ schedule.command('uninstall').action(async () => {
 });
 
 schedule.command('status').action(async () => {
-  console.log((await isLoaded()) ? `✓ Actif (${plistPath})\n  Logs : ${logPath}` : 'Inactif.');
+  const status = await scheduleStatus();
+  if (!status.active) return console.log('Inactif.');
+  console.log(`✓ Actif, chaque jour à ${status.at ?? '?'} (${plistPath})\n  Logs : ${logPath}`);
+  if (status.needsReinstall) console.log('✗ Le Node de l’agent n’existe plus : argos schedule install pour le réinstaller');
 });
 
 program
