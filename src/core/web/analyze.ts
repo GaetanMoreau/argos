@@ -161,7 +161,7 @@ export function detectTech(get: Getter, html: string): DetectedTech | null {
  * Note : 6 en-têtes présents → A (A+ sans avertissement ni fuite de version), puis une lettre de moins
  * par en-tête manquant ; un site sans HTTPS est noté F.
  */
-export function grade(checks: HeaderCheck[], leakCount: number, https: boolean): Grade {
+function grade(checks: HeaderCheck[], leakCount: number, https: boolean): Grade {
   if (!https) return 'F';
   const present = checks.filter((c) => c.status !== 'missing').length;
   const scale: Grade[] = ['F', 'F', 'E', 'D', 'C', 'B', 'A'];

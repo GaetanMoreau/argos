@@ -6,11 +6,11 @@ Inventaire et veille de sécurité **locale** pour les développeurs qui maintie
 
 Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.
 
-![Liste des sites : deux indicateurs d'état par site (configuration, dépendances), note HTTP, performance et ce qu'il reste à traiter](.github/assets/sites.png)
+![Parc : le nombre de sites à traiter, leur répartition par état, le tableau des sites avec deux indicateurs (configuration, dépendances), ce qu'il reste à faire, la note HTTP et la performance, et à droite les changements depuis le dernier scan](.github/assets/sites.png)
 
 | Fiche site | Rapport de maintenance pour le client |
 |---|---|
-| ![Fiche d'un site : failles à traiter groupées par composant, avec la version cible](.github/assets/fiche-site.png) | ![Rapport imprimable : état, corrections de la période, points ouverts et recommandations](.github/assets/rapport.png) |
+| ![Fiche d'un site : état de la configuration et des dépendances, informations du site, puis les failles à traiter groupées par composant, avec la version cible](.github/assets/fiche-site.png) | ![Rapport imprimable au nom de l'émetteur : en bref, état du site, interventions de la période et points à prévoir](.github/assets/rapport.png) |
 
 *Captures réalisées avec `argos demo` : clients, sites et failles fictifs.*
 
@@ -36,7 +36,7 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 **Suivi**
 - Scan quotidien automatique (launchd), notifications macOS pour les nouveautés seulement.
 - Chaque problème est suivi d'un scan à l'autre : ouvert, ignoré, corrigé automatiquement quand il disparaît.
-- Rapport de maintenance par site, imprimable ou exportable en PDF, rédigé pour le client.
+- Rapport de maintenance par site, imprimable ou exportable en PDF, rédigé pour le client et présenté au nom de l'émetteur (nom, activité, ville, contact, SIRET, logo) renseigné dans les réglages.
 
 ## Prérequis
 
@@ -73,7 +73,7 @@ argos scan
 argos serve                                                      # http://localhost:4000
 ```
 
-Les sites et clients peuvent aussi être ajoutés depuis l'interface, avec le sélecteur de dossier de macOS.
+Les sites peuvent aussi être ajoutés depuis l'interface (bouton « Ajouter un site » du Parc), avec le sélecteur de dossier de macOS : la page montre ce qu'Argos reconnaît dans le dossier avant l'ajout, et le client se choisit ou se crée au même endroit.
 
 Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, dans l'onglet « Sécurité en ligne » ou avec `argos site set <site> --url mon-site.fr`).
 
@@ -81,11 +81,15 @@ Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, 
 
 `argos serve` compile l'interface au premier lancement (et après chaque modification du code), puis l'ouvre dans le navigateur.
 
-- **Sites** : tous les sites groupés par client, avec deux indicateurs d'état (configuration du site en ligne, dépendances de la copie locale), leur note HTTP, leur performance et ce qu'il reste à traiter. Rouge : action urgente ; orange : à planifier ; vert : rien à faire dans l'immédiat, même si des failles sans correctif publié sont surveillées.
-- **Fiche site** : failles groupées par composant avec la version cible (celles sans correctif publié à part, « En attente de correctif » ; pour une dépendance indirecte, si une simple mise à jour suffit ou quel paquet parent la bloque), composants et mises à jour, sécurité en ligne, performance, historique des scans, rapport de maintenance.
-- **Failles** : vue globale filtrable (statut, sévérité, site, dépendances de dev).
+Une barre latérale donne accès au Parc, aux Failles et aux Réglages, liste les clients avec la pastille de leur pire état et indique le prochain scan quotidien.
 
-Utilisable sur mobile.
+- **Parc** : une phrase qui résume l'état (« 4 sites à traiter sur 9 suivis »), la répartition des sites par état, puis le tableau des sites avec deux indicateurs (configuration du site en ligne, dépendances de la copie locale), ce qu'il reste à faire, leur note HTTP et leur performance. Rouge : action urgente ; orange : à planifier ; pointillé gris : état inconnu ; vert : rien à faire dans l'immédiat, même si des failles sans correctif publié sont surveillées. Le panneau « Depuis le dernier scan » liste les failles apparues, réapparues ou corrigées et les correctifs publiés. La barre de filtre cherche par site, client ou URL ; un clic sur la légende de la répartition ou sur un client de la barre latérale y ajoute un filtre.
+- **Ajouter un site** : choix du dossier, du client et de l'URL, aperçu de ce que contient le dossier (stack, versions, nombre de paquets, date de modification), options avancées (version PHP de production, sélecteur DKIM) et scan immédiat en option.
+- **Fiche site** : état de la configuration et des dépendances, puis des onglets : failles à traiter groupées par composant avec la version cible (celles sans correctif publié à part, « En attente de correctif » ; pour une dépendance indirecte, si une simple mise à jour suffit ou quel paquet parent la bloque), composants et mises à jour, sécurité en ligne, performance, historique des scans. Le rapport de maintenance et l'export SBOM partent de là.
+- **Failles** : vue globale filtrable (statut, sévérité, site, dépendances de dev).
+- **Réglages** : émetteur des rapports, avec un aperçu de l'en-tête ; scan quotidien (heure, installation, désinstallation) ; notifications ; clé PageSpeed Insights.
+
+Utilisable sur mobile : la barre latérale devient une barre du haut avec un menu.
 
 ## Ligne de commande
 
@@ -115,9 +119,9 @@ Utilisable sur mobile.
 argos schedule install --at 09:00
 ```
 
-Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (paquet malveillant, faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Le détail est écrit dans `data/logs/scan.log`.
+ou depuis la page Réglages de l'interface. Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (paquet malveillant, faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Les réglages permettent de ne recevoir que les urgences, ou aucune notification. Le détail est écrit dans `data/logs/scan.log`.
 
-Le chemin de Node est figé dans l'agent : relancez `argos schedule install` après avoir changé de version de Node.
+Le chemin de Node est figé dans l'agent : réinstallez-le après avoir changé de version de Node (`argos schedule install`, ou « Réinstaller » dans les réglages, qui le signalent).
 
 ## PageSpeed Insights
 
@@ -127,7 +131,7 @@ L'API de Google exige une clé, gratuite ([obtenir une clé](https://developers.
 argos pagespeed key AIza…
 ```
 
-La clé est rangée dans le trousseau macOS, jamais dans un fichier. Chaque nouveau site est analysé à son premier scan, puis à la demande.
+ou dans la page Réglages de l'interface. La clé est rangée dans le trousseau macOS, jamais dans un fichier. Chaque nouveau site est analysé à son premier scan, puis à la demande.
 
 ## Données et confidentialité
 
@@ -141,7 +145,7 @@ Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, su
 
 **Ce qu'Argos protège**
 - L'inventaire de vos sites et de ceux de vos clients (chemins, URL, versions, failles ouvertes) : une carte de ce qui est vulnérable, à ne pas laisser fuiter.
-- Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site).
+- Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site, modifier les réglages, installer ou retirer le scan quotidien).
 - La clé API Google PageSpeed.
 
 **Contre quoi, et comment**

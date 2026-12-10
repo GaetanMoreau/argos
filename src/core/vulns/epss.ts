@@ -57,4 +57,4 @@ export function epssOf(cves: string[], scores: Map<string, Epss | null>): Epss |
   return known.reduce<Epss | null>((best, s) => (s && (!best || s.score > best.score) ? s : best), null);
 }
 
-export { EPSS_NOTABLE, formatEpss, isNotableEpss } from './epss-format.ts';
+export { formatEpss, isNotableEpss } from './epss-format.ts';

@@ -2,7 +2,7 @@ import type { Fetch } from '../http.ts';
 import { readBody, USER_AGENT } from './check.ts';
 import type { PluginVersion, WpVersionsReport } from './wp-version-gaps.ts';
 
-export { versionGaps, type PluginVersion, type WpVersionsReport } from './wp-version-gaps.ts';
+export { versionGaps, type WpVersionsReport } from './wp-version-gaps.ts';
 
 /**
  * Versions des plugins WordPress telles que le site en ligne les annonce : champ « Stable tag » de leur readme.txt

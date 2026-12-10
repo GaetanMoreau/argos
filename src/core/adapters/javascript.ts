@@ -11,7 +11,7 @@ import type { Component, StackAdapter } from '../types.ts';
  */
 
 /** Version de Node demandée (.nvmrc, .node-version, puis engines.node) : par le projet, sinon par son monorepo. */
-export async function nodeRuntime(dirs: string[]): Promise<Component | null> {
+async function nodeRuntime(dirs: string[]): Promise<Component | null> {
   let raw: string | undefined;
   for (const dir of dirs) {
     for (const file of ['.nvmrc', '.node-version']) {

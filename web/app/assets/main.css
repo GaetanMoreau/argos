@@ -629,17 +629,7 @@ code,
   }
 }
 
-.show-sm {
-  display: none;
-}
-
 @media (max-width: 720px) {
-  .hide-sm {
-    display: none;
-  }
-  .show-sm {
-    display: block;
-  }
   .facts {
     grid-auto-flow: row;
     grid-template-columns: 1fr 1fr;

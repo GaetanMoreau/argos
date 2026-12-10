@@ -55,7 +55,7 @@ export function epssTitle(epss: number, percentile: number | null): string {
 
 export { formatEpss, isNotableEpss } from '../../../src/core/vulns/epss-format.ts';
 
-export { SEVERITY_LABELS, severityCount } from '../../../src/core/severity-format.ts';
+export { SEVERITY_LABELS } from '../../../src/core/severity-format.ts';
 
 export { STACK_LABELS, stackLabels } from '../../../src/core/frameworks.ts';
 

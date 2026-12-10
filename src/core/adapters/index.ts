@@ -5,7 +5,7 @@ import { nuxt } from './nuxt.ts';
 import { php } from './php.ts';
 import { wordpress } from './wordpress.ts';
 
-export const adapters: StackAdapter[] = [nuxt, kirby, wordpress, php, javascript];
+const adapters: StackAdapter[] = [nuxt, kirby, wordpress, php, javascript];
 
 /**
  * Adaptateurs qui reconnaissent le projet. Ceux de repli (projet PHP ou JavaScript générique) ne sont essayés que si

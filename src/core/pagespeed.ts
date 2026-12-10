@@ -33,7 +33,7 @@ interface IssueItem {
 }
 
 /** Contrôle Lighthouse en échec, avec de quoi le corriger. */
-export interface Issue {
+interface Issue {
   category: Category;
   id: string;
   title: string;

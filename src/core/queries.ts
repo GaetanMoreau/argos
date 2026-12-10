@@ -321,7 +321,7 @@ const DEMO_STALE_COPY_SITE = 5;
  * Copie locale d'un site fictif (démo) : ses dossiers n'existent pas. Date plausible et stable, quelques jours avant
  * le dernier scan, sauf pour un site dont la copie a 94 jours.
  */
-export function demoCopyModifiedAt(siteId: number, lastScanAt: Date | null, now: number): string {
+function demoCopyModifiedAt(siteId: number, lastScanAt: Date | null, now: number): string {
   const base = lastScanAt?.getTime() ?? now;
   const days = siteId === DEMO_STALE_COPY_SITE ? 94 : ((siteId * 5) % 9) + 1;
   return new Date(base - days * 24 * 60 * 60 * 1000).toISOString();

@@ -41,4 +41,3 @@ export function openDb(path = dbPath) {
 }
 
 export type Db = ReturnType<typeof openDb>;
-export { schema };

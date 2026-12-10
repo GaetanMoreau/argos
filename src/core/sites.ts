@@ -34,7 +34,7 @@ export function createClient(db: Db, name: string) {
 }
 
 /** Nom par défaut : celui du dossier, préfixé par le monorepo pour un workspace (« Odyssée - app »). */
-export async function defaultSiteName(path: string): Promise<string> {
+async function defaultSiteName(path: string): Promise<string> {
   const lock = await locateNpmLockfile(path).catch(() => null);
   return lock?.workspace ? `${basename(lock.root)} - ${basename(path)}` : basename(path);
 }

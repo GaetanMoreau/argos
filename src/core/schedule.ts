@@ -64,7 +64,7 @@ export async function uninstall(): Promise<boolean> {
   return true;
 }
 
-export async function isLoaded(): Promise<boolean> {
+async function isLoaded(): Promise<boolean> {
   return exec('launchctl', ['print', `${domain}/${LABEL}`]).then(
     () => true,
     () => false,

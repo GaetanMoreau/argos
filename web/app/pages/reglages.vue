@@ -200,11 +200,9 @@ async function sendKey(method: 'POST' | 'DELETE') {
             <label for="schedule-at">Heure</label>
             <input id="schedule-at" v-model="at" class="input mono" inputmode="numeric" placeholder="09:00" />
           </div>
-          <span v-if="schedule?.needsReinstall" class="state warning-text">
-            <span class="state-dot" aria-hidden="true" />À réinstaller
-          </span>
-          <span v-else-if="schedule?.active" class="state ok-text"><span class="state-dot" aria-hidden="true" />Installé</span>
-          <span v-else class="state subtle"><span class="state-dot state-dot-off" aria-hidden="true" />Inactif</span>
+          <span v-if="schedule?.needsReinstall" class="state warning-text"><StatusDot status="warning" decorative />À réinstaller</span>
+          <span v-else-if="schedule?.active" class="state ok-text"><StatusDot status="ok" decorative />Installé</span>
+          <span v-else class="state subtle"><StatusDot status="unknown" decorative />Inactif</span>
           <button
             v-if="schedule?.active && !schedule.needsReinstall"
             type="button"
@@ -409,16 +407,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   gap: 8px;
   height: 42px;
   font-size: 13.5px;
-}
-.state-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.state-dot-off {
-  background: transparent;
-  border: 1.5px dashed var(--unknown);
 }
 .schedule-action {
   margin-left: auto;
