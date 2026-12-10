@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { detectAdapters } from './adapters/index.ts';
 import type { Db } from './db/index.ts';
 import { clients, findings, httpChecks, pagespeedRuns, scans, sites } from './db/schema.ts';
+import { folderSummary } from './folder.ts';
 import { locateNpmLockfile, npmWorkspaces } from './lockfiles/npm.ts';
 
 /** Erreur de saisie : le message est destiné à l'utilisateur. */
@@ -92,6 +93,7 @@ export async function inspectPath(db: Db, input: string) {
     defaultName: exists ? await defaultSiteName(path) : basename(path),
     // Racine d'un monorepo : ses projets, à ajouter un par un.
     workspaces: exists && !stack.length ? (await workspaceSites(path)).map((w) => ({ ...w, registered: known.has(w.path) })) : [],
+    folder: stack.length ? await folderSummary(path) : null,
   };
 }
 
@@ -101,10 +103,12 @@ export interface NewSite {
   name?: string;
   url?: string;
   hosting?: string;
+  phpVersion?: string;
+  dkimSelector?: string;
 }
 
 /** `mon-site.fr` → `https://mon-site.fr` ; vide → null. */
-function normalizeUrl(input: string | null | undefined): string | null {
+export function normalizeUrl(input: string | null | undefined): string | null {
   const url = input?.trim();
   if (!url) return null;
   const full = /^https?:\/\//.test(url) ? url : `https://${url}`;
@@ -203,6 +207,8 @@ export async function createSite(db: Db, input: NewSite) {
       name: input.name?.trim() || (await defaultSiteName(path)),
       url,
       hosting: input.hosting?.trim() || null,
+      phpVersion: normalizePhpVersion(input.phpVersion),
+      dkimSelector: normalizeDkimSelector(input.dkimSelector),
       stack: stack.join(','),
     })
     .returning()

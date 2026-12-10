@@ -36,10 +36,12 @@ describe('clients et sites', () => {
   it('crée un site : nom par défaut, URL complétée, stack détectée, doublon refusé', async () => {
     const client = createClient(db, 'Atelier');
     const { site, stack } = await createSite(db, { clientId: client.id, path: project, url: 'boutique.fr' });
-    expect(site).toMatchObject({ name: 'boutique', url: 'https://boutique.fr', stack: 'nuxt' });
+    expect(site).toMatchObject({ name: 'boutique', url: 'https://boutique.fr', stack: 'nuxt', phpVersion: null });
     expect(stack).toEqual(['nuxt']);
     await expect(createSite(db, { clientId: client.id, path: project })).rejects.toThrow(/déjà suivi/);
     await expect(createSite(db, { clientId: client.id, path: join(root, 'absent') })).rejects.toThrow(/introuvable/);
+    const advanced = await createSite(db, { clientId: client.id, path: join(root, 'brouillon'), phpVersion: '8.3', dkimSelector: 'S2024' });
+    expect(advanced.site).toMatchObject({ phpVersion: '8.3', dkimSelector: 's2024' });
   });
 
   it('inspecte un chemin en cours de saisie et suggère les sous-dossiers', async () => {
@@ -52,6 +54,32 @@ describe('clients et sites', () => {
 
     const target = await inspectPath(db, project);
     expect(target).toMatchObject({ exists: true, stack: ['nuxt'], registered: false });
+    expect(target.folder?.problem).toMatch(/Aucun lockfile/);
+    expect((await inspectPath(db, join(root, 'brouillon'))).folder).toBeNull();
+  });
+
+  it('résume le dossier comme au scan : stack et version, Node, lockfile, dépendances', async () => {
+    writeFileSync(join(project, '.nvmrc'), 'v20\n');
+    writeFileSync(
+      join(project, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { dependencies: { nuxt: '^4' } },
+          'node_modules/nuxt': { version: '4.1.0' },
+          'node_modules/vue': { version: '3.5.0' },
+          'node_modules/vitest': { version: '3.0.0', dev: true },
+        },
+      }),
+    );
+    expect((await inspectPath(db, project)).folder).toMatchObject({
+      stack: ['Nuxt 4.1.0'],
+      runtimes: [{ name: 'nodejs', version: '20' }],
+      lockfiles: ['package-lock.json'],
+      packages: { total: 3, direct: 1, dev: 1 },
+      extensions: 0,
+      problem: null,
+    });
   });
 
   it('change le dossier d’un site : stack détectée, dossier vide ou déjà suivi refusé', async () => {

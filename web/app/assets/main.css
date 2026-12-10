@@ -233,6 +233,11 @@ code,
   background-position: right 14px center;
   cursor: pointer;
 }
+/* Chemin, version, identifiant saisis : en IBM Plex Mono, que la police de .input écraserait sinon. */
+.input.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
 .input::placeholder {
   color: var(--text-4);
 }
@@ -241,6 +246,23 @@ code,
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* En-tête de page : fil d'Ariane, titre et phrase d'introduction. */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.crumbs a:hover {
+  color: var(--text);
+}
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* Champ de formulaire : libellé au-dessus, « facultatif » en texte secondaire. */
@@ -262,6 +284,11 @@ code,
 .optional {
   color: var(--text-4);
   font-weight: 400;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 /* Saisie de la clé PageSpeed : champ et bouton sur une ligne. */
@@ -619,5 +646,8 @@ code,
   }
   .key-form {
     flex-direction: column;
+  }
+  .field-grid {
+    grid-template-columns: 1fr;
   }
 }

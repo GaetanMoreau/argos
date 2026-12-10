@@ -209,7 +209,8 @@ export function overview(db: Db) {
 }
 
 /** Date de modification la plus récente des fichiers d'inventaire : la copie locale est-elle fraîche ? */
-function copyFreshness(path: string): string | null {
+/** Dernière modification de la copie locale : lockfiles, cœur et extensions WordPress ou Kirby. */
+export function copyFreshness(path: string): string | null {
   const candidates = [
     'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'composer.lock',
     'wp-includes/version.php', 'wp-content/plugins', 'web/app/plugins', 'kirby/composer.json', 'site/plugins',
@@ -299,6 +300,20 @@ export function pageSpeedView(run: ReturnType<typeof latestPageSpeed> extends Ma
   };
 }
 
+/** Versions de WordPress, Nuxt et Kirby dans une liste de composants (clé : nom de la stack en minuscules). */
+export function localVersions(list: { ecosystem: string; name: string; version: string }[]): Record<string, string> {
+  return Object.fromEntries(
+    (
+      [
+        ['wordpress', list.find((c) => c.ecosystem === 'wp-core')],
+        // Nuxt est souvent déclaré en devDependencies : on prend la version quel que soit le flag.
+        ['nuxt', list.find((c) => c.ecosystem === 'npm' && c.name === 'nuxt')],
+        ['kirby', list.find((c) => c.ecosystem === 'packagist' && c.name === 'getkirby/cms')],
+      ] as const
+    ).flatMap(([key, c]) => (c ? [[key, c.version]] : [])),
+  );
+}
+
 /** Site fictif dont la copie locale est ancienne, pour montrer l'avertissement (le site de l'association). */
 const DEMO_STALE_COPY_SITE = 5;
 
@@ -374,16 +389,7 @@ export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false 
       return { version: c?.version ?? site.phpVersion, source: c?.source ?? 'manual', manual: site.phpVersion };
     })(),
     /** Versions de la copie locale, à comparer avec la techno détectée en production (clé : nom en minuscules). */
-    localVersions: Object.fromEntries(
-      (
-        [
-          ['wordpress', inventory.find((c) => c.ecosystem === 'wp-core')],
-          // Nuxt est souvent déclaré en devDependencies : on prend la version quel que soit le flag.
-          ['nuxt', inventory.find((c) => c.ecosystem === 'npm' && c.name === 'nuxt')],
-          ['kirby', inventory.find((c) => c.ecosystem === 'packagist' && c.name === 'getkirby/cms')],
-        ] as const
-      ).flatMap(([key, c]) => (c ? [[key, c.version]] : [])),
-    ) as Record<string, string>,
+    localVersions: localVersions(inventory),
     components: inventory.map((c) => ({
       ecosystem: c.ecosystem,
       name: c.name,

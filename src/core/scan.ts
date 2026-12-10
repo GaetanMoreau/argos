@@ -78,15 +78,16 @@ async function runOnlineChecks(
   return { exposures, domain, email, wpPlugins, caa };
 }
 
-async function inventory(site: Site): Promise<{ stack: string[]; framework: string | null; components: Component[] }> {
-  const found = await detectAdapters(site.path);
-  if (!found.length) throw new Error(`Aucune stack reconnue dans ${site.path}`);
-  const lists = await Promise.all(found.map((a) => a.inventory(site.path)));
+/** Inventaire local d'un dossier (lockfiles et fichiers du projet, sans réseau) : la première étape du scan. */
+export async function inventoryOf(path: string): Promise<{ stack: string[]; framework: string | null; components: Component[] }> {
+  const found = await detectAdapters(path);
+  if (!found.length) throw new Error(`Aucune stack reconnue dans ${path}`);
+  const lists = await Promise.all(found.map((a) => a.inventory(path)));
   const stack = found.map((a) => a.id);
   const ids = stack.includes('javascript')
-    ? detectFrameworks(await readPackageJson(site.path))
+    ? detectFrameworks(await readPackageJson(path))
     : stack.includes('php')
-      ? detectPhpFrameworks(await readJsonIfExists(join(site.path, 'composer.json')))
+      ? detectPhpFrameworks(await readJsonIfExists(join(path, 'composer.json')))
       : [];
   const framework = ids.join(',') || null;
   return { stack, framework, components: dedupe(lists.flat()) };
@@ -115,7 +116,7 @@ function groupMatches(matches: Match[]) {
 export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck, onlineChecks }: ScanDeps = {}): Promise<ScanResult> {
   const scan = db.insert(scans).values({ siteId: site.id }).returning().get();
   try {
-    const inv = await inventory(site);
+    const inv = await inventoryOf(site.path);
 
     // Site en ligne (en-têtes, HTTPS, certificat) d'abord : il peut révéler la vraie version de PHP.
     const httpReport = site.url ? await (httpCheck ?? ((url) => runHttpCheck(url, { fetcher })))(site.url) : null;

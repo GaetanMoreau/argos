@@ -613,16 +613,6 @@ async function removeSite() {
   flex-direction: column;
   gap: 22px;
 }
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-3);
-  font-size: 13px;
-}
-.crumbs a:hover {
-  color: var(--text);
-}
 .site-head {
   display: flex;
   flex-wrap: wrap;

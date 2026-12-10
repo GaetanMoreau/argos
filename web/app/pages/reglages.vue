@@ -137,7 +137,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
       </div>
       <div class="issuer">
         <div class="issuer-form">
-          <div class="grid">
+          <div class="field-grid">
             <div class="field">
               <label for="issuer-name">Nom ou raison sociale</label>
               <input id="issuer-name" v-model="issuer.name" class="input" autocomplete="organization" />
@@ -303,11 +303,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   flex-direction: column;
   gap: 22px;
 }
-.page-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 .block {
   display: flex;
   flex-direction: column;
@@ -330,11 +325,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .check {
@@ -493,9 +483,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
 @media (max-width: 720px) {
   .block {
     padding: 20px;
-  }
-  .grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -18,7 +18,6 @@ watch(
 
 useHead({ title: 'Parc · Argos' });
 
-const adding = ref(false);
 const { running, allStartedAt, run } = useScan();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
@@ -166,10 +165,10 @@ const extras = (s: SiteRow) =>
           @keydown.backspace="removeLastFilter"
         />
       </div>
-      <button v-if="!adding" class="btn" @click="adding = true">
+      <NuxtLink :to="{ path: '/sites/nouveau', query: clientFilter ? { client: clientFilter.id } : {} }" class="btn">
         <Plus :size="16" aria-hidden="true" />
         Ajouter un site
-      </button>
+      </NuxtLink>
       <button class="btn" :class="{ 'btn-primary': !demo }" :disabled="running || demo" @click="run()">
         <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
         {{ demo ? 'Indisponible en démo' : running ? 'Scan en cours…' : 'Tout scanner' }}
@@ -206,9 +205,7 @@ const extras = (s: SiteRow) =>
       </ul>
     </section>
 
-    <AddSiteForm v-if="adding" @close="adding = false" />
-
-    <section v-if="!data.totals.sites && !adding" class="panel empty">
+    <section v-if="!data.totals.sites" class="panel empty">
       <!-- Le symbole d'Argos au trait : un œil encore vide. -->
       <svg class="empty-mark" viewBox="3.6 1.3 20.8 27.5" aria-hidden="true">
         <path d="M14 1.5C21.5 9 24.2 14.6 24.2 18.4a10.2 10.2 0 0 1-20.4 0C3.8 14.6 6.5 9 14 1.5Z" />
@@ -222,7 +219,7 @@ const extras = (s: SiteRow) =>
           projets JavaScript.
         </p>
         <div class="empty-actions">
-          <button class="btn btn-primary" @click="adding = true">Ajouter un site</button>
+          <NuxtLink to="/sites/nouveau" class="btn btn-primary">Ajouter un site</NuxtLink>
         </div>
         <p class="small muted">
           Pour découvrir Argos avec des données fictives, relancez <span class="mono">argos serve --demo</span>. Plusieurs
