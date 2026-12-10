@@ -3,7 +3,19 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { createClient, createSite, deleteSite, expandPath, InputError, inspectPath, moveSite, updateSite } from '../src/core/sites.ts';
+import { clients as clientRows, sites as siteRows } from '../src/core/db/schema.ts';
+import {
+  createClient,
+  createSite,
+  createSiteWithClient,
+  deleteSite,
+  expandPath,
+  InputError,
+  inspectPath,
+  moveSite,
+  updateSite,
+  updateSiteWithPath,
+} from '../src/core/sites.ts';
 
 describe('expandPath', () => {
   it('développe ~ et rend le chemin absolu', () => {
@@ -115,6 +127,42 @@ describe('modification de site', () => {
     expect(updateSite(db, site.id, { dkimSelector: '' }).dkimSelector).toBeNull();
     expect(() => updateSite(db, site.id, { dkimSelector: 's2024._domainkey' })).toThrow(/Sélecteur DKIM invalide/);
     expect(() => updateSite(db, site.id, { dkimSelector: 'avec espace' })).toThrow(/Sélecteur DKIM invalide/);
+    expect(() => updateSite(db, site.id, {})).toThrow(/Aucune modification/);
+  });
+
+  it('valide tous les champs avant de changer le dossier', async () => {
+    const db = openDb(':memory:');
+    const root = mkdtempSync(join(tmpdir(), 'argos-atomic-'));
+    const original = join(root, 'original');
+    const replacement = join(root, 'replacement');
+    for (const dir of [original, replacement]) {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^4' } }));
+    }
+    const client = createClient(db, 'A');
+    const { site } = await createSite(db, { clientId: client.id, path: original });
+
+    await expect(updateSiteWithPath(db, site.id, { path: replacement, url: 'pas une url' })).rejects.toThrow(/URL invalide/);
+    expect(db.select().from(siteRows).get()?.path).toBe(original);
+    await expect(updateSiteWithPath(db, site.id, { path: replacement, url: 'exemple.fr' })).resolves.toMatchObject({
+      path: replacement,
+      url: 'https://exemple.fr',
+      stack: 'nuxt',
+    });
+  });
+
+  it('crée un nouveau client et son site atomiquement', async () => {
+    const db = openDb(':memory:');
+    const path = mkdtempSync(join(tmpdir(), 'argos-client-site-'));
+    const results = await Promise.allSettled([
+      createSiteWithClient(db, { path }, 'A'),
+      createSiteWithClient(db, { path }, 'B'),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    expect(db.select().from(clientRows).all()).toHaveLength(1);
+    expect(db.select().from(siteRows).all()).toHaveLength(1);
   });
 });
 

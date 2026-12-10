@@ -6,7 +6,7 @@
   "scripts": {
     "argos": "node src/cli/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc",
+    "typecheck": "tsc && nuxt typecheck web",
     "db:generate": "drizzle-kit generate"
   },
   "type": "module",
@@ -16,6 +16,7 @@
     "better-sqlite3": "^13.2.0",
     "commander": "^15.1.0",
     "drizzle-orm": "^0.45.4",
+    "h3": "^1.15.11",
     "lucide-vue-next": "^1.0.0",
     "nuxt": "^4.7.1",
     "semver": "^7.8.6",
@@ -24,12 +25,14 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@golar/vue": "^0.1.11",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "@types/semver": "^7.8.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "drizzle-kit": "^0.31.11",
+    "golar": "^0.1.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
@@ -39,5 +42,9 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "overrides": {
+    "minimatch": "^11.0.12",
+    "tar": "^8.1.7"
   }
 }

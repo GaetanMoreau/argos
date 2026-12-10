@@ -39,6 +39,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    debug: false,
+    timing: false,
     externals: { external: ['better-sqlite3'] },
   },
   typescript: {

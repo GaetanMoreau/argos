@@ -2,7 +2,7 @@ import { buildSbom, sbomFileName } from '../../../../../src/core/sbom.ts';
 
 /** SBOM CycloneDX du dernier scan réussi, proposé en téléchargement. */
 export default defineEventHandler(async (event) => {
-  const bom = await withInput(() => buildSbom(useArgosDb(), Number(getRouterParam(event, 'id'))));
+  const bom = await withInput(() => buildSbom(useArgosDb(), routeId(event)));
   if (!bom) throw createError({ statusCode: 404, statusMessage: 'Site introuvable' });
   setResponseHeaders(event, {
     'content-type': 'application/vnd.cyclonedx+json; charset=utf-8',

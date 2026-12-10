@@ -5,9 +5,13 @@ import { httpCache } from './db/schema.ts';
 export type Fetch = typeof fetch;
 
 const DAY = 24 * 60 * 60 * 1000;
+const TIMEOUT = 30_000;
 
 async function request(fetcher: Fetch, url: string, init?: RequestInit): Promise<any> {
-  const res = await fetcher(url, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
+  const headers = new Headers(init?.headers);
+  if (!headers.has('accept')) headers.set('accept', 'application/json');
+  if (init?.body != null && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  const res = await fetcher(url, { ...init, headers, signal: init?.signal ?? AbortSignal.timeout(TIMEOUT) });
   if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${url} → HTTP ${res.status}`);
   return res.json();
 }

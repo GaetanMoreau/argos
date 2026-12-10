@@ -149,14 +149,20 @@ export function overview(db: Db) {
       .all()
       .map((c) => ({ scanId: c.scanId, lag: updateLag(c.version, c.latest) }))
       .filter((c) => c.lag);
+    const lagsByScan = new Map<number, { updates: number; majorUpdates: number }>();
+    for (const { scanId, lag } of lags) {
+      const count = lagsByScan.get(scanId) ?? { updates: 0, majorUpdates: 0 };
+      count.updates++;
+      if (lag === 'major') count.majorUpdates++;
+      lagsByScan.set(scanId, count);
+    }
     for (const [siteId, scanId] of okScans) {
       const r = byScan.get(scanId);
-      const siteLags = lags.filter((l) => l.scanId === scanId);
+      const siteLags = lagsByScan.get(scanId) ?? { updates: 0, majorUpdates: 0 };
       componentCounts.set(siteId, {
         total: r?.total ?? 0,
         untracked: r?.untracked ?? 0,
-        updates: siteLags.length,
-        majorUpdates: siteLags.filter((l) => l.lag === 'major').length,
+        ...siteLags,
       });
     }
   }
@@ -196,21 +202,30 @@ export function overview(db: Db) {
     // Comptés en sites, comme les autres chiffres du résumé.
     lifecycle: siteRows.filter((s) => s.counts.lifecycle > 0).length,
     unknown: siteRows.filter((s) => s.status === 'unknown').length,
-    lastScanAt: siteRows.map((s) => s.lastScan?.at).filter(Boolean).sort().at(-1) ?? null,
+    lastScanAt: siteRows.reduce<string | null>((latest, s) => {
+      const at = s.lastScan?.at;
+      return at && (!latest || at > latest) ? at : latest;
+    }, null),
   };
+
+  const sitesByClient = new Map<number, typeof siteRows>();
+  for (const site of siteRows) {
+    const list = sitesByClient.get(site.clientId);
+    if (list) list.push(site);
+    else sitesByClient.set(site.clientId, [site]);
+  }
 
   return {
     totals,
     clients: clientRows
       .map((c) => {
-        const clientSites = siteRows.filter((s) => s.clientId === c.id);
+        const clientSites = sitesByClient.get(c.id) ?? [];
         return { id: c.id, name: c.name, status: worstStatus(clientSites.map((s) => s.status)), sites: clientSites };
       })
       .filter((c) => c.sites.length),
   };
 }
 
-/** Date de modification la plus récente des fichiers d'inventaire : la copie locale est-elle fraîche ? */
 /** Dernière modification de la copie locale : lockfiles, cœur et extensions WordPress ou Kirby. */
 export function copyFreshness(path: string): string | null {
   const candidates = [

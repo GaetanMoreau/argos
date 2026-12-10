@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(unixepoch())`;
 
@@ -27,32 +27,40 @@ export const sites = sqliteTable('site', {
   archived: integer({ mode: 'boolean' }).notNull().default(false),
 });
 
-export const scans = sqliteTable('scan', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  siteId: integer('site_id').notNull().references(() => sites.id),
-  startedAt: integer('started_at', { mode: 'timestamp' }).notNull().default(now),
-  finishedAt: integer('finished_at', { mode: 'timestamp' }),
-  status: text({ enum: ['running', 'ok', 'error'] }).notNull().default('running'),
-  error: text(),
-  // Failles nouvelles (ou réapparues) et corrigées par ce scan ; null pour les scans antérieurs à leur enregistrement.
-  opened: integer(),
-  fixed: integer(),
-});
+export const scans = sqliteTable(
+  'scan',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    siteId: integer('site_id').notNull().references(() => sites.id),
+    startedAt: integer('started_at', { mode: 'timestamp' }).notNull().default(now),
+    finishedAt: integer('finished_at', { mode: 'timestamp' }),
+    status: text({ enum: ['running', 'ok', 'error'] }).notNull().default('running'),
+    error: text(),
+    // Failles nouvelles (ou réapparues) et corrigées par ce scan ; null pour les scans antérieurs à leur enregistrement.
+    opened: integer(),
+    fixed: integer(),
+  },
+  (t) => [index('scan_site_idx').on(t.siteId, t.id)],
+);
 
-export const components = sqliteTable('component', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  scanId: integer('scan_id').notNull().references(() => scans.id, { onDelete: 'cascade' }),
-  ecosystem: text().notNull(),
-  name: text().notNull(),
-  version: text().notNull(),
-  isDev: integer('is_dev', { mode: 'boolean' }).notNull().default(false),
-  source: text().notNull(),
-  untracked: integer({ mode: 'boolean' }).notNull().default(false), // inconnu des bases de failles
-  /** Choisi par le projet (package.json, composer.json, plugin, thème…), par opposition aux dépendances indirectes. */
-  direct: integer({ mode: 'boolean' }).notNull().default(false),
-  /** Dernière version stable publiée, connue pour les composants directs. */
-  latest: text(),
-});
+export const components = sqliteTable(
+  'component',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    scanId: integer('scan_id').notNull().references(() => scans.id, { onDelete: 'cascade' }),
+    ecosystem: text().notNull(),
+    name: text().notNull(),
+    version: text().notNull(),
+    isDev: integer('is_dev', { mode: 'boolean' }).notNull().default(false),
+    source: text().notNull(),
+    untracked: integer({ mode: 'boolean' }).notNull().default(false), // inconnu des bases de failles
+    /** Choisi par le projet (package.json, composer.json, plugin, thème…), par opposition aux dépendances indirectes. */
+    direct: integer({ mode: 'boolean' }).notNull().default(false),
+    /** Dernière version stable publiée, connue pour les composants directs. */
+    latest: text(),
+  },
+  (t) => [index('component_scan_idx').on(t.scanId)],
+);
 
 export const vulnerabilities = sqliteTable('vulnerability', {
   id: text().primaryKey(), // identifiant de la source (GHSA-…, CVE-…)
@@ -110,25 +118,33 @@ export const findingEvents = sqliteTable(
 );
 
 /** Rapport « Sécurité HTTP » d'un site en ligne, un par scan. */
-export const httpChecks = sqliteTable('http_check', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  siteId: integer('site_id').notNull().references(() => sites.id),
-  scanId: integer('scan_id').references(() => scans.id, { onDelete: 'set null' }),
-  checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull().default(now),
-  grade: text(), // null si le site était injoignable
-  report: text().notNull(), // HttpReport en JSON
-});
+export const httpChecks = sqliteTable(
+  'http_check',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    siteId: integer('site_id').notNull().references(() => sites.id),
+    scanId: integer('scan_id').references(() => scans.id, { onDelete: 'set null' }),
+    checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull().default(now),
+    grade: text(), // null si le site était injoignable
+    report: text().notNull(), // HttpReport en JSON
+  },
+  (t) => [index('http_check_site_idx').on(t.siteId, t.id), index('http_check_scan_idx').on(t.scanId)],
+);
 
 /** Analyse PageSpeed Insights (mobile), lancée en arrière-plan : `running` tant que Google n'a pas répondu. */
-export const pagespeedRuns = sqliteTable('pagespeed_run', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  siteId: integer('site_id').notNull().references(() => sites.id),
-  startedAt: integer('started_at', { mode: 'timestamp' }).notNull().default(now),
-  finishedAt: integer('finished_at', { mode: 'timestamp' }),
-  status: text({ enum: ['running', 'ok', 'error'] }).notNull().default('running'),
-  error: text(),
-  result: text(), // PageSpeedResult en JSON
-});
+export const pagespeedRuns = sqliteTable(
+  'pagespeed_run',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    siteId: integer('site_id').notNull().references(() => sites.id),
+    startedAt: integer('started_at', { mode: 'timestamp' }).notNull().default(now),
+    finishedAt: integer('finished_at', { mode: 'timestamp' }),
+    status: text({ enum: ['running', 'ok', 'error'] }).notNull().default('running'),
+    error: text(),
+    result: text(), // PageSpeedResult en JSON
+  },
+  (t) => [index('pagespeed_run_site_idx').on(t.siteId, t.id)],
+);
 
 export const httpCache = sqliteTable('http_cache', {
   key: text().primaryKey(),

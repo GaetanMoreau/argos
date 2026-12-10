@@ -6,7 +6,8 @@ let running: Promise<ScanResult[]> | null = null;
 
 /** Lance un scan (un site ou tous). Un seul scan à la fois. */
 export default defineEventHandler(async (event) => {
-  const { siteId } = (await readBody<{ siteId?: number }>(event)) ?? {};
+  const body = inputRecord(await readBody<unknown>(event));
+  const siteId = body.siteId === undefined ? undefined : positiveInteger(body.siteId, 'Site');
   if (running) throw createError({ statusCode: 409, statusMessage: 'Un scan est déjà en cours' });
   const db = useArgosDb();
   running = siteId

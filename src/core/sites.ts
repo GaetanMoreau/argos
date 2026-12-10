@@ -11,6 +11,12 @@ import { locateNpmLockfile, npmWorkspaces } from './lockfiles/npm.ts';
 /** Erreur de saisie : le message est destiné à l'utilisateur. */
 export class InputError extends Error {}
 
+const clientName = (name: string) => {
+  const clean = name.trim();
+  if (!clean) throw new InputError('Le nom du client est obligatoire');
+  return clean;
+};
+
 /** Chemin absolu ; `~` désigne le dossier personnel. */
 export function expandPath(path: string): string {
   const trimmed = path.trim();
@@ -26,8 +32,7 @@ const isDir = (path: string) => {
 };
 
 export function createClient(db: Db, name: string) {
-  const clean = name.trim();
-  if (!clean) throw new InputError('Le nom du client est obligatoire');
+  const clean = clientName(name);
   const row = db.insert(clients).values({ name: clean }).onConflictDoNothing().returning().get();
   if (!row) throw new InputError(`Le client « ${clean} » existe déjà`);
   return row;
@@ -138,19 +143,31 @@ export function normalizeDkimSelector(input: string | null | undefined): string 
   return selector;
 }
 
-export function updateSite(
-  db: Db,
-  id: number,
-  changes: { url?: string | null; hosting?: string | null; phpVersion?: string | null; dkimSelector?: string | null },
-) {
+export interface SiteChanges {
+  url?: string | null;
+  hosting?: string | null;
+  phpVersion?: string | null;
+  dkimSelector?: string | null;
+}
+
+function normalizedSiteChanges(changes: SiteChanges): Partial<typeof sites.$inferInsert> {
   const set: Partial<typeof sites.$inferInsert> = {};
   if ('url' in changes) set.url = normalizeUrl(changes.url);
   if ('hosting' in changes) set.hosting = changes.hosting?.trim() || null;
   if ('phpVersion' in changes) set.phpVersion = normalizePhpVersion(changes.phpVersion);
   if ('dkimSelector' in changes) set.dkimSelector = normalizeDkimSelector(changes.dkimSelector);
+  return set;
+}
+
+function saveSite(db: Db, id: number, set: Partial<typeof sites.$inferInsert>) {
+  if (!Object.keys(set).length) throw new InputError('Aucune modification fournie');
   const row = db.update(sites).set(set).where(eq(sites.id, id)).returning().get();
   if (!row) throw new InputError('Site introuvable');
   return row;
+}
+
+export function updateSite(db: Db, id: number, changes: SiteChanges) {
+  return saveSite(db, id, normalizedSiteChanges(changes));
 }
 
 /**
@@ -158,6 +175,15 @@ export function updateSite(
  * conservé ; le prochain scan lit le nouveau dossier.
  */
 export async function moveSite(db: Db, id: number, input: string) {
+  return updateSiteWithPath(db, id, { path: input });
+}
+
+/** Valide le dossier et les autres champs avant de les enregistrer ensemble. */
+export async function updateSiteWithPath(db: Db, id: number, { path: input, ...changes }: SiteChanges & { path?: string }) {
+  const current = db.select().from(sites).where(eq(sites.id, id)).get();
+  if (!current) throw new InputError('Site introuvable');
+  const set = normalizedSiteChanges(changes);
+  if (input === undefined) return saveSite(db, id, set);
   const path = expandPath(input);
   if (!isDir(path)) throw new InputError(`Dossier introuvable : ${path}`);
   const other = db.select({ id: sites.id }).from(sites).where(eq(sites.path, path)).get();
@@ -166,9 +192,7 @@ export async function moveSite(db: Db, id: number, input: string) {
   if (!stack.length) {
     throw new InputError(`Aucune stack reconnue dans ${path} : il doit contenir WordPress, un composer.json ou un package.json avec son lockfile`);
   }
-  const row = db.update(sites).set({ path, stack: stack.join(',') }).where(eq(sites.id, id)).returning().get();
-  if (!row) throw new InputError('Site introuvable');
-  return row;
+  return saveSite(db, id, { ...set, path, stack: stack.join(',') });
 }
 
 /**
@@ -189,29 +213,44 @@ export function deleteSite(db: Db, id: number) {
   });
 }
 
-export async function createSite(db: Db, input: NewSite) {
-  if (!db.select().from(clients).where(eq(clients.id, input.clientId)).get()) {
-    throw new InputError('Client introuvable');
-  }
+type SiteInput = Omit<NewSite, 'clientId'>;
+
+async function prepareSite(db: Db, input: SiteInput) {
   const path = expandPath(input.path);
   if (!existsSync(path) || !isDir(path)) throw new InputError(`Dossier introuvable : ${path}`);
   if (db.select().from(sites).where(eq(sites.path, path)).get()) throw new InputError(`Ce dossier est déjà suivi : ${path}`);
 
   const url = normalizeUrl(input.url);
   const stack = (await detectAdapters(path)).map((a) => a.id);
-  const site = db
-    .insert(sites)
-    .values({
-      clientId: input.clientId,
-      path,
-      name: input.name?.trim() || (await defaultSiteName(path)),
-      url,
-      hosting: input.hosting?.trim() || null,
-      phpVersion: normalizePhpVersion(input.phpVersion),
-      dkimSelector: normalizeDkimSelector(input.dkimSelector),
-      stack: stack.join(','),
-    })
-    .returning()
-    .get();
+  const values = {
+    path,
+    name: input.name?.trim() || (await defaultSiteName(path)),
+    url,
+    hosting: input.hosting?.trim() || null,
+    phpVersion: normalizePhpVersion(input.phpVersion),
+    dkimSelector: normalizeDkimSelector(input.dkimSelector),
+    stack: stack.join(','),
+  };
+  return { values, stack };
+}
+
+export async function createSite(db: Db, { clientId, ...input }: NewSite) {
+  if (!db.select().from(clients).where(eq(clients.id, clientId)).get()) throw new InputError('Client introuvable');
+  const { values, stack } = await prepareSite(db, input);
+  const site = db.insert(sites).values({ ...values, clientId }).onConflictDoNothing().returning().get();
+  if (!site) throw new InputError(`Ce dossier est déjà suivi : ${values.path}`);
   return { site, stack };
+}
+
+/** Crée le client et son premier site dans une même transaction. */
+export async function createSiteWithClient(db: Db, input: SiteInput, name: string) {
+  const clean = clientName(name);
+  const { values, stack } = await prepareSite(db, input);
+  return db.transaction((tx) => {
+    const client = tx.insert(clients).values({ name: clean }).onConflictDoNothing().returning().get();
+    if (!client) throw new InputError(`Le client « ${clean} » existe déjà`);
+    const site = tx.insert(sites).values({ ...values, clientId: client.id }).onConflictDoNothing().returning().get();
+    if (!site) throw new InputError(`Ce dossier est déjà suivi : ${values.path}`);
+    return { client, site, stack };
+  });
 }

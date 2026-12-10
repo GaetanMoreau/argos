@@ -80,9 +80,8 @@ export function parseTime(at: string): [number, number] {
 
 /** Heure du scan (« 09:00 ») écrite dans l'agent par `buildPlist`, ou null si elle est illisible. */
 export function scheduledTime(plist: string): string | null {
-  const read = (key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<integer>(\\d+)</integer>`))?.[1];
-  const hour = read('Hour');
-  const minute = read('Minute');
+  const hour = plist.match(/<key>Hour<\/key>\s*<integer>(\d+)<\/integer>/)?.[1];
+  const minute = plist.match(/<key>Minute<\/key>\s*<integer>(\d+)<\/integer>/)?.[1];
   return hour && minute ? `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}` : null;
 }
 
