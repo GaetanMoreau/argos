@@ -10,11 +10,10 @@ export default defineNuxtConfig({
   telemetry: false,
   // Polices embarquées (sous-ensemble latin) : l'interface fonctionne hors ligne, sans domaine externe.
   css: [
-    '@fontsource/schibsted-grotesk/latin-400.css',
-    '@fontsource/schibsted-grotesk/latin-500.css',
-    '@fontsource/schibsted-grotesk/latin-600.css',
-    '@fontsource/schibsted-grotesk/latin-700.css',
-    '@fontsource/schibsted-grotesk/latin-800.css',
+    '@fontsource/ibm-plex-sans/latin-400.css',
+    '@fontsource/ibm-plex-sans/latin-500.css',
+    '@fontsource/ibm-plex-sans/latin-600.css',
+    '@fontsource/ibm-plex-sans/latin-700.css',
     '@fontsource/ibm-plex-mono/latin-400.css',
     '@fontsource/ibm-plex-mono/latin-500.css',
     '~/assets/main.css',

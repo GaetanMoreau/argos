@@ -36,7 +36,7 @@
   --radius-xs: 6px;
   --radius-pill: 999px;
 
-  --font: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
 *,
@@ -73,7 +73,7 @@ h3 {
 h1 {
   font-size: 30px;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 h2 {
   font-size: 17px;

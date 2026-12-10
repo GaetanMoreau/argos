@@ -406,7 +406,7 @@ const mtaSts = computed(() => {
   border-radius: var(--radius);
   background: color-mix(in srgb, currentColor 10%, transparent);
   font-size: 44px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 .grade.ok {
