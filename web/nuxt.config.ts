@@ -8,23 +8,25 @@ export default defineNuxtConfig({
   ssr: true,
   devtools: { enabled: false },
   telemetry: false,
-  css: ['~/assets/main.css'],
+  // Polices embarquées (sous-ensemble latin) : l'interface fonctionne hors ligne, sans domaine externe.
+  css: [
+    '@fontsource/ibm-plex-sans/latin-400.css',
+    '@fontsource/ibm-plex-sans/latin-500.css',
+    '@fontsource/ibm-plex-sans/latin-600.css',
+    '@fontsource/ibm-plex-sans/latin-700.css',
+    '@fontsource/ibm-plex-mono/latin-400.css',
+    '@fontsource/ibm-plex-mono/latin-500.css',
+    '~/assets/main.css',
+  ],
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },
       title: 'Argos',
-      meta: [{ name: 'color-scheme', content: 'light dark' }],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=2' }],
-      // Thème choisi appliqué avant le premier rendu (pas de flash) ; voir useTheme().
-      script: [
-        {
-          innerHTML:
-            "try{var t=localStorage.getItem('argos-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}",
-          tagPosition: 'head',
-        },
-      ],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=3' }],
     },
   },
+  // `argos serve --demo` fixe NUXT_PUBLIC_DEMO=true au lancement : base de démonstration, lecture seule.
+  runtimeConfig: { public: { demo: false } },
   routeRules: {
     '/**': {
       headers: {
@@ -37,6 +39,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    debug: false,
+    timing: false,
     externals: { external: ['better-sqlite3'] },
   },
   typescript: {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink, Loader2, RefreshCw } from 'lucide-vue-next';
+import { ExternalLink, Loader2 } from 'lucide-vue-next';
 import type { pageSpeedView } from '../../../src/core/queries.ts';
 
 const props = defineProps<{ siteId: number; url: string | null; view: ReturnType<typeof pageSpeedView> }>();
@@ -51,29 +51,28 @@ const SCORES = [
   ['bestPractices', 'Bonnes pratiques'],
   ['seo', 'SEO'],
 ] as const;
+const CATEGORY_LABELS = Object.fromEntries(SCORES) as Record<string, string>;
 const LAB = [
-  ['lcp', 'Largest Contentful Paint', 'Temps d’affichage du plus gros élément visible'],
-  ['cls', 'Cumulative Layout Shift', 'Décalages de mise en page pendant le chargement'],
-  ['tbt', 'Total Blocking Time', 'Temps pendant lequel la page ne répond pas'],
-  ['fcp', 'First Contentful Paint', 'Premier contenu affiché'],
+  ['lcp', 'LCP', 'Largest Contentful Paint : temps d’affichage du plus gros élément visible'],
+  ['cls', 'CLS', 'Cumulative Layout Shift : décalages de mise en page pendant le chargement'],
+  ['tbt', 'TBT', 'Total Blocking Time : temps pendant lequel la page ne répond pas'],
+  ['fcp', 'FCP', 'First Contentful Paint : premier contenu affiché'],
   ['speedIndex', 'Speed Index', 'Vitesse de remplissage visuel de la page'],
 ] as const;
 const FIELD = [
-  ['lcp', 'Largest Contentful Paint'],
-  ['inp', 'Interaction to Next Paint'],
-  ['cls', 'Cumulative Layout Shift'],
+  ['lcp', 'LCP', 'Largest Contentful Paint'],
+  ['inp', 'INP', 'Interaction to Next Paint'],
+  ['cls', 'CLS', 'Cumulative Layout Shift'],
 ] as const;
-/** Problèmes groupés par catégorie, dans l'ordre des notes. */
-const issueGroups = computed(() =>
-  SCORES.map(([id, label]) => ({ id, label, issues: (result.value?.issues ?? []).filter((i) => i.category === id) })).filter(
-    (g) => g.issues.length,
-  ),
+/** Problèmes dans l'ordre des notes : performance d'abord. */
+const issues = computed(() =>
+  SCORES.flatMap(([id]) => (result.value?.issues ?? []).filter((i) => i.category === id)),
 );
-const formatSavings = (ms: number | null, bytes: number | null) =>
-  [ms && `≈ ${ms >= 1000 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${ms} ms`}`, bytes && `${Math.round(bytes / 1024)} Kio`]
-    .filter(Boolean)
-    .join(' · ');
-const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ? 'warning-text' : 'critical-text');
+const decimal = (n: number) => n.toFixed(1).replace('.', ',');
+/** Gain estimé, en temps de préférence, sinon en poids : « −1,2 s », « −640 Kio ». */
+const savings = (ms: number | null, bytes: number | null) =>
+  ms ? `−${ms >= 1000 ? `${decimal(ms / 1000)} s` : `${ms} ms`}` : bytes ? `−${Math.round(bytes / 1024)} Kio` : null;
+const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warning-text', poor: 'critical-text' };
 </script>
 
 <template>
@@ -82,8 +81,8 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
     <p class="muted">PageSpeed analyse le site en ligne : renseignez son adresse dans l’onglet Sécurité en ligne.</p>
   </div>
 
-  <template v-else>
-    <div v-if="!key?.configured" class="panel notice key-notice">
+  <div v-else class="perf">
+    <div v-if="!key?.configured" class="panel notice">
       <h2>Clé API Google nécessaire</h2>
       <p class="muted">
         Sans clé, Google refuse les analyses. La clé est gratuite et stockée dans le trousseau macOS, jamais dans un fichier.
@@ -100,13 +99,17 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
     </div>
 
     <div v-if="running" class="panel running" role="status">
-      <Loader2 :size="16" class="spin" aria-hidden="true" />
-      <div>
-        <p class="running-title">Analyse PageSpeed en cours</p>
-        <p class="muted small">
-          Google charge le site comme un mobile : 15 à 40 secondes. Les résultats s’afficheront ici d’eux-mêmes.
-        </p>
-      </div>
+      <p class="running-head">
+        <Loader2 :size="16" class="spin" aria-hidden="true" />
+        <strong>Analyse PageSpeed en cours</strong>
+        <span class="subtle">15 à 40 secondes, la page se met à jour seule</span>
+      </p>
+      <template v-if="!result">
+        <div class="running-scores">
+          <div v-for="i in 4" :key="i" class="skeleton" />
+        </div>
+        <div class="skeleton running-line" />
+      </template>
     </div>
 
     <div v-else-if="!result && key?.configured" class="panel notice">
@@ -130,221 +133,259 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
         Dernière analyse en échec : {{ view.error }}. Résultats précédents ci-dessous.
       </p>
 
-      <div class="perf-head">
-        <p class="small muted">
-          Mobile · analysé {{ fromNow(view?.finishedAt ?? view?.startedAt) }}
-          <template v-if="result.finalUrl"> sur {{ displayUrl(result.finalUrl) }}</template>
-        </p>
-        <button class="btn" :disabled="running || starting || !key?.configured" @click="analyze">
-          <RefreshCw :size="14" :class="{ spin: running || starting }" aria-hidden="true" />
-          {{ running || starting ? 'Analyse en cours…' : 'Relancer l’analyse' }}
-        </button>
-      </div>
-
-      <dl class="panel facts" :class="{ stale: running }">
-        <div v-for="[id, label] in SCORES" :key="id">
-          <dt>{{ label }}</dt>
-          <dd><ScoreTag :score="result.scores[id]" large /></dd>
-        </div>
-      </dl>
-
-      <section class="block" :class="{ stale: running }">
-        <h3>À corriger</h3>
-        <p v-if="!issueGroups.length" class="muted small">Aucun contrôle Lighthouse en échec.</p>
-        <p v-else-if="result.scores.performance < 90 && !issueGroups.some((g) => g.id === 'performance')" class="muted small">
-          Aucune recommandation de performance en échec : la note vient des mesures ci-dessous, simulées sur un mobile lent.
-        </p>
-        <div v-for="group in issueGroups" :key="group.id" class="issue-group">
-          <h4 class="small">{{ group.label }} · {{ plural(group.issues.length, 'point', 'points') }}</h4>
-          <div class="panel">
-            <article v-for="issue in group.issues" :key="issue.id" class="issue">
-              <div class="issue-head">
-                <p class="issue-title">{{ issue.title }}</p>
-                <span class="small subtle issue-meta">
-                  <template v-if="issue.displayValue">{{ issue.displayValue }}</template>
-                  <template v-if="formatSavings(issue.savingsMs, issue.savingsBytes)"> · gain estimé {{ formatSavings(issue.savingsMs, issue.savingsBytes) }}</template>
-                  <template v-if="!issue.weight && issue.category !== 'performance'"> · sans effet sur la note</template>
-                </span>
-              </div>
-              <p v-if="issue.description" class="muted small">
-                {{ issue.description }}
-                <a v-if="issue.learnMore" :href="issue.learnMore" target="_blank" rel="noopener" class="link">
-                  En savoir plus <ExternalLink :size="11" aria-hidden="true" />
-                </a>
-              </p>
-              <details v-if="issue.items.length" class="elements">
-                <summary class="small">{{ plural(issue.itemCount, 'élément concerné', 'éléments concernés') }}</summary>
-                <ul>
-                  <li v-for="(item, i) in issue.items" :key="i">
-                    <span v-if="item.label" class="el-label">{{ item.label }}</span>
-                    <code v-if="item.selector" class="el-code">{{ item.selector }}</code>
-                    <code v-if="item.snippet" class="el-code subtle">{{ item.snippet }}</code>
-                    <code v-if="item.url" class="el-code">{{ item.url }}</code>
-                  </li>
-                </ul>
-                <p v-if="issue.itemCount > issue.items.length" class="small subtle">
-                  … et {{ issue.itemCount - issue.items.length }} autres dans le rapport complet.
-                </p>
-              </details>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="block" :class="{ stale: running }">
-        <h3>Mesures de laboratoire</h3>
-        <p class="muted small">Simulation Lighthouse sur un mobile de milieu de gamme, en 4G lente.</p>
-        <div class="panel table-wrap">
-          <table class="table">
-            <tbody>
-              <tr v-for="[id, label, hint] in LAB" :key="id">
-                <td>
-                  <span class="metric">{{ label }}</span>
-                  <div class="subtle small hint">{{ hint }}</div>
-                </td>
-                <td class="num mono">{{ result.lab[id].display }}</td>
-                <td class="num small" :class="ratingClass(result.lab[id].rating)">{{ RATING_LABELS[result.lab[id].rating] }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <dl v-if="result.lcpElement || result.totalWeight" class="lab-notes small">
-          <div v-if="result.lcpElement">
-            <dt>Élément LCP</dt>
-            <dd>
-              <span v-if="result.lcpElement.label">{{ result.lcpElement.label }}</span>
-              <code v-if="result.lcpElement.selector" class="el-code">{{ result.lcpElement.selector }}</code>
-            </dd>
-          </div>
-          <div v-if="result.totalWeight">
-            <dt>Poids de la page</dt>
-            <dd>{{ result.totalWeight.replace(/^La taille totale était de /, '') }}</dd>
+      <section class="panel summary" :class="{ stale: running }">
+        <header class="summary-head">
+          <h2>Google PageSpeed Insights, mobile</h2>
+          <span class="subtle small">
+            analysé le {{ formatDay(view?.finishedAt ?? view?.startedAt, 'long') }}
+            <template v-if="result.finalUrl"> sur {{ displayUrl(result.finalUrl) }}</template>
+          </span>
+          <button class="btn relaunch" :disabled="running || starting || !key?.configured" @click="analyze">
+            {{ running || starting ? 'Analyse en cours…' : 'Relancer l’analyse' }}
+          </button>
+        </header>
+        <dl class="scores">
+          <div v-for="[id, label] in SCORES" :key="id">
+            <dd :class="`${scoreStatus(result.scores[id])}-text`">{{ result.scores[id] }}</dd>
+            <dt>{{ label }}</dt>
           </div>
         </dl>
+        <div class="metrics">
+          <span v-for="[id, short, hint] in LAB" :key="id" :title="`${hint}. ${RATING_LABELS[result.lab[id].rating]}.`">
+            <span class="subtle">{{ short }}</span>
+            <span class="value" :class="RATING_TONES[result.lab[id].rating]">{{ result.lab[id].display }}</span>
+            <span class="sr-only">, {{ RATING_LABELS[result.lab[id].rating] }}</span>
+          </span>
+          <span v-if="!result.field" class="subtle">Mesures réelles Chrome : pas assez de trafic sur 28 jours.</span>
+        </div>
+        <div v-if="result.field" class="metrics">
+          <span class="subtle">Visiteurs Chrome sur 28 jours :</span>
+          <template v-for="[id, short, name] in FIELD" :key="id">
+            <span v-if="result.field[id]" :title="`${name}. ${RATING_LABELS[result.field[id]!.rating]}.`">
+              <span class="subtle">{{ short }}</span>
+              <span class="value" :class="RATING_TONES[result.field[id]!.rating]">{{ result.field[id]!.display }}</span>
+              <span class="sr-only">, {{ RATING_LABELS[result.field[id]!.rating] }}</span>
+            </span>
+          </template>
+          <span :class="RATING_TONES[result.field.overall]">{{ RATING_LABELS[result.field.overall] }} dans l’ensemble</span>
+        </div>
+        <div v-if="result.lcpElement || result.totalWeight" class="metrics notes">
+          <span v-if="result.lcpElement">
+            <span class="subtle">Élément LCP</span>
+            {{ result.lcpElement.label }}
+            <code v-if="result.lcpElement.selector">{{ result.lcpElement.selector }}</code>
+          </span>
+          <span v-if="result.totalWeight">
+            <span class="subtle">Poids de la page</span>
+            {{ result.totalWeight.replace(/^La taille totale était de /, '') }}
+          </span>
+        </div>
       </section>
 
-      <section class="block" :class="{ stale: running }">
-        <h3>Utilisateurs réels</h3>
-        <template v-if="result.field">
-          <p class="muted small">
-            Visiteurs sous Chrome sur 28 jours (75ᵉ centile) :
-            <span :class="ratingClass(result.field.overall)">{{ RATING_LABELS[result.field.overall] }}</span>
-            dans l’ensemble.
-          </p>
-          <div class="panel table-wrap">
-            <table class="table">
-              <tbody>
-                <template v-for="[id, label] in FIELD" :key="id">
-                  <tr v-if="result.field[id]">
-                    <td><span class="metric">{{ label }}</span></td>
-                    <td class="num mono">{{ result.field[id]!.display }}</td>
-                    <td class="num small" :class="ratingClass(result.field[id]!.rating)">
-                      {{ RATING_LABELS[result.field[id]!.rating] }}
-                    </td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </template>
-        <p v-else class="muted small">
-          Pas assez de visites pour que Google publie des mesures réelles : seules les mesures de laboratoire sont disponibles.
+      <section class="panel issues" :class="{ stale: running }">
+        <h2>À corriger</h2>
+        <p v-if="!issues.length" class="issue muted">Aucun contrôle Lighthouse en échec.</p>
+        <p
+          v-else-if="result.scores.performance < 90 && !issues.some((i) => i.category === 'performance')"
+          class="issue muted"
+        >
+          Aucune recommandation de performance en échec : la note vient des mesures, simulées sur un mobile lent.
         </p>
+        <article v-for="issue in issues" :key="issue.id" class="issue">
+          <span class="tag category">{{ CATEGORY_LABELS[issue.category] }}</span>
+          <div class="body">
+            <h3>{{ issue.title }}</h3>
+            <p v-if="issue.description" class="description">
+              {{ issue.description }}
+              <a v-if="issue.learnMore" :href="issue.learnMore" target="_blank" rel="noopener" class="link">
+                En savoir plus <ExternalLink :size="11" aria-hidden="true" />
+              </a>
+            </p>
+            <p v-if="issue.displayValue || (!issue.weight && issue.category !== 'performance')" class="small subtle">
+              {{ issue.displayValue }}<template v-if="issue.displayValue && !issue.weight && issue.category !== 'performance'"> · </template>
+              <template v-if="!issue.weight && issue.category !== 'performance'">sans effet sur la note</template>
+            </p>
+            <details v-if="issue.items.length" class="elements">
+              <summary class="small">{{ plural(issue.itemCount, 'élément concerné', 'éléments concernés') }}</summary>
+              <ul>
+                <li v-for="(item, i) in issue.items" :key="i">
+                  <span v-if="item.label" class="el-label">{{ item.label }}</span>
+                  <code v-if="item.selector">{{ item.selector }}</code>
+                  <code v-if="item.snippet" class="subtle">{{ item.snippet }}</code>
+                  <code v-if="item.url">{{ item.url }}</code>
+                </li>
+              </ul>
+              <p v-if="issue.itemCount > issue.items.length" class="small subtle">
+                … et {{ issue.itemCount - issue.items.length }} autres dans le rapport complet.
+              </p>
+            </details>
+          </div>
+          <span v-if="savings(issue.savingsMs, issue.savingsBytes)" class="saving" title="Gain estimé">
+            {{ savings(issue.savingsMs, issue.savingsBytes) }}
+          </span>
+        </article>
       </section>
 
-      <p v-if="reportUrl" class="foot small">
-        <a :href="reportUrl" target="_blank" rel="noopener" class="link">
+      <p v-if="reportUrl" class="small">
+        <a :href="reportUrl" target="_blank" rel="noopener" class="link external">
           Rapport complet sur PageSpeed Insights <ExternalLink :size="11" aria-hidden="true" />
         </a>
       </p>
     </template>
 
-    <p v-if="failure" class="critical-text small failure" role="alert">{{ failure }}</p>
-  </template>
+    <p v-if="failure" class="critical-text small" role="alert">{{ failure }}</p>
+  </div>
 </template>
 
 <style scoped>
-.key-notice {
-  margin-bottom: 16px;
-}
-.failure {
-  margin-top: 12px;
+.perf {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .key-form {
-  display: flex;
-  gap: 8px;
-  max-width: 560px;
   margin-top: 8px;
-}
-.key-form .input {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .running {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 16px 20px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+}
+.running-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.running-head svg {
   color: var(--accent);
 }
-.running-title {
-  color: var(--text);
-  font-weight: 600;
+.running-head .subtle {
+  font-size: 13px;
+}
+.running-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.running-scores .skeleton {
+  height: 46px;
+}
+.running-line {
+  width: 70%;
+  height: 10px;
 }
 .inline-error {
-  margin-bottom: 16px;
   padding: 12px 20px;
 }
 .stale {
   opacity: 0.55;
   transition: opacity 150ms ease;
 }
-.block h3 {
-  margin-bottom: 2px;
+.summary {
+  overflow: hidden;
 }
-.block .panel {
-  margin-top: 10px;
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border-soft);
 }
-.metric {
-  font-weight: 500;
+.summary-head h2 {
+  font-size: 14px;
 }
-.issue-group + .issue-group {
-  margin-top: 16px;
+.relaunch {
+  margin-left: auto;
 }
-.issue-group h4 {
-  margin: 12px 0 8px;
-  color: var(--text-2);
+.scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0;
+}
+.scores > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 16px 22px;
+  border-left: 1px solid var(--border-soft);
+}
+.scores > div:first-child {
+  border-left: 0;
+}
+.scores dd {
+  order: -1;
+  margin: 0;
+  font-size: 26px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.scores dt {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 13px;
+}
+.metrics .value {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.notes code {
+  margin-left: 4px;
+}
+.issues h2 {
+  padding: 16px 22px;
+  font-size: 14px;
 }
 .issue {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  padding: 14px 22px;
+  border-top: 1px dashed var(--border);
+}
+.category {
+  justify-content: center;
+  min-width: 120px;
+}
+.body {
+  display: flex;
+  flex: 1 1 380px;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 20px;
+  min-width: 0;
 }
-.issue + .issue {
-  border-top: 1px solid var(--border);
-}
-.issue-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.issue-title {
+.body h3 {
+  font-size: 14.5px;
   font-weight: 600;
 }
-.issue a {
+.description {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.body a,
+.external {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
+.saving {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .elements summary {
   width: fit-content;
-  color: var(--text-2);
-  font-weight: 500;
+  color: var(--text-3);
   cursor: pointer;
 }
 .elements summary:hover {
@@ -365,66 +406,19 @@ const ratingClass = (r: string) => (r === 'good' ? 'ok-text' : r === 'average' ?
   padding-left: 12px;
   border-left: 1px solid var(--border);
 }
-.el-label {
-  font-weight: 500;
-}
-.el-code {
+.elements code {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.lab-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-  margin: 10px 0 0;
-}
-.lab-notes dt {
-  color: var(--text-3);
-}
-.lab-notes dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 2px 0 0;
-}
-/* Mêmes largeurs pour les deux tableaux : valeurs et appréciations alignées de l'un à l'autre. */
-.block .table {
-  table-layout: fixed;
-}
-.block .table td:nth-child(2) {
-  width: 120px;
-}
-.block .table td:nth-child(3) {
-  width: 130px;
-}
-.perf-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.foot {
-  margin-top: 16px;
-}
-.foot a {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+.el-label {
+  font-weight: 500;
 }
 @media (max-width: 720px) {
-  .key-form {
-    flex-direction: column;
+  .scores > div:nth-child(odd) {
+    border-left: 0;
   }
-  .block .table td:nth-child(2) {
-    width: 72px;
-  }
-  .block .table td:nth-child(3) {
-    width: 92px;
-  }
-  .hint {
-    display: none;
+  .scores > div:nth-child(n + 3) {
+    border-top: 1px solid var(--border-soft);
   }
 }
 </style>

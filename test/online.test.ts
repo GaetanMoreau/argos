@@ -9,7 +9,7 @@ import type { Fetch } from '../src/core/http.ts';
 import { scanSite } from '../src/core/scan.ts';
 import type { HttpReport } from '../src/core/web/check.ts';
 import { checkDomain, checkEmail } from '../src/core/web/domain.ts';
-import { checkExposures } from '../src/core/web/exposure.ts';
+import { checkExposures, mainScripts } from '../src/core/web/exposure.ts';
 import { webMatches } from '../src/core/web/findings.ts';
 
 const ids = (report: HttpReport, now = Date.parse('2026-10-26')) =>
@@ -55,6 +55,54 @@ describe('checkExposures', () => {
   });
 });
 
+describe('source maps', () => {
+  it('mainScripts : scripts du site lui-même, adresses absolues, sans doublon, trois au plus', () => {
+    const html = `<!doctype html><head>
+      <script type="module" src="/_nuxt/entry.abc.js?v=2" crossorigin></script>
+      <script src="https://cdn.example/analytics.js"></script>
+      <script src="chunks/app-1.js" async></script>
+      <script>window.inline = 1</script>
+      <script src='/_nuxt/entry.abc.js?v=2'></script>
+      <script src="//a.fr/b.js"></script>
+      <script src="/c.js"></script>
+    </head>`;
+    expect(mainScripts(html, 'https://a.fr/fr/accueil')).toEqual([
+      'https://a.fr/_nuxt/entry.abc.js?v=2',
+      'https://a.fr/fr/chunks/app-1.js',
+      'https://a.fr/b.js',
+    ]);
+  });
+
+  const scripts = ['https://a.fr/assets/index-1.js?v=2', 'https://a.fr/assets/vendor-2.js'];
+  const pages = (maps: Record<string, string>) =>
+    (async (url: string) => {
+      const body = maps[new URL(url).pathname];
+      return new Response(body ?? '<!doctype html><title>Introuvable</title>', { status: 200 });
+    }) as Fetch;
+
+  it('repère une vraie source map, à côté d’un script principal', async () => {
+    const map = '{"version":3,"file":"vendor-2.js","sources":["../src/main.ts"],"mappings":"AAAA"}';
+    const r = await checkExposures('https://a.fr', ['javascript'], pages({ '/assets/vendor-2.js.map': map }), scripts);
+    expect(r.find((e) => e.id === 'sourcemap')).toMatchObject({
+      status: 'exposed',
+      severity: 'low',
+      url: 'https://a.fr/assets/vendor-2.js.map',
+    });
+  });
+
+  it('une page 200 qui n’est pas une source map ne compte pas', async () => {
+    const r = await checkExposures('https://a.fr', ['nuxt'], pages({ '/assets/index-1.js.map': '{"version":1}' }), scripts);
+    expect(r.find((e) => e.id === 'sourcemap')).toMatchObject({ status: 'ok', url: 'https://a.fr/assets/index-1.js.map' });
+  });
+
+  it('ni script repéré ni stack JavaScript : pas de vérification', async () => {
+    const map = '{"version":3,"sources":[],"mappings":""}';
+    const fetcher = pages({ '/assets/index-1.js.map': map });
+    expect((await checkExposures('https://a.fr', ['javascript'], fetcher)).some((e) => e.id === 'sourcemap')).toBe(false);
+    expect((await checkExposures('https://a.fr', ['wordpress'], fetcher, scripts)).some((e) => e.id === 'sourcemap')).toBe(false);
+  });
+});
+
 describe('checkEmail', () => {
   const resolver = (records: Record<string, string[]>, mx: boolean) => ({
     resolveTxt: async (name: string) => {
@@ -70,6 +118,22 @@ describe('checkEmail', () => {
       resolver({ 'a.fr': ['google-site-verification=x', 'v=spf1 include:_spf.google.com ~all'], '_dmarc.a.fr': ['v=DMARC1; p=quarantine; rua=mailto:x@a.fr'], 'google._domainkey.a.fr': ['v=DKIM1; k=rsa; p=MIIB'] }, true),
     );
     expect(e).toEqual({ mx: true, spf: 'v=spf1 include:_spf.google.com ~all', dmarc: { record: 'v=DMARC1; p=quarantine; rua=mailto:x@a.fr', policy: 'quarantine' }, dkim: ['google'], error: null });
+  });
+
+  it('sélecteur DKIM du site essayé en premier, sans doublon ; introuvable signalé comme tel', async () => {
+    const records = { 's2024._domainkey.a.fr': ['v=DKIM1; k=rsa; p=MIIB'], 'google._domainkey.a.fr': ['v=DKIM1; p=MIIB'] };
+    const found = await checkEmail('a.fr', resolver(records, true), 's2024');
+    expect(found.dkim).toEqual(['s2024', 'google']);
+    expect(found.selector).toEqual({ name: 's2024', found: true });
+
+    const dup = await checkEmail('a.fr', resolver(records, true), 'google');
+    expect(dup.dkim).toEqual(['google']);
+
+    const missing = await checkEmail('a.fr', resolver({ 'google._domainkey.a.fr': ['v=DKIM1; p=MIIB'] }, true), 'mailchimp');
+    expect(missing.dkim).toEqual(['google']);
+    expect(missing.selector).toEqual({ name: 'mailchimp', found: false });
+
+    expect((await checkEmail('a.fr', resolver(records, true))).selector).toBeUndefined();
   });
 
   it('erreur DNS réelle signalée (pas confondue avec « pas d’enregistrement »)', async () => {
@@ -94,11 +158,18 @@ describe('checkDomain', () => {
   it('du nom le plus long au plus court : sous-domaine inconnu, puis domaine ; bbc.co.uk avant co.uk', async () => {
     const db = openDb(':memory:');
     expect(await checkDomain(db, registry({ 'site.fr': record('2027-02-06T00:00:00Z') }), 'blog.site.fr')).toEqual({
-      domain: 'site.fr', expiresAt: '2027-02-06T00:00:00Z', registrar: 'OVH', error: null,
+      domain: 'site.fr', expiresAt: '2027-02-06T00:00:00Z', registrar: 'OVH', dnssec: null, error: null,
     });
     const uk = await checkDomain(openDb(':memory:'), registry({ 'bbc.co.uk': record('2034-12-13T00:00:00Z'), 'co.uk': record('2099-01-01T00:00:00Z') }), 'www.bbc.co.uk');
     expect(uk.domain).toBe('bbc.co.uk');
     expect((await checkDomain(openDb(':memory:'), registry({}), 'absent.fr')).error).toBe('Domaine inconnu du registre');
+  });
+
+  it('DNSSEC lu dans la réponse du registre ; non indiqué = inconnu, pas « désactivé »', async () => {
+    const signed = (delegationSigned: boolean) => ({ ...record('2027-02-06T00:00:00Z'), secureDNS: { delegationSigned } });
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': signed(true) }), 'a.fr')).dnssec).toBe(true);
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': signed(false) }), 'a.fr')).dnssec).toBe(false);
+    expect((await checkDomain(openDb(':memory:'), registry({ 'a.fr': record('2027-02-06T00:00:00Z') }), 'a.fr')).dnssec).toBeNull();
   });
 });
 
@@ -117,6 +188,15 @@ describe('alertes en ligne', () => {
     expect(ids({ ...base, domain: domain('2026-10-30') })).toEqual(['DOMAIN-EXPIRING-7:high']);
     expect(ids({ ...base, domain: domain('2026-11-20') })).toEqual(['DOMAIN-EXPIRING-30:medium']);
     expect(ids({ ...base, domain: domain('2027-06-01') })).toEqual([]);
+  });
+
+  it('DKIM : alerte low seulement pour un sélecteur indiqué sans clé publiée', () => {
+    const d = domain('2027-06-01');
+    const mail = (selector?: { name: string; found: boolean }) => ({ ...email(true, 'v=spf1 -all', 'reject'), selector });
+    const ids = (e: ReturnType<typeof mail>) => webMatches({ ...base, domain: d, email: e }).map((m) => [m.vulnerability.id, m.vulnerability.severity]);
+    expect(ids(mail({ name: 'mailchimp', found: false }))).toEqual([['DNS-DKIM-MISSING', 'low']]);
+    expect(ids(mail({ name: 's2024', found: true }))).toEqual([]);
+    expect(ids(mail())).toEqual([]);
   });
 
   it('e-mail : sévérité selon que le domaine reçoit des e-mails', () => {

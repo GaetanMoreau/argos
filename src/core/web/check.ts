@@ -2,7 +2,9 @@ import { connect } from 'node:tls';
 import type { Fetch } from '../http.ts';
 import { analyzeResponse, type HeaderAnalysis } from './analyze.ts';
 import type { DomainInfo, EmailInfo } from './domain.ts';
-import type { Exposure } from './exposure.ts';
+import { mainScripts, type Exposure } from './exposure.ts';
+import type { CaaInfo } from './dns-policies.ts';
+import type { WpVersionsReport } from './wp-version-gaps.ts';
 
 interface CertInfo {
   validTo: string; // ISO
@@ -25,7 +27,13 @@ export interface HttpReport extends Partial<HeaderAnalysis> {
   cert?: CertInfo | null;
   /** Fichiers sensibles cherchés en production ; absent si le site était injoignable. */
   exposures?: Exposure[];
+  /** Scripts principaux de la page d'accueil, relevés pour chercher leurs source maps sans recharger la page. */
+  scripts?: string[];
+  /** WordPress : versions des plugins annoncées par leur readme.txt public (indication, pas une certitude). */
+  wpPlugins?: WpVersionsReport;
   domain?: DomainInfo;
+  /** Autorités autorisées à émettre un certificat (enregistrement CAA). */
+  caa?: CaaInfo;
   email?: EmailInfo;
 }
 
@@ -38,6 +46,9 @@ const HEADERS = { 'user-agent': USER_AGENT, accept: 'text/html,*/*' };
 /** Certificat présenté par le serveur, lu même s'il est invalide. */
 const readCert: CertReader = (host, port = 443) =>
   new Promise((resolve, reject) => {
+    // Sans vérification pour pouvoir lire un certificat invalide et le signaler ; rien n'est envoyé sur cette connexion
+    // et sa validité est contrôlée juste après (`socket.authorized`).
+    // nosemgrep: problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification
     const socket = connect({ host, port, servername: host, rejectUnauthorized: false, timeout: TIMEOUT }, () => {
       const cert = socket.getPeerCertificate();
       socket.end();
@@ -129,6 +140,7 @@ export async function runHttpCheck(
     https,
     httpsRedirect,
     cert,
+    scripts: mainScripts(body, finalUrl.href),
     ...analysis,
   };
 }

@@ -1,10 +1,13 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { pagespeedRuns, sites } from './db/schema.ts';
 import type { Fetch } from './http.ts';
 import { readSecret } from './keychain.ts';
 
 export const KEY_ACCOUNT = 'pagespeed-api-key';
+
+/** Clé reconnaissable sans être révélée : ses 4 premiers et 3 derniers caractères (une clé Google commence par « AIza »). */
+export const maskKey = (key: string) => `${key.slice(0, 4)}${'•'.repeat(12)}${key.slice(-3)}`;
 
 const API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 const TIMEOUT = 120_000;
@@ -30,7 +33,7 @@ interface IssueItem {
 }
 
 /** Contrôle Lighthouse en échec, avec de quoi le corriger. */
-export interface Issue {
+interface Issue {
   category: Category;
   id: string;
   title: string;
@@ -227,17 +230,17 @@ export function latestPageSpeed(db: Db, siteIds: number[]): Map<number, Run> {
 /** Dernière analyse réussie de chaque site (pour la colonne de la liste). */
 export function lastPageSpeedScores(db: Db, siteIds: number[]): Map<number, number> {
   if (!siteIds.length) return new Map();
+  const latest = db
+    .select({ id: sql<number>`max(${pagespeedRuns.id})` })
+    .from(pagespeedRuns)
+    .where(and(inArray(pagespeedRuns.siteId, siteIds), eq(pagespeedRuns.status, 'ok')))
+    .groupBy(pagespeedRuns.siteId);
   const rows = db
     .select({ siteId: pagespeedRuns.siteId, result: pagespeedRuns.result })
     .from(pagespeedRuns)
-    .where(and(inArray(pagespeedRuns.siteId, siteIds), eq(pagespeedRuns.status, 'ok')))
-    .orderBy(desc(pagespeedRuns.id))
+    .where(inArray(pagespeedRuns.id, latest))
     .all();
-  const out = new Map<number, number>();
-  for (const r of rows) {
-    if (!out.has(r.siteId) && r.result) out.set(r.siteId, (JSON.parse(r.result) as PageSpeedResult).scores.performance);
-  }
-  return out;
+  return new Map(rows.flatMap((r) => (r.result ? [[r.siteId, (JSON.parse(r.result) as PageSpeedResult).scores.performance]] : [])));
 }
 
 /** Premier scan : le site a une URL et n'a encore jamais été analysé. */

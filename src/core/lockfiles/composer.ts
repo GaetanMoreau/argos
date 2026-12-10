@@ -25,3 +25,9 @@ export function minPhpVersion(constraint: string | undefined): string | null {
   if (!versions) return null;
   return versions.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
 }
+
+/** Version de PHP ciblée : `config.platform.php`, sinon la plus basse autorisée par `require.php`. */
+export function phpRuntime(composer: any): Component | null {
+  const version = composer?.config?.platform?.php ?? minPhpVersion(composer?.require?.php);
+  return version ? { ecosystem: 'runtime', name: 'php', version, isDev: false, source: 'file' } : null;
+}

@@ -25,9 +25,11 @@ async function readHeaders(path: string, fields: string[]): Promise<Record<strin
     const { buffer, bytesRead } = await handle.read(Buffer.alloc(8192), 0, 8192, 0);
     const text = buffer.toString('utf8', 0, bytesRead).replace(/\r/g, '\n');
     const out: Record<string, string> = {};
-    for (const field of fields) {
-      const m = text.match(new RegExp(`^(?:[ \\t]*<\\?php)?[ \\t/*#@]*${field}:(.*)$`, 'mi'));
-      const value = m?.[1].replace(/\s*(?:\*\/|\?>).*/, '').trim();
+    const wanted = new Set(fields);
+    for (const match of text.matchAll(/^(?:[ \t]*<\?php)?[ \t/*#@]*([^:\n]+):(.*)$/gim)) {
+      const field = match[1].trim();
+      if (!wanted.has(field)) continue;
+      const value = match[2].replace(/\s*(?:\*\/|\?>).*/, '').trim();
       if (value) out[field] = value;
     }
     return out;

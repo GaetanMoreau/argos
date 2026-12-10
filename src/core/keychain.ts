@@ -16,3 +16,8 @@ export async function readSecret(account: string): Promise<string | null> {
 export async function writeSecret(account: string, value: string) {
   await exec('security', ['add-generic-password', '-U', '-s', SERVICE, '-a', account, '-w', value]);
 }
+
+/** Supprime le secret du trousseau ; sans effet s'il n'existe pas. */
+export async function deleteSecret(account: string) {
+  await exec('security', ['delete-generic-password', '-s', SERVICE, '-a', account]).catch(() => {});
+}

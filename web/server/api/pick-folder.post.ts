@@ -7,7 +7,8 @@ import { expandPath } from '../../../src/core/sites.ts';
  * ou `null` si l'utilisateur annule.
  */
 export default defineEventHandler(async (event) => {
-  const { from } = (await readBody<{ from?: string }>(event)) ?? {};
+  const body = inputRecord(await readBody<unknown>(event));
+  const from = optionalString(body.from, 'Dossier');
   const start = from?.trim() ? expandPath(from) : '';
   const location = start && existsSync(start) ? ` default location (POSIX file ${appleScriptString(start)})` : '';
   try {

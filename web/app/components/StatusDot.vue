@@ -1,16 +1,21 @@
 <script setup lang="ts">
-defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' }>();
+/** `none` : rien de vérifié (ex. configuration d'un site sans URL), à ne pas confondre avec « à jour ». */
+/** `decorative` : l'état est déjà écrit à côté du point, il n'est pas répété aux lecteurs d'écran. */
+const props = defineProps<{ status: 'critical' | 'warning' | 'ok' | 'unknown' | 'none'; label?: string; decorative?: boolean }>();
 
 const LABELS = {
   critical: 'Action urgente',
-  warning: 'À surveiller',
-  ok: 'À jour',
+  warning: 'À planifier',
+  ok: 'Rien à faire',
   unknown: 'Non scanné',
+  none: 'Non vérifié',
 };
+const text = computed(() => props.label ?? LABELS[props.status]);
 </script>
 
 <template>
-  <span class="dot" :class="status" :title="LABELS[status]" role="img" :aria-label="LABELS[status]" />
+  <span v-if="decorative" class="dot" :class="status" aria-hidden="true" />
+  <span v-else class="dot" :class="status" :title="text" role="img" :aria-label="text" />
 </template>
 
 <style scoped>
@@ -21,20 +26,25 @@ const LABELS = {
   height: 9px;
   border-radius: 50%;
 }
+.critical,
+.warning,
+.ok {
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
 .critical {
-  background: var(--critical);
-  box-shadow: 0 0 0 3px var(--critical-soft);
+  color: var(--critical);
 }
 .warning {
-  background: var(--warning-dot);
-  box-shadow: 0 0 0 3px var(--warning-soft);
+  color: var(--warning);
 }
 .ok {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px var(--ok-soft);
+  color: var(--ok);
 }
-.unknown {
+/* Inconnu (jamais scanné, en erreur) ou non vérifié : contour pointillé, jamais un aplat rassurant. */
+.unknown,
+.none {
   background: transparent;
-  border: 1.5px solid var(--unknown);
+  border: 1.5px dashed var(--unknown);
 }
 </style>

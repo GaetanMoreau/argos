@@ -6,12 +6,14 @@ import { clients, components, findings, httpChecks, scans, sites, vulnerabilitie
 import type { Severity } from './types.ts';
 import { updateLag } from './version.ts';
 import { lastPageSpeedScores, latestPageSpeed, type PageSpeedResult } from './pagespeed.ts';
+import type { FixPath } from './lockfiles/fix-path.ts';
+import { classifyFinding, type Priority } from './priority.ts';
+import { scanErrorReason } from './scan-error.ts';
+import { worstStatus, type SiteStatus } from './site-status.ts';
 import type { HttpReport } from './web/check.ts';
 
-/** critical : faille high+ ou exploitée hors dev · warning : autre chose d'ouvert · ok : rien · unknown : jamais scanné ou en erreur. */
-type SiteStatus = 'critical' | 'warning' | 'ok' | 'unknown';
-
-interface SeverityCounts {
+/** Failles ouvertes d'un site. Les compteurs par sévérité, KEV et fin de support ne portent que sur les failles à traiter. */
+interface SeverityCounts extends Record<Priority, number> {
   critical: number;
   high: number;
   medium: number;
@@ -20,13 +22,29 @@ interface SeverityCounts {
   kev: number;
   /** Fins de support et cœur WordPress non sûr. */
   lifecycle: number;
-  dev: number;
+  /** Toutes les failles ouvertes, dev et en attente de correctif comprises. */
   total: number;
 }
 
 const emptyCounts = (): SeverityCounts => ({
-  critical: 0, high: 0, medium: 0, low: 0, unknown: 0, kev: 0, lifecycle: 0, dev: 0, total: 0,
+  critical: 0, high: 0, medium: 0, low: 0, unknown: 0, kev: 0, lifecycle: 0,
+  urgent: 0, action: 0, info: 0, waiting: 0, dev: 0, total: 0,
 });
+
+/**
+ * Failles ouvertes d'un site, en tout et par indicateur : configuration (écosystème `web` : HTTPS, TLS, fichiers
+ * exposés, domaine, e-mail, que je maîtrise entièrement) et dépendances (tout le reste).
+ */
+interface SiteCounts {
+  all: SeverityCounts;
+  config: SeverityCounts;
+  deps: SeverityCounts;
+}
+
+const emptySiteCounts = (): SiteCounts => ({ all: emptyCounts(), config: emptyCounts(), deps: emptyCounts() });
+
+/** Failles à traiter : ni en attente de correctif, ni de dev. */
+const toHandle = (c: SeverityCounts) => c.urgent + c.action + c.info;
 
 const LIFECYCLE = sql`(${vulnerabilities.id} like 'EOL-%' or ${vulnerabilities.id} like 'WP-CORE-%')`;
 
@@ -34,31 +52,35 @@ function openCounts(db: Db, siteIds?: number[]) {
   const rows = db
     .select({
       siteId: findings.siteId,
+      ecosystem: findings.ecosystem,
+      vulnId: vulnerabilities.id,
+      aliases: vulnerabilities.aliases,
+      source: vulnerabilities.source,
       severity: vulnerabilities.severity,
       isDev: findings.isDev,
       isKev: vulnerabilities.isKev,
+      fixedIn: findings.fixedIn,
       lifecycle: sql<number>`${LIFECYCLE}`,
     })
     .from(findings)
     .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
     .where(and(eq(findings.status, 'open'), siteIds ? inArray(findings.siteId, siteIds) : undefined))
     .all();
-  const bySite = new Map<number, SeverityCounts>();
-  const urgent = new Set<number>();
+  const bySite = new Map<number, SiteCounts>();
   for (const r of rows) {
-    const c = bySite.get(r.siteId) ?? emptyCounts();
-    bySite.set(r.siteId, c);
-    c.total++;
-    if (r.isDev) {
-      c.dev++;
-      continue;
+    const site = bySite.get(r.siteId) ?? emptySiteCounts();
+    bySite.set(r.siteId, site);
+    const priority = classifyFinding(r);
+    for (const c of [site.all, r.ecosystem === 'web' ? site.config : site.deps]) {
+      c.total++;
+      c[priority]++;
+      if (priority === 'dev' || priority === 'waiting') continue;
+      c[r.severity]++;
+      if (r.isKev) c.kev++;
+      if (r.lifecycle) c.lifecycle++;
     }
-    c[r.severity]++;
-    if (r.isKev) c.kev++;
-    if (r.lifecycle) c.lifecycle++;
-    if (r.isKev || r.severity === 'critical' || r.severity === 'high') urgent.add(r.siteId);
   }
-  return { bySite, urgent };
+  return bySite;
 }
 
 /** Dernière ligne de `table` pour chaque site (plus grand id). */
@@ -84,17 +106,21 @@ function lastOkScans(db: Db, siteIds: number[]) {
   return new Map(rows.map((r) => [r.siteId, r.id]));
 }
 
-function statusOf(scan: typeof scans.$inferSelect | undefined, counts: SeverityCounts, urgent: boolean): SiteStatus {
+function statusOf(scan: typeof scans.$inferSelect | undefined, counts: SeverityCounts): SiteStatus {
   if (!scan || scan.status !== 'ok') return 'unknown';
-  if (urgent) return 'critical';
-  // Les dépendances de dev ne changent pas l'état du site.
-  return counts.total > counts.dev ? 'warning' : 'ok';
+  if (counts.urgent) return 'critical';
+  return counts.action ? 'warning' : 'ok';
+}
+
+/** État de chaque indicateur ; sans URL, la configuration n'est pas vérifiée (`null`), ce qui n'est pas « à jour ». */
+function indicatorsOf(scan: typeof scans.$inferSelect | undefined, counts: SiteCounts, url: string | null) {
+  return { config: url ? statusOf(scan, counts.config) : null, deps: statusOf(scan, counts.deps) };
 }
 
 export function overview(db: Db) {
   const allSites = db.select().from(sites).where(eq(sites.archived, false)).orderBy(sites.name).all();
   const ids = allSites.map((s) => s.id);
-  const { bySite, urgent } = openCounts(db, ids);
+  const bySite = openCounts(db, ids);
   const scansBySite = latestPerSite(db, scans, ids);
   const okScans = lastOkScans(db, ids);
   const http = latestPerSite(db, httpChecks, ids);
@@ -123,20 +149,27 @@ export function overview(db: Db) {
       .all()
       .map((c) => ({ scanId: c.scanId, lag: updateLag(c.version, c.latest) }))
       .filter((c) => c.lag);
+    const lagsByScan = new Map<number, { updates: number; majorUpdates: number }>();
+    for (const { scanId, lag } of lags) {
+      const count = lagsByScan.get(scanId) ?? { updates: 0, majorUpdates: 0 };
+      count.updates++;
+      if (lag === 'major') count.majorUpdates++;
+      lagsByScan.set(scanId, count);
+    }
     for (const [siteId, scanId] of okScans) {
       const r = byScan.get(scanId);
-      const siteLags = lags.filter((l) => l.scanId === scanId);
+      const siteLags = lagsByScan.get(scanId) ?? { updates: 0, majorUpdates: 0 };
       componentCounts.set(siteId, {
         total: r?.total ?? 0,
         untracked: r?.untracked ?? 0,
-        updates: siteLags.length,
-        majorUpdates: siteLags.filter((l) => l.lag === 'major').length,
+        ...siteLags,
       });
     }
   }
 
   const siteRows = allSites.map((s) => {
-    const counts = bySite.get(s.id) ?? emptyCounts();
+    const siteCounts = bySite.get(s.id) ?? emptySiteCounts();
+    const counts = siteCounts.all;
     const scan = scansBySite.get(s.id);
     return {
       id: s.id,
@@ -144,13 +177,16 @@ export function overview(db: Db) {
       name: s.name,
       url: s.url,
       stack: s.stack ? s.stack.split(',') : [],
-      status: statusOf(scan, counts, urgent.has(s.id)),
+      framework: s.framework ? s.framework.split(',') : [],
+      status: statusOf(scan, counts),
+      indicators: indicatorsOf(scan, siteCounts, s.url),
       counts,
       components: componentCounts.get(s.id) ?? { total: 0, untracked: 0, updates: 0, majorUpdates: 0 },
       httpGrade: s.url ? (http.get(s.id)?.grade ?? null) : null,
       perfScore: perf.get(s.id) ?? null,
       perfRunning: perfRuns.get(s.id)?.status === 'running',
-      lastScan: scan ? { at: scan.startedAt.toISOString(), status: scan.status, error: scan.error } : null,
+      // Cause courte seulement : le message complet, avec son chemin, est sur la fiche du site.
+      lastScan: scan ? { at: scan.startedAt.toISOString(), status: scan.status, reason: scanErrorReason(scan.error) } : null,
     };
   });
 
@@ -160,23 +196,38 @@ export function overview(db: Db) {
     sites: siteRows.length,
     critical: siteRows.filter((s) => s.status === 'critical').length,
     warning: siteRows.filter((s) => s.status === 'warning').length,
-    openFindings: siteRows.reduce((n, s) => n + s.counts.total - s.counts.dev, 0),
+    // Failles à traiter ; celles sans correctif publié sont comptées à part.
+    openFindings: siteRows.reduce((n, s) => n + toHandle(s.counts), 0),
+    waiting: siteRows.reduce((n, s) => n + s.counts.waiting, 0),
     // Comptés en sites, comme les autres chiffres du résumé.
     lifecycle: siteRows.filter((s) => s.counts.lifecycle > 0).length,
     unknown: siteRows.filter((s) => s.status === 'unknown').length,
-    lastScanAt: siteRows.map((s) => s.lastScan?.at).filter(Boolean).sort().at(-1) ?? null,
+    lastScanAt: siteRows.reduce<string | null>((latest, s) => {
+      const at = s.lastScan?.at;
+      return at && (!latest || at > latest) ? at : latest;
+    }, null),
   };
+
+  const sitesByClient = new Map<number, typeof siteRows>();
+  for (const site of siteRows) {
+    const list = sitesByClient.get(site.clientId);
+    if (list) list.push(site);
+    else sitesByClient.set(site.clientId, [site]);
+  }
 
   return {
     totals,
     clients: clientRows
-      .map((c) => ({ id: c.id, name: c.name, sites: siteRows.filter((s) => s.clientId === c.id) }))
+      .map((c) => {
+        const clientSites = sitesByClient.get(c.id) ?? [];
+        return { id: c.id, name: c.name, status: worstStatus(clientSites.map((s) => s.status)), sites: clientSites };
+      })
       .filter((c) => c.sites.length),
   };
 }
 
-/** Date de modification la plus récente des fichiers d'inventaire : la copie locale est-elle fraîche ? */
-function copyFreshness(path: string): string | null {
+/** Dernière modification de la copie locale : lockfiles, cœur et extensions WordPress ou Kirby. */
+export function copyFreshness(path: string): string | null {
   const candidates = [
     'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'composer.lock',
     'wp-includes/version.php', 'wp-content/plugins', 'web/app/plugins', 'kirby/composer.json', 'site/plugins',
@@ -192,11 +243,13 @@ const findingColumns = {
   id: findings.id,
   siteId: findings.siteId,
   siteName: sites.name,
+  clientName: clients.name,
   ecosystem: findings.ecosystem,
   component: findings.componentName,
   version: findings.version,
   isDev: findings.isDev,
   fixedIn: findings.fixedIn,
+  fixPath: findings.fixPath,
   status: findings.status,
   note: findings.note,
   firstSeenAt: findings.firstSeenAt,
@@ -207,6 +260,8 @@ const findingColumns = {
   summary: vulnerabilities.summary,
   severity: vulnerabilities.severity,
   isKev: vulnerabilities.isKev,
+  epss: vulnerabilities.epss,
+  epssPercentile: vulnerabilities.epssPercentile,
   url: vulnerabilities.url,
 };
 
@@ -225,6 +280,7 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
     .select(findingColumns)
     .from(findings)
     .innerJoin(sites, eq(sites.id, findings.siteId))
+    .innerJoin(clients, eq(clients.id, sites.clientId))
     .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
     .where(
       and(
@@ -236,10 +292,13 @@ export function listFindings(db: Db, filters: FindingFilters = {}) {
       ),
     )
     // Fins de support et statut du cœur en tête : ils résument l'action à mener mieux qu'une faille isolée.
-    .orderBy(findings.isDev, desc(vulnerabilities.isKev), SEVERITY_ORDER, desc(LIFECYCLE), sites.name, findings.componentName)
+    // À sévérité égale, l'EPSS départage ; sans score (NULL), la faille vient après.
+    .orderBy(findings.isDev, desc(vulnerabilities.isKev), SEVERITY_ORDER, desc(LIFECYCLE), desc(vulnerabilities.epss), sites.name, findings.componentName)
     .all()
     .map((f) => ({
       ...f,
+      priority: classifyFinding(f),
+      fixPath: f.fixPath ? (JSON.parse(f.fixPath) as FixPath) : null,
       aliases: f.aliases ? f.aliases.split(',') : [],
       firstSeenAt: f.firstSeenAt.toISOString(),
       lastSeenAt: f.lastSeenAt.toISOString(),
@@ -258,14 +317,57 @@ export function pageSpeedView(run: ReturnType<typeof latestPageSpeed> extends Ma
   };
 }
 
-export function siteDetail(db: Db, id: number) {
+/** Versions de WordPress, Nuxt et Kirby dans une liste de composants (clé : nom de la stack en minuscules). */
+export function localVersions(list: { ecosystem: string; name: string; version: string }[]): Record<string, string> {
+  return Object.fromEntries(
+    (
+      [
+        ['wordpress', list.find((c) => c.ecosystem === 'wp-core')],
+        // Nuxt est souvent déclaré en devDependencies : on prend la version quel que soit le flag.
+        ['nuxt', list.find((c) => c.ecosystem === 'npm' && c.name === 'nuxt')],
+        ['kirby', list.find((c) => c.ecosystem === 'packagist' && c.name === 'getkirby/cms')],
+      ] as const
+    ).flatMap(([key, c]) => (c ? [[key, c.version]] : [])),
+  );
+}
+
+/** Site fictif dont la copie locale est ancienne, pour montrer l'avertissement (le site de l'association). */
+const DEMO_STALE_COPY_SITE = 5;
+
+/**
+ * Copie locale d'un site fictif (démo) : ses dossiers n'existent pas. Date plausible et stable, quelques jours avant
+ * le dernier scan, sauf pour un site dont la copie a 94 jours.
+ */
+function demoCopyModifiedAt(siteId: number, lastScanAt: Date | null, now: number): string {
+  const base = lastScanAt?.getTime() ?? now;
+  const days = siteId === DEMO_STALE_COPY_SITE ? 94 : ((siteId * 5) % 9) + 1;
+  return new Date(base - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * `now` : instant de référence pour la fenêtre des corrections récentes (injecté par le rapport et les tests).
+ * `demo` : sites fictifs, dont la date de copie locale est simulée.
+ */
+export function siteDetail(db: Db, id: number, now = Date.now(), { demo = false }: { demo?: boolean } = {}) {
   const site = db.select().from(sites).where(eq(sites.id, id)).get();
   if (!site) return null;
   const client = db.select().from(clients).where(eq(clients.id, site.clientId)).get()!;
-  const { bySite, urgent } = openCounts(db, [id]);
+  const bySite = openCounts(db, [id]);
   const history = db.select().from(scans).where(eq(scans.siteId, id)).orderBy(desc(scans.id)).limit(15).all();
+  // Note des en-têtes relevée par chaque scan (un contrôle HTTP par scan, aucun sans URL ni pour un scan en erreur).
+  const grades = history.length
+    ? new Map(
+        db
+          .select({ scanId: httpChecks.scanId, grade: httpChecks.grade })
+          .from(httpChecks)
+          .where(inArray(httpChecks.scanId, history.map((s) => s.id)))
+          .all()
+          .map((h) => [h.scanId, h.grade]),
+      )
+    : new Map<number | null, string | null>();
   const lastOk = lastOkScans(db, [id]).get(id);
-  const counts = bySite.get(id) ?? emptyCounts();
+  const siteCounts = bySite.get(id) ?? emptySiteCounts();
+  const counts = siteCounts.all;
 
   const inventory = lastOk
     ? db.select().from(components).where(eq(components.scanId, lastOk)).orderBy(components.ecosystem, components.name).all()
@@ -280,12 +382,21 @@ export function siteDetail(db: Db, id: number) {
       path: site.path,
       hosting: site.hosting,
       notes: site.notes,
+      dkimSelector: site.dkimSelector,
       stack: site.stack ? site.stack.split(',') : [],
-      status: statusOf(history[0], counts, urgent.has(id)),
-      copyModifiedAt: existsSync(site.path) ? copyFreshness(site.path) : null,
+      framework: site.framework ? site.framework.split(',') : [],
+      status: statusOf(history[0], counts),
+      indicators: indicatorsOf(history[0], siteCounts, site.url),
+      copyModifiedAt: demo
+        ? demoCopyModifiedAt(site.id, history[0]?.startedAt ?? null, now)
+        : existsSync(site.path)
+          ? copyFreshness(site.path)
+          : null,
     },
     client: { id: client.id, name: client.name },
     counts,
+    /** Failles ouvertes par indicateur, pour détailler l'en-tête de la fiche. */
+    indicatorCounts: { config: siteCounts.config, deps: siteCounts.deps },
     http: httpRow ? (JSON.parse(httpRow.report) as HttpReport) : null,
     pagespeed: pageSpeedView(latestPageSpeed(db, [id]).get(id)),
     /** PHP retenu au dernier scan et d'où il vient ; `manual` = valeur saisie (peut être plus récente que le scan). */
@@ -295,16 +406,7 @@ export function siteDetail(db: Db, id: number) {
       return { version: c?.version ?? site.phpVersion, source: c?.source ?? 'manual', manual: site.phpVersion };
     })(),
     /** Versions de la copie locale, à comparer avec la techno détectée en production (clé : nom en minuscules). */
-    localVersions: Object.fromEntries(
-      (
-        [
-          ['wordpress', inventory.find((c) => c.ecosystem === 'wp-core')],
-          // Nuxt est souvent déclaré en devDependencies : on prend la version quel que soit le flag.
-          ['nuxt', inventory.find((c) => c.ecosystem === 'npm' && c.name === 'nuxt')],
-          ['kirby', inventory.find((c) => c.ecosystem === 'packagist' && c.name === 'getkirby/cms')],
-        ] as const
-      ).flatMap(([key, c]) => (c ? [[key, c.version]] : [])),
-    ) as Record<string, string>,
+    localVersions: localVersions(inventory),
     components: inventory.map((c) => ({
       ecosystem: c.ecosystem,
       name: c.name,
@@ -315,7 +417,7 @@ export function siteDetail(db: Db, id: number) {
       latest: c.latest,
     })),
     findings: listFindings(db, { siteId: id, status: 'all' }).filter(
-      (f) => f.status !== 'fixed' || Date.now() - Date.parse(f.lastSeenAt) < 90 * 24 * 3600 * 1000,
+      (f) => f.status !== 'fixed' || now - Date.parse(f.lastSeenAt) < 90 * 24 * 3600 * 1000,
     ),
     scans: history.map((s) => ({
       id: s.id,
@@ -323,6 +425,9 @@ export function siteDetail(db: Db, id: number) {
       finishedAt: s.finishedAt?.toISOString() ?? null,
       status: s.status,
       error: s.error,
+      opened: s.opened,
+      fixed: s.fixed,
+      httpGrade: grades.get(s.id) ?? null,
     })),
   };
 }

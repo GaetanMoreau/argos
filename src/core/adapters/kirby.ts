@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJsonIfExists } from '../json.ts';
-import { minPhpVersion, normalizeComposerVersion, parseComposerLock } from '../lockfiles/composer.ts';
+import { normalizeComposerVersion, parseComposerLock, phpRuntime } from '../lockfiles/composer.ts';
 import { readNpmLockfile } from '../lockfiles/npm.ts';
 import type { Component, StackAdapter } from '../types.ts';
 
@@ -28,12 +28,6 @@ async function plugins(dir: string, known: Set<string>): Promise<Component[]> {
     if (version && !known.has(name)) out.push(packagist(name, version, 'file'));
   }
   return out;
-}
-
-/** Version de PHP ciblée : `config.platform.php`, sinon la plus basse autorisée par `require.php`. */
-function phpRuntime(composer: any): Component | null {
-  const version = composer?.config?.platform?.php ?? minPhpVersion(composer?.require?.php);
-  return version ? { ecosystem: 'runtime', name: 'php', version, isDev: false, source: 'file' } : null;
 }
 
 export const kirby: StackAdapter = {

@@ -1,5 +1,9 @@
-import { KEY_ACCOUNT } from '../../../../src/core/pagespeed.ts';
+import { KEY_ACCOUNT, maskKey } from '../../../../src/core/pagespeed.ts';
 import { readSecret } from '../../../../src/core/keychain.ts';
 
-/** Indique seulement si une clé existe ; la clé elle-même ne quitte jamais le trousseau. */
-export default defineEventHandler(async () => ({ configured: Boolean(await readSecret(KEY_ACCOUNT)) }));
+/** Indique si une clé existe, sous forme masquée : la clé entière ne quitte jamais le trousseau. */
+export default defineEventHandler(async () => {
+  // Démonstration : clé fictive, pour ne montrer aucun fragment de la vraie clé sur une capture.
+  const key = process.env.ARGOS_DEMO === '1' ? 'AIza-cle-de-demonstration-000' : await readSecret(KEY_ACCOUNT);
+  return { configured: Boolean(key), masked: key ? maskKey(key) : null };
+});

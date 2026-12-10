@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ grade: string | null | undefined; large?: boolean }>();
+const props = defineProps<{ grade: string | null | undefined }>();
 
 const tone = computed(() => {
   if (!props.grade) return '';
@@ -10,7 +10,7 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <span v-if="grade" class="tag grade" :class="[tone, { large }]" :title="`Note des en-têtes de sécurité : ${grade}`">
+  <span v-if="grade" class="tag grade" :class="tone" :title="`Note des en-têtes de sécurité : ${grade}`">
     {{ grade }}
   </span>
   <span v-else class="subtle">—</span>
@@ -20,11 +20,6 @@ const tone = computed(() => {
 .grade {
   justify-content: center;
   min-width: 28px;
-  font-weight: 650;
-}
-.large {
-  height: 28px;
-  min-width: 40px;
-  font-size: 16px;
+  font-weight: 700;
 }
 </style>

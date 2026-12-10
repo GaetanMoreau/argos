@@ -13,24 +13,22 @@ const PERIODS = [
   [90, '3 mois'],
   [365, '12 mois'],
 ] as const;
-const STATUS = {
-  action: ['Action nécessaire', 'critical'],
-  watch: ['À surveiller', 'warning'],
-  healthy: ['En bonne santé', 'ok'],
-  unknown: ['Non vérifié', 'unknown'],
-} as const;
-const PLAIN_SEVERITY: Record<string, [string, string]> = {
-  critical: ['critique', 'critiques'],
-  high: ['important', 'importants'],
-  medium: ['moyen', 'moyens'],
-  low: ['mineur', 'mineurs'],
-  unknown: ['non évalué', 'non évalués'],
-};
 
-const periodStart = computed(() =>
-  data.value ? new Date(Date.parse(data.value.generatedAt) - data.value.days * 86_400_000).toISOString() : null,
-);
+/** « 9 novembre », avec l'année seulement si elle diffère de celle de `ref`. */
+const dayMonth = (iso: string, ref: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: new Date(iso).getFullYear() === new Date(ref).getFullYear() ? undefined : 'numeric',
+  });
+
 const site = computed(() => data.value?.site);
+const period = computed(() => {
+  if (!data.value) return '';
+  const end = data.value.generatedAt;
+  const start = new Date(Date.parse(end) - data.value.days * 86_400_000).toISOString();
+  return `${dayMonth(start, end)} au ${formatDay(end, 'long')}`;
+});
 const print = () => window.print();
 </script>
 
@@ -42,7 +40,7 @@ const print = () => window.print();
 
   <template v-else-if="data && site">
     <div class="toolbar no-print">
-      <NuxtLink :to="`/sites/${site.id}`" class="back small muted">
+      <NuxtLink :to="`/sites/${site.id}`" class="back">
         <ChevronLeft :size="14" aria-hidden="true" /> {{ site.name }}
       </NuxtLink>
       <div class="segmented" role="radiogroup" aria-label="Période">
@@ -56,110 +54,97 @@ const print = () => window.print();
       </button>
     </div>
 
-    <article class="sheet panel">
-      <header class="sheet-head">
-        <img src="/favicon.svg?v=2" alt="" width="28" height="28" />
-        <div class="sheet-title">
-          <h1>Rapport de maintenance · {{ site.name }}</h1>
-          <p class="muted">
-            {{ data.client.name }}<template v-if="site.url"> · {{ displayUrl(site.url) }}</template> · du
-            {{ formatDay(periodStart, 'long') }} au {{ formatDay(data.generatedAt, 'long') }}
-          </p>
-        </div>
-        <span class="status" :class="`status-${STATUS[site.status][1]}`">
-          <StatusDot :status="STATUS[site.status][1]" />
-          {{ STATUS[site.status][0] }}
-        </span>
-      </header>
+    <article class="sheet">
+      <ReportHeader :issuer="data.issuer" :number="data.number" :date="formatDay(data.generatedAt, 'long')" />
 
-      <dl class="facts site-facts">
-        <div>
-          <dt>Technologie</dt>
-          <dd>
-            {{ site.technologies.join(', ') || '—' }}
-            <div v-if="site.php" class="small muted">PHP {{ site.php }}</div>
-          </dd>
-        </div>
-        <div>
-          <dt>Certificat de sécurité</dt>
-          <dd v-if="site.online.certExpiresAt">
-            <span :class="(daysUntil(site.online.certExpiresAt) ?? 99) <= 30 ? 'warning-text' : ''">
-              valable jusqu’au {{ formatDay(site.online.certExpiresAt) }}
-            </span>
-          </dd>
-          <dd v-else class="muted">{{ site.online.https === false ? 'Absent (pas de HTTPS)' : '—' }}</dd>
-        </div>
-        <div>
-          <dt>Nom de domaine</dt>
-          <dd v-if="site.online.domainExpiresAt">
-            <span :class="(daysUntil(site.online.domainExpiresAt) ?? 99) <= 30 ? 'warning-text' : ''">
-              renouvelé jusqu’au {{ formatDay(site.online.domainExpiresAt) }}
-            </span>
-          </dd>
-          <dd v-else class="muted">—</dd>
-        </div>
-        <div>
-          <dt>Vitesse sur mobile</dt>
-          <dd>
-            <ScoreTag :score="site.online.performance" />
-            <span v-if="site.online.performance != null" class="small muted"> / 100</span>
-          </dd>
-        </div>
+      <dl class="info">
+        <dt>Client</dt>
+        <dd class="client">{{ data.client.name }}</dd>
+        <dt>Période</dt>
+        <dd>{{ period }}</dd>
+        <dt>Site</dt>
+        <dd>{{ site.url ? displayUrl(site.url) : site.name }}</dd>
       </dl>
 
-      <div class="columns">
-        <section>
-          <h2>Corrigé sur la période</h2>
-          <p v-if="!site.fixed.total" class="small muted">Aucune correction enregistrée sur la période.</p>
-          <template v-else>
-            <p class="small">{{ plural(site.fixed.total, 'problème corrigé', 'problèmes corrigés') }}, dont :</p>
-            <ul class="small">
-              <li v-for="(item, i) in site.fixed.items" :key="i">
-                <strong>{{ item.component }}</strong> · {{ item.summary }}
-              </li>
-            </ul>
-          </template>
-        </section>
-        <section>
-          <h2>Points ouverts</h2>
-          <p v-if="!site.open.total" class="small ok-text">Aucun point ouvert.</p>
-          <template v-else>
-            <p class="small">
-              {{ plural(site.open.total, 'point à traiter', 'points à traiter')
-              }}<template v-if="site.open.urgent">, dont
-                <strong class="critical-text">{{ plural(site.open.urgent, 'prioritaire', 'prioritaires') }}</strong></template>
-            </p>
-            <p class="small muted">
-              {{
-                Object.entries(site.open.bySeverity)
-                  .map(([severity, count]) => plural(count, ...PLAIN_SEVERITY[severity]!))
-                  .join(' · ')
-              }}
-            </p>
-          </template>
-          <p v-if="site.ignored" class="small muted">
-            {{ plural(site.ignored, 'point écarté', 'points écartés') }} après analyse (sans risque pour ce site).
-          </p>
-          <p v-if="site.updates.total" class="small muted">
-            {{ plural(site.updates.total, 'mise à jour disponible', 'mises à jour disponibles')
-            }}<template v-if="site.updates.major">, dont {{ plural(site.updates.major, 'majeure', 'majeures') }}</template>.
-          </p>
-        </section>
-      </div>
-
-      <section class="recommendations">
-        <h2>Recommandations</h2>
-        <ol v-if="site.recommendations.length" class="small">
-          <li v-for="(rec, i) in site.recommendations" :key="i">{{ rec }}</li>
-        </ol>
-        <p v-else class="small ok-text">Aucune action recommandée pour le moment.</p>
+      <section>
+        <h2>1. En bref</h2>
+        <p>{{ site.brief }}</p>
       </section>
 
-      <footer class="sheet-foot small muted">
-        <template v-if="site.lastScanAt">Dernière vérification le {{ formatDay(site.lastScanAt, 'long') }}. </template>
-        Vérifications automatiques : composants et versions installés comparés aux bases publiques de failles (OSV, WPVulnerability,
-        catalogue CISA des failles exploitées) et aux calendriers de fin de support ; site en ligne (HTTPS, certificat, en-têtes, fichiers
-        sensibles), nom de domaine, e-mail et performance mobile (Google PageSpeed Insights).
+      <section>
+        <h2>2. État du site{{ site.lastScanAt ? ` au ${dayMonth(site.lastScanAt, data.generatedAt)}` : '' }}</h2>
+        <table v-if="site.state.length">
+          <thead>
+            <tr>
+              <th class="col-label">Élément</th>
+              <th class="col-state">État</th>
+              <th>Détail</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in site.state" :key="row.label">
+              <td>{{ row.label }}</td>
+              <td class="state" :class="`tone-${row.tone}`">{{ row.state }}</td>
+              <td>{{ row.detail }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty">Aucune vérification réussie pour ce site.</p>
+      </section>
+
+      <section>
+        <h2>3. Interventions de la période</h2>
+        <table v-if="site.interventions.length">
+          <thead>
+            <tr>
+              <th class="col-date">Date</th>
+              <th>Intervention</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, i) in site.interventions" :key="i">
+              <td class="date">{{ item.date ? formatDay(item.date, 'short') : '' }}</td>
+              <td>{{ item.text }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty">Aucune correction relevée sur la période.</p>
+      </section>
+
+      <section>
+        <h2>4. À prévoir</h2>
+        <template v-if="site.todo.length">
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in site.todo" :key="item.action">
+                <td class="action">
+                  <span class="mark" :class="item.priority ? 'mark-priority' : 'mark-planned'" aria-hidden="true" />
+                  <span class="sr-only">{{ item.priority ? 'À faire en priorité : ' : 'À planifier : ' }}</span>{{ item.action
+                  }}<span v-if="item.due" class="deadline"> — {{ item.due }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="legend" aria-hidden="true">
+            <span><span class="mark mark-priority" />à faire en priorité</span>
+            <span><span class="mark mark-planned" />à planifier</span>
+          </p>
+        </template>
+        <p v-else class="empty">Rien à prévoir pour le moment.</p>
+      </section>
+
+      <footer class="sheet-foot">
+        <span class="method">
+          Vérifications automatiques<template v-if="site.lastScanAt"> du {{ formatDay(site.lastScanAt, 'long') }}</template> : versions
+          installées comparées aux bases publiques de failles (OSV, WPVulnerability, catalogue CISA) et aux calendriers de fin de
+          support<template v-if="site.url"> ; site en ligne, nom de domaine, e-mail et vitesse mobile</template>.
+        </span>
+        <BrandMark v-if="data.issuer.mentionArgos" class="mark-argos" />
       </footer>
     </article>
   </template>
@@ -179,87 +164,153 @@ const print = () => window.print();
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  color: var(--text-3);
 }
 .back:hover {
   color: var(--text);
 }
+
+/* Feuille A4 (794 px à 96 dpi) : un document, sans carte ni pastille. */
 .sheet {
+  width: 794px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 40px 48px;
-}
-.sheet-head {
+  padding: 56px 64px 40px;
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  gap: 28px;
+  background: var(--sheet);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
 }
-.sheet-title {
-  flex: 1;
-  min-width: 0;
+.info {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 110px 1fr 110px 1fr;
+  gap: 4px 12px;
 }
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
+.info dt {
+  color: var(--text-4);
+}
+.info dd {
+  margin: 0;
+}
+.info .client {
   font-weight: 600;
 }
-.status-critical {
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+section h2 {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+section p {
+  margin: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1.5px solid var(--text);
+  color: var(--text-4);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: left;
+}
+td {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.col-label {
+  width: 30%;
+}
+.col-state {
+  width: 22%;
+}
+.col-date {
+  width: 16%;
+}
+.state {
+  font-weight: 600;
+}
+.deadline {
+  font-weight: 600;
+}
+.tone-critical {
   color: var(--critical);
 }
-.status-warning {
+.tone-warning {
   color: var(--warning);
 }
-.status-ok {
+.tone-ok {
   color: var(--ok);
 }
-.status-unknown {
+.date {
+  font-variant-numeric: tabular-nums;
+}
+.empty {
   color: var(--text-3);
 }
-.site-facts {
-  margin-top: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+/* Carré plein : à faire en priorité ; carré vide : à planifier. */
+.mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
 }
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-top: 28px;
+.mark-priority {
+  background: var(--critical);
 }
-h2 {
-  margin-bottom: 6px;
+.mark-planned {
+  border: 1.5px solid var(--warning);
 }
-ul,
-ol {
-  margin: 6px 0 0;
+/* Retrait suspendu : une action sur deux lignes reste alignée à droite du carré. */
+.action {
   padding-left: 18px;
+  text-indent: -18px;
 }
-li + li {
-  margin-top: 4px;
+.legend {
+  display: flex;
+  gap: 16px;
+  color: var(--text-4);
+  font-size: 11.5px;
 }
-.columns p + p {
-  margin-top: 4px;
-}
-.recommendations {
-  margin-top: 28px;
+.legend .mark {
+  margin-right: 6px;
 }
 .sheet-foot {
-  margin-top: 40px;
-  padding-top: 16px;
+  margin-top: 8px;
+  padding-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
   border-top: 1px solid var(--border);
+  color: var(--text-4);
+  font-size: 11px;
+}
+.method {
+  max-width: 520px;
+}
+.mark-argos {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
 }
 @media (max-width: 720px) {
   .sheet {
-    padding: 24px 20px;
+    padding: 28px 20px;
   }
-  .sheet-head {
-    flex-wrap: wrap;
-  }
-  .columns {
-    grid-template-columns: 1fr;
+  .info {
+    grid-template-columns: 80px 1fr;
   }
   .toolbar .btn {
     margin-left: 0;
@@ -267,10 +318,15 @@ li + li {
 }
 @media print {
   .sheet {
-    max-width: none;
+    width: auto;
     padding: 0;
-    border: 0;
     box-shadow: none;
+  }
+  section h2 {
+    break-after: avoid;
+  }
+  tr {
+    break-inside: avoid;
   }
 }
 </style>

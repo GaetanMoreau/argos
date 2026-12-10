@@ -1,49 +1,44 @@
 :root {
-  /* Sans data-theme sur <html>, le thème suit macOS ; le bouton de la barre fixe "light" ou "dark". */
-  color-scheme: light dark;
-  --bg: light-dark(#f6f7f9, #0f1013);
-  --surface: light-dark(#ffffff, #17191d);
-  --surface-2: light-dark(#f1f3f6, #1e2025);
-  --border: light-dark(#e3e6eb, #2a2d33);
-  --border-strong: light-dark(#cfd4dc, #3a3e46);
-  --text: light-dark(#16181d, #eceef2);
-  --text-2: light-dark(#565b66, #a6abb5);
-  --text-3: light-dark(#6b717d, #8b909b);
-  --accent: light-dark(#0b7a57, #4fd1a5);
-  --accent-hover: light-dark(#08624a, #74dcb8);
-  --accent-soft: light-dark(#e2f2eb, #12362a);
-  --on-accent: light-dark(#ffffff, #0f1013);
+  /* Papier (fond), panneaux, survol des lignes et feuille (champs de saisie, feuille du rapport). */
+  --bg: #f4f1ea;
+  --surface: #fffdf9;
+  --surface-2: #f7f3ec;
+  --sheet: #ffffff;
+  /* Trait des panneaux, trait clair (séparateurs internes, étiquettes neutres, navigation active), trait fort (contrôles). */
+  --border: #e4ded2;
+  --border-soft: #ece7dc;
+  --border-strong: #cfc7b8;
+  /* Encre, puis texte secondaire, libellés, métadonnées et en-têtes de tableaux. */
+  --text: #1b2130;
+  --text-2: #3d4454;
+  --text-3: #5b6272;
+  --text-4: #6b7080;
+  /* Paon : la seule couleur d'action (boutons principaux, liens, focus, sélection). Jamais un état. */
+  --accent: #0f766e;
+  --accent-hover: #0b5c56;
+  --on-accent: var(--sheet);
+  /* Or : le logo et la pastille « Démo », rien d'autre. */
+  --gold: #d4901c;
 
-  --critical: light-dark(#c8261c, #ff7b72);
-  --critical-soft: light-dark(#fdecea, #3a1d1b);
-  --on-critical: light-dark(#ffffff, #1a0908);
-  --critical-hover: light-dark(#a51f17, #ff958d);
-  --warning: light-dark(#b45309, #f0b45a);
-  --warning-dot: light-dark(#f59e0b, #f0a33a);
-  --warning-soft: light-dark(#fdf3e2, #362813);
-  --ok: light-dark(#08875a, #4cc38a);
-  --ok-soft: light-dark(#e4f5ee, #15301f);
-  --unknown: light-dark(#8a909c, #7d838e);
+  /* États : corail (urgent), ambre (à planifier, fin de support), vert (sain), gris en pointillé (inconnu).
+     Leurs teintes (fond des étiquettes, halo des pastilles) se calculent avec color-mix(). */
+  --critical: #c73a3a;
+  --critical-hover: color-mix(in srgb, var(--critical) 82%, var(--text));
+  --on-critical: var(--sheet);
+  --warning: #b45f0a;
+  --ok: #2f8f57;
+  --unknown: #8a8f99;
 
-  --shadow-color: light-dark(rgb(16 24 40 / 0.05), rgb(0 0 0 / 0.4));
-  --shadow-sm: 0 1px 2px var(--shadow-color);
-  --radius: 8px;
-  --radius-sm: 6px;
+  /* Panneaux, encarts et notifications, champs, filtres actifs, puis boutons, onglets et étiquettes en pilule. */
+  --radius: 16px;
+  --radius-md: 12px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --radius-pill: 999px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-}
-.theme-switching,
-.theme-switching * {
-  transition: none !important;
-}
-
 *,
 *::before,
 *::after {
@@ -60,12 +55,11 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 400 14px/1.5 var(--font);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text);
 }
 
@@ -73,16 +67,17 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 700;
   text-wrap: balance;
 }
 h1 {
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 16px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
 }
 h3 {
   font-size: 14px;
@@ -124,29 +119,33 @@ code,
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.container {
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 24px;
+  border-radius: var(--radius-xs);
 }
 
 .nowrap {
   white-space: nowrap;
 }
-/* Section d'un onglet (Sécurité en ligne, Performance). */
-.block {
-  margin-top: 24px;
+/* Ligne de détails séparés par des points médians : « CVE-… · corrigé en 2.4.1 · vu hier ». */
+.dot-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+.dot-list > * + *::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--text-4);
+}
+/* Raison donnée pour ignorer une faille. */
+.note {
+  color: var(--text-3);
+  font-style: italic;
 }
 
 .muted {
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .subtle {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .small {
   font-size: 12.5px;
@@ -156,20 +155,25 @@ code,
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+}
+/* Titre d'un panneau latéral (« Dans ce dossier », « Depuis le dernier scan »). */
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
-  font: 500 13px/1 var(--font);
+  font: 400 14px/1 var(--font);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -185,6 +189,7 @@ code,
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
 }
 .btn-primary:hover {
   background: var(--accent-hover);
@@ -195,6 +200,7 @@ code,
   background: var(--critical);
   border-color: var(--critical);
   color: var(--on-critical);
+  font-weight: 600;
 }
 .btn-danger:hover {
   background: var(--critical-hover);
@@ -203,51 +209,163 @@ code,
 .btn-ghost {
   border-color: transparent;
   background: transparent;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .btn-ghost:hover {
   color: var(--text);
 }
 .btn-sm {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12.5px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .input,
 .select {
-  height: 32px;
-  padding: 0 10px;
+  height: 42px;
+  padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--sheet);
   color: var(--text);
-  font: 400 13px/1 var(--font);
+  font: 400 14px/1 var(--font);
 }
+/* Chevron dans la couleur de --text-4 : une image ne lit pas les variables CSS. */
 .select {
   appearance: none;
-  padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b717d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7080' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 10px center;
+  background-position: right 14px center;
   cursor: pointer;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b909b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  }
-}
-:root[data-theme='dark'] .select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b909b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+/* Chemin, version, identifiant saisis : en IBM Plex Mono, que la police de .input écraserait sinon. */
+.input.mono {
+  font-family: var(--mono);
+  font-size: 13px;
 }
 .input::placeholder {
-  color: var(--text-3);
+  color: var(--text-4);
 }
 .input:focus,
 .select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* En-tête de page : fil d'Ariane, titre et phrase d'introduction. */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.crumbs a:hover {
+  color: var(--text);
+}
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Champ de formulaire : libellé au-dessus, « facultatif » en texte secondaire. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field label,
+.field-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.field .input,
+.field .select {
+  width: 100%;
+}
+.optional {
+  color: var(--text-4);
+  font-weight: 400;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Saisie de la clé PageSpeed : champ et bouton sur une ligne. */
+.key-form {
+  display: flex;
+  gap: 8px;
+  max-width: 560px;
+}
+.key-form .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Barre de filtre (Parc, Failles) : filtres actifs (« statut:urgent ») puis recherche libre. */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-4);
+  cursor: text;
+}
+.searchbar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.searchbar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.searchbar input::placeholder {
+  color: var(--text-4);
+}
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--border-soft);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.chip-key {
+  color: var(--text-4);
+}
+.chip button {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-4);
+  cursor: pointer;
+}
+.chip button:hover {
+  color: var(--text);
 }
 
 .table {
@@ -255,24 +373,26 @@ code,
   border-collapse: collapse;
 }
 .table th {
-  padding: 10px 16px;
+  padding: 14px 16px;
   text-align: left;
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-3);
-  border-bottom: 1px solid var(--border);
+  color: var(--text-4);
+  border-bottom: 1px solid var(--border-soft);
   white-space: nowrap;
 }
 .table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-soft);
   vertical-align: middle;
 }
 .table tr:last-child td {
   border-bottom: 0;
 }
+/* Chiffres tabulaires sur les colonnes de chiffres seulement : ailleurs, ils écartent la ponctuation. */
 .table .num {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .table tr.clickable {
   cursor: pointer;
@@ -282,46 +402,56 @@ code,
   background: var(--surface-2);
 }
 
+/* Étiquettes : la couleur de l'état en texte, la même à 10 % en fond. Seule « Exploitée » (KEV) est en aplat. */
 .tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  background: var(--surface-2);
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
   color: var(--text-2);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
+.tag-critical,
+.tag-warning,
+.tag-ok {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
 .tag-critical {
-  background: var(--critical-soft);
   color: var(--critical);
 }
 .tag-warning {
-  background: var(--warning-soft);
   color: var(--warning);
 }
 .tag-ok {
-  background: var(--ok-soft);
   color: var(--ok);
 }
+/* Inconnu ≠ sain : contour pointillé, jamais d'aplat rassurant. */
 .tag-unknown {
   background: transparent;
-  color: var(--text-2);
-  outline: 1px dashed var(--border-strong);
+  color: var(--text-3);
+  outline: 1px dashed var(--unknown);
   outline-offset: -1px;
 }
 .tag-kev {
   background: var(--critical);
   color: var(--on-critical);
-  letter-spacing: 0.02em;
+}
+/* Sévérité non publiée : ni rassurante ni urgente, contour pointillé ambre. */
+.tag-unrated {
+  background: transparent;
+  color: var(--warning);
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
 }
 
 .skeleton {
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--border-soft) 0%, var(--border) 50%, var(--border-soft) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
@@ -338,21 +468,66 @@ code,
   overflow-x: auto;
 }
 
+/* Onglets et filtres en pilule ; l'état actif (onglet choisi, filtre enclenché) passe en encre. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: 400 14px/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.pill[aria-selected='true'],
+.pill[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--sheet);
+  font-weight: 600;
+}
+/* Filtre sur ce qui n'est pas vérifié : même contour pointillé que l'état inconnu. */
+.pill-dashed {
+  border-style: dashed;
+  border-color: var(--unknown);
+}
+.pill-count {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+[aria-selected='true'] > .pill-count,
+[aria-pressed='true'] > .pill-count {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
 }
 .segmented button {
-  height: 26px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-pill);
   background: none;
-  color: var(--text-2);
-  font: 500 13px/1 var(--font);
+  color: var(--text-3);
+  font: 400 13px/1 var(--font);
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -362,12 +537,13 @@ code,
 .segmented button[aria-checked='true'] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
 }
 
 /* Une colonne par case, quel que soit leur nombre (4 ou 5 sur la fiche site). */
 .facts {
   display: grid;
+  margin: 0;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
@@ -376,10 +552,10 @@ code,
   min-width: 0;
 }
 .facts > div + div {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-soft);
 }
 .facts dt {
-  color: var(--text-3);
+  color: var(--text-4);
   font-size: 12px;
   font-weight: 500;
 }
@@ -431,23 +607,16 @@ code,
   }
 }
 
-/* Impression (rapport client) : papier clair, sans la barre de l'application ni les commandes. */
+/* Impression (rapport client) : feuille blanche, sans la barre latérale ni les commandes. */
 @media print {
-  :root {
-    color-scheme: light;
-  }
   body {
-    background: #fff;
+    background: var(--sheet);
   }
-  .topbar,
   .no-print {
     display: none !important;
   }
   .page {
     padding: 0;
-  }
-  .panel {
-    box-shadow: none;
   }
 }
 
@@ -460,20 +629,7 @@ code,
   }
 }
 
-.show-sm {
-  display: none;
-}
-
 @media (max-width: 720px) {
-  .container {
-    padding: 0 16px;
-  }
-  .hide-sm {
-    display: none;
-  }
-  .show-sm {
-    display: block;
-  }
   .facts {
     grid-auto-flow: row;
     grid-template-columns: 1fr 1fr;
@@ -482,6 +638,12 @@ code,
     border-left: 0;
   }
   .facts > div:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-soft);
+  }
+  .key-form {
+    flex-direction: column;
+  }
+  .field-grid {
+    grid-template-columns: 1fr;
   }
 }

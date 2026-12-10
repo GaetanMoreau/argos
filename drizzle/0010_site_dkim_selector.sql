@@ -1,0 +1,1 @@
+ALTER TABLE `site` ADD `dkim_selector` text;

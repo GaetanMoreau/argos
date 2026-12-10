@@ -2,7 +2,9 @@ import { inArray } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { vulnerabilities } from './db/schema.ts';
 import { appleScriptString, exec } from './macos.ts';
+import { classifyFinding, isMalicious } from './priority.ts';
 import type { ScanResult } from './scan.ts';
+import type { NotificationMode } from './settings.ts';
 
 interface Message {
   title: string;
@@ -12,7 +14,7 @@ interface Message {
   body: string;
 }
 
-interface Report {
+export interface Report {
   urgent: Message | null;
   digest: Message | null;
 }
@@ -20,33 +22,41 @@ interface Report {
 const RANK = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 } as const;
 
 /**
- * Urgent : faille critical/high ou exploitée (KEV), hors dépendances de dev.
- * Le reste (y compris les erreurs de scan) part dans le résumé.
+ * Urgent : finding nouveau, ou dont un correctif vient d'être publié, de catégorie `urgent` (voir `classifyFinding`) ;
+ * une faille sans correctif publié ne l'est jamais. Le reste (y compris les erreurs de scan) part dans le résumé.
  */
 export function buildReport(db: Db, results: ScanResult[]): Report {
-  const opened = results.flatMap((r) => r.opened.map((f) => ({ site: r.site.name, f })));
-  const ids = [...new Set(opened.map((o) => o.f.vulnerabilityId))];
+  const events = results.flatMap((r) => [
+    ...r.opened.map((f) => ({ site: r.site.name, f, fixAvailable: false })),
+    ...r.fixAvailable.map((f) => ({ site: r.site.name, f, fixAvailable: true })),
+  ]);
+  const ids = [...new Set(events.map((o) => o.f.vulnerabilityId))];
   const vulns = new Map(
     ids.length ? db.select().from(vulnerabilities).where(inArray(vulnerabilities.id, ids)).all().map((v) => [v.id, v]) : [],
   );
 
-  const lines = opened
-    .map(({ site, f }) => {
+  const lines = events
+    .map(({ site, f, fixAvailable }) => {
       const v = vulns.get(f.vulnerabilityId)!;
-      const urgent = !f.isDev && (v.isKev || v.severity === 'critical' || v.severity === 'high');
-      const tag = v.isKev ? 'EXPLOITÉE' : v.severity;
+      const priority = classifyFinding({ ...f, vulnId: v.id, aliases: v.aliases, source: v.source, severity: v.severity, isKev: v.isKev });
+      const urgent = priority === 'urgent';
+      const state = fixAvailable ? ', correctif disponible' : priority === 'waiting' ? ', sans correctif' : '';
+      const tag = isMalicious(v.id, v.aliases) ? 'MALVEILLANT' : v.isKev ? 'EXPLOITÉE' : `${v.severity}${state}`;
       const fix = f.fixedIn ? ` → ${f.fixedIn}` : '';
       return {
         urgent,
+        fixAvailable,
         rank: v.isKev ? -1 : RANK[v.severity],
         site,
+        component: f.componentName,
         text: `[${tag}] ${site} · ${f.componentName}@${f.version}${fix}\n   ${v.summary ?? v.id}`,
       };
     })
     .sort((a, b) => a.rank - b.rank);
 
   const urgent = lines.filter((l) => l.urgent);
-  const rest = lines.filter((l) => !l.urgent);
+  const rest = lines.filter((l) => !l.urgent && !l.fixAvailable);
+  const fixes = lines.filter((l) => !l.urgent && l.fixAvailable);
   const errors = results.filter((r) => r.error).map((r) => `${r.site.name} : ${r.error}`);
   const sitesOf = (ls: typeof lines) => [...new Set(ls.map((l) => l.site))].join(', ');
 
@@ -59,19 +69,25 @@ export function buildReport(db: Db, results: ScanResult[]): Report {
         }
       : null,
     digest:
-      rest.length || errors.length
+      rest.length || fixes.length || errors.length
         ? {
             title: 'Argos : résumé du scan',
             short: [
               rest.length && `${rest.length} nouveauté(s) : ${sitesOf(rest)}`,
+              fixes.length && `Correctif disponible pour : ${[...new Set(fixes.map((l) => `${l.component} (${l.site})`))].join(', ')}`,
               errors.length && `${errors.length} site(s) en erreur`,
             ]
               .filter(Boolean)
               .join('\n'),
-            body: [...rest.map((l) => l.text), ...errors.map((e) => `[ERREUR] ${e}`)].join('\n'),
+            body: [...rest, ...fixes].map((l) => l.text).concat(errors.map((e) => `[ERREUR] ${e}`)).join('\n'),
           }
         : null,
   };
+}
+
+/** Ce que le réglage « Notifications » laisse afficher ; le journal du scan garde le rapport entier. */
+export function applyNotificationMode(report: Report, mode: NotificationMode): Report {
+  return { urgent: mode === 'none' ? null : report.urgent, digest: mode === 'all' ? report.digest : null };
 }
 
 async function notifyMac(m: Message, urgent: boolean) {

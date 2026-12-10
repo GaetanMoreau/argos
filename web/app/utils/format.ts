@@ -1,3 +1,5 @@
+import { formatEpss } from '../../../src/core/vulns/epss-format.ts';
+
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],
@@ -23,36 +25,47 @@ export function daysUntil(iso: string | null | undefined): number | null {
   return iso ? Math.floor((Date.parse(iso) - Date.now()) / 86_400_000) : null;
 }
 
-/** « 7 févr. 2027 » (ou « 7 février 2027 » en style long) ; « — » sans date. */
-export function formatDay(iso: string | null | undefined, style: 'medium' | 'long' = 'medium'): string {
+/** « 7 févr. 2027 » (« 07/02/2027 » en style court, « 7 février 2027 » en style long) ; « — » sans date. */
+export function formatDay(iso: string | null | undefined, style: 'short' | 'medium' | 'long' = 'medium'): string {
   return iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: style }) : '—';
 }
 
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+/** « 9 déc. 2026, 09:01 », ou « 09/12/2026 09:01 » en style court. */
+export function formatDate(iso: string, style: 'medium' | 'short' = 'medium'): string {
+  return new Date(iso).toLocaleString('fr-FR', { dateStyle: style, timeStyle: 'short' });
 }
 
-export const SEVERITY_LABELS: Record<string, string> = {
-  critical: 'Critique',
-  high: 'Élevée',
-  medium: 'Moyenne',
-  low: 'Faible',
-  unknown: 'Non évaluée',
-};
+/** « aujourd’hui 09:01 », « hier 09:01 », sinon « 3 déc. 09:01 » (avec l'année si ce n'est pas l'année en cours). */
+export function dayTime(iso: string): string {
+  const date = new Date(iso);
+  const now = new Date();
+  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000);
+  if (days === 0) return `aujourd’hui ${time}`;
+  if (days === 1) return `hier ${time}`;
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return `${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' })} ${time}`;
+}
 
-export const STACK_LABELS: Record<string, string> = {
-  wordpress: 'WordPress',
-  kirby: 'Kirby',
-  nuxt: 'Nuxt',
-};
+/** Infobulle du score EPSS : probabilité d'exploitation et rang parmi les failles notées. */
+export function epssTitle(epss: number, percentile: number | null): string {
+  const rank = percentile == null ? '' : `, plus élevée que ${Math.floor(percentile * 100)} % des failles notées`;
+  return `Probabilité d’exploitation dans les 30 jours (EPSS, FIRST) : ${formatEpss(epss)}${rank}`;
+}
+
+export { formatEpss, isNotableEpss } from '../../../src/core/vulns/epss-format.ts';
+
+export { SEVERITY_LABELS } from '../../../src/core/severity-format.ts';
+
+export { STACK_LABELS, stackLabels } from '../../../src/core/frameworks.ts';
 
 export const ECOSYSTEM_LABELS: Record<string, string> = {
   npm: 'npm',
   packagist: 'Composer',
-  'wp-core': 'WordPress',
-  'wp-plugin': 'Plugin',
+  'wp-core': 'Cœur',
+  'wp-plugin': 'Extension',
   'wp-theme': 'Thème',
-  runtime: 'Runtime',
+  runtime: 'Serveur',
   web: 'Site en ligne',
 };
 
@@ -74,6 +87,39 @@ export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
+/** Texte comparable pour une recherche : sans accents ni majuscules. */
+export function fold(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
+}
+
+/**
+ * Ce qu'il reste à faire, en une phrase : « 1 exploitée, 2 urgentes, 3 à planifier ». Une faille exploitée (KEV) est
+ * toujours urgente : elle est nommée à part et n'est pas comptée deux fois. Rien à traiter : chaîne vide.
+ */
+export function todoSummary(c: { urgent: number; action: number; info: number; kev: number }): string {
+  return [
+    c.kev && plural(c.kev, 'exploitée', 'exploitées'),
+    c.urgent - c.kev > 0 && plural(c.urgent - c.kev, 'urgente', 'urgentes'),
+    c.action && `${c.action} à planifier`,
+    c.info && plural(c.info, 'faible', 'faibles'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+type Status = 'critical' | 'warning' | 'ok' | 'unknown';
+
+/** État d'un indicateur (configuration, dépendances) en toutes lettres ; null : configuration non vérifiée. */
+export function indicatorState(status: Status | null): string {
+  if (!status) return 'non vérifiée (pas d’URL)';
+  return { critical: 'action urgente', warning: 'à planifier', ok: 'rien à faire', unknown: 'pas encore scanné' }[status];
+}
+
+/** Seuils de PageSpeed Insights : 90 et plus bon, 50 à 89 à améliorer, moins de 50 mauvais. */
+export function scoreStatus(score: number): Exclude<Status, 'unknown'> {
+  return score >= 90 ? 'ok' : score >= 50 ? 'warning' : 'critical';
 }

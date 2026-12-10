@@ -8,7 +8,7 @@ const tone = computed(() =>
       ? 'tag-warning'
       : props.severity === 'low'
         ? ''
-        : 'tag-unknown', // inconnue ≠ faible : jamais présentée comme rassurante
+        : 'tag-unrated', // non publiée ≠ faible : jamais présentée comme rassurante
 );
 </script>
 

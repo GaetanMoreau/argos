@@ -1,5 +1,7 @@
 import semver from 'semver';
 import type { Db } from '../db/index.ts';
+import { isMalicious } from '../priority.ts';
+import { severityFromVectors } from './cvss.ts';
 import { getJson, mapLimit, postJson, type Fetch } from '../http.ts';
 import type { Component, Ecosystem, Severity, Vulnerability, VulnSourceResult } from '../types.ts';
 
@@ -19,13 +21,24 @@ const SEVERITIES: Record<string, Severity> = {
   LOW: 'low',
 };
 
-function toVulnerability(osv: any): Vulnerability {
+/** Sévérité publiée par la base, sinon déduite du vecteur CVSS, sinon `unknown`. */
+function severityOf(osv: any): Severity {
+  const published = SEVERITIES[String(osv.database_specific?.severity).toUpperCase()];
+  if (published) return published;
+  const vectors = (osv.severity ?? []).filter((s: any) => String(s.type).startsWith('CVSS')).map((s: any) => String(s.score));
+  return severityFromVectors(vectors) ?? 'unknown';
+}
+
+export function toVulnerability(osv: any): Vulnerability {
+  const aliases: string[] = osv.aliases ?? [];
+  const malicious = isMalicious(osv.id, aliases);
   return {
     id: osv.id,
     source: 'osv',
-    aliases: osv.aliases ?? [],
-    summary: osv.summary ?? osv.details?.split('\n')[0] ?? null,
-    severity: SEVERITIES[String(osv.database_specific?.severity).toUpperCase()] ?? 'unknown',
+    aliases,
+    // Le résumé d'OSV (« Malicious code in … ») ne dit pas quoi faire.
+    summary: malicious ? 'Paquet malveillant : à supprimer immédiatement' : (osv.summary ?? osv.details?.split('\n')[0] ?? null),
+    severity: malicious ? 'critical' : severityOf(osv),
     cvss: osv.severity?.find((s: any) => s.type.startsWith('CVSS'))?.score ?? null,
     url: `https://osv.dev/vulnerability/${osv.id}`,
   };

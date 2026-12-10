@@ -3,7 +3,19 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { createClient, createSite, deleteSite, expandPath, InputError, inspectPath, updateSite } from '../src/core/sites.ts';
+import { clients as clientRows, sites as siteRows } from '../src/core/db/schema.ts';
+import {
+  createClient,
+  createSite,
+  createSiteWithClient,
+  deleteSite,
+  expandPath,
+  InputError,
+  inspectPath,
+  moveSite,
+  updateSite,
+  updateSiteWithPath,
+} from '../src/core/sites.ts';
 
 describe('expandPath', () => {
   it('développe ~ et rend le chemin absolu', () => {
@@ -36,10 +48,12 @@ describe('clients et sites', () => {
   it('crée un site : nom par défaut, URL complétée, stack détectée, doublon refusé', async () => {
     const client = createClient(db, 'Atelier');
     const { site, stack } = await createSite(db, { clientId: client.id, path: project, url: 'boutique.fr' });
-    expect(site).toMatchObject({ name: 'boutique', url: 'https://boutique.fr', stack: 'nuxt' });
+    expect(site).toMatchObject({ name: 'boutique', url: 'https://boutique.fr', stack: 'nuxt', phpVersion: null });
     expect(stack).toEqual(['nuxt']);
     await expect(createSite(db, { clientId: client.id, path: project })).rejects.toThrow(/déjà suivi/);
     await expect(createSite(db, { clientId: client.id, path: join(root, 'absent') })).rejects.toThrow(/introuvable/);
+    const advanced = await createSite(db, { clientId: client.id, path: join(root, 'brouillon'), phpVersion: '8.3', dkimSelector: 'S2024' });
+    expect(advanced.site).toMatchObject({ phpVersion: '8.3', dkimSelector: 's2024' });
   });
 
   it('inspecte un chemin en cours de saisie et suggère les sous-dossiers', async () => {
@@ -52,6 +66,49 @@ describe('clients et sites', () => {
 
     const target = await inspectPath(db, project);
     expect(target).toMatchObject({ exists: true, stack: ['nuxt'], registered: false });
+    expect(target.folder?.problem).toMatch(/Aucun lockfile/);
+    expect((await inspectPath(db, join(root, 'brouillon'))).folder).toBeNull();
+  });
+
+  it('résume le dossier comme au scan : stack et version, Node, lockfile, dépendances', async () => {
+    writeFileSync(join(project, '.nvmrc'), 'v20\n');
+    writeFileSync(
+      join(project, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { dependencies: { nuxt: '^4' } },
+          'node_modules/nuxt': { version: '4.1.0' },
+          'node_modules/vue': { version: '3.5.0' },
+          'node_modules/vitest': { version: '3.0.0', dev: true },
+        },
+      }),
+    );
+    expect((await inspectPath(db, project)).folder).toMatchObject({
+      stack: ['Nuxt 4.1.0'],
+      runtimes: [{ name: 'nodejs', version: '20' }],
+      lockfiles: ['package-lock.json'],
+      packages: { total: 3, direct: 1, dev: 1 },
+      extensions: 0,
+      problem: null,
+    });
+  });
+
+  it('change le dossier d’un site : stack détectée, dossier vide ou déjà suivi refusé', async () => {
+    const client = createClient(db, 'Atelier');
+    const { site } = await createSite(db, { clientId: client.id, path: join(root, 'brouillon') });
+    expect(site.stack).toBe('');
+    await expect(moveSite(db, site.id, join(root, 'brouillon'))).rejects.toThrow(/Aucune stack reconnue/);
+    await expect(moveSite(db, site.id, join(root, 'absent'))).rejects.toThrow(/introuvable/);
+    expect(await moveSite(db, site.id, project)).toMatchObject({ id: site.id, path: project, stack: 'nuxt' });
+    // Le même dossier pour le même site : rien à refuser.
+    expect((await moveSite(db, site.id, `${project}/`)).path).toBe(project);
+    const { site: other } = await createSite(db, { clientId: client.id, path: root });
+    await expect(moveSite(db, other.id, project)).rejects.toThrow(/déjà suivi/);
+    const spare = join(root, 'autre');
+    mkdirSync(spare);
+    writeFileSync(join(spare, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^4' } }));
+    await expect(moveSite(db, 999, spare)).rejects.toThrow(/Site introuvable/);
   });
 });
 
@@ -65,6 +122,47 @@ describe('modification de site', () => {
     expect(updateSite(db, site.id, { url: '' }).url).toBeNull();
     expect(() => updateSite(db, site.id, { url: 'pas une url' })).toThrow(/URL invalide/);
     expect(() => updateSite(db, 999, { hosting: 'x' })).toThrow(/introuvable/);
+    expect(updateSite(db, site.id, { dkimSelector: ' S2024 ' }).dkimSelector).toBe('s2024');
+    expect(updateSite(db, site.id, { dkimSelector: 'k1.mail' }).dkimSelector).toBe('k1.mail');
+    expect(updateSite(db, site.id, { dkimSelector: '' }).dkimSelector).toBeNull();
+    expect(() => updateSite(db, site.id, { dkimSelector: 's2024._domainkey' })).toThrow(/Sélecteur DKIM invalide/);
+    expect(() => updateSite(db, site.id, { dkimSelector: 'avec espace' })).toThrow(/Sélecteur DKIM invalide/);
+    expect(() => updateSite(db, site.id, {})).toThrow(/Aucune modification/);
+  });
+
+  it('valide tous les champs avant de changer le dossier', async () => {
+    const db = openDb(':memory:');
+    const root = mkdtempSync(join(tmpdir(), 'argos-atomic-'));
+    const original = join(root, 'original');
+    const replacement = join(root, 'replacement');
+    for (const dir of [original, replacement]) {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { nuxt: '^4' } }));
+    }
+    const client = createClient(db, 'A');
+    const { site } = await createSite(db, { clientId: client.id, path: original });
+
+    await expect(updateSiteWithPath(db, site.id, { path: replacement, url: 'pas une url' })).rejects.toThrow(/URL invalide/);
+    expect(db.select().from(siteRows).get()?.path).toBe(original);
+    await expect(updateSiteWithPath(db, site.id, { path: replacement, url: 'exemple.fr' })).resolves.toMatchObject({
+      path: replacement,
+      url: 'https://exemple.fr',
+      stack: 'nuxt',
+    });
+  });
+
+  it('crée un nouveau client et son site atomiquement', async () => {
+    const db = openDb(':memory:');
+    const path = mkdtempSync(join(tmpdir(), 'argos-client-site-'));
+    const results = await Promise.allSettled([
+      createSiteWithClient(db, { path }, 'A'),
+      createSiteWithClient(db, { path }, 'B'),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    expect(db.select().from(clientRows).all()).toHaveLength(1);
+    expect(db.select().from(siteRows).all()).toHaveLength(1);
   });
 });
 

@@ -5,15 +5,54 @@ import type { Component, Match, VulnSourceResult } from '../types.ts';
 const DAY = 24 * 60 * 60 * 1000;
 const SOON = 90 * DAY;
 
-/** Composants suivis sur endoflife.date (Vue est exclu : chaque mineure y devient EOL dès la suivante). */
-const PRODUCTS: Record<string, { product: string; label: string }> = {
+interface Product {
+  product: string;
+  label: string;
+  /** Seulement s'il est déclaré directement dans le projet (un framework tiré par une dépendance n'est pas le choix du site). */
+  directOnly?: boolean;
+  /** Ne juger que la majeure : endoflife.date publie Vue par mineure, chacune EOL dès la suivante, ce qui serait du bruit. */
+  majorOnly?: boolean;
+}
+
+/** Composants suivis sur endoflife.date. */
+const PRODUCTS: Record<string, Product> = {
   'runtime:nodejs': { product: 'nodejs', label: 'Node.js' },
   'runtime:php': { product: 'php', label: 'PHP' },
   'npm:nuxt': { product: 'nuxt', label: 'Nuxt' },
   'packagist:getkirby/cms': { product: 'kirby', label: 'Kirby' },
+  'npm:react': { product: 'react', label: 'React', directOnly: true },
+  'npm:next': { product: 'nextjs', label: 'Next.js', directOnly: true },
+  'npm:@angular/core': { product: 'angular', label: 'Angular', directOnly: true },
+  'npm:svelte': { product: 'svelte', label: 'Svelte', directOnly: true },
+  'npm:@strapi/strapi': { product: 'strapi', label: 'Strapi', directOnly: true },
+  'packagist:laravel/framework': { product: 'laravel', label: 'Laravel' },
+  'packagist:symfony/framework-bundle': { product: 'symfony', label: 'Symfony' },
+  'packagist:craftcms/cms': { product: 'craft-cms', label: 'Craft CMS' },
+  'packagist:statamic/cms': { product: 'statamic', label: 'Statamic' },
+  'packagist:drupal/core': { product: 'drupal', label: 'Drupal' },
+  'npm:vue': { product: 'vue', label: 'Vue', directOnly: true, majorOnly: true },
 };
 
-const productOf = (c: Component) => (c.isDev ? undefined : PRODUCTS[`${c.ecosystem}:${c.name}`]);
+function productOf(c: Component): Product | undefined {
+  const p = c.isDev ? undefined : PRODUCTS[`${c.ecosystem}:${c.name}`];
+  return p?.directOnly && !c.direct ? undefined : p;
+}
+
+/**
+ * Branche majeure agrégée à partir des mineures (`2.6`, `2.7` → `2`) : terminée seulement si toutes le sont,
+ * à la date de fin de la dernière.
+ */
+export function findMajorRelease(releases: any[], version: string): any | null {
+  const major = version.split('.')[0];
+  const minors = releases.filter((r) => String(r.name).split('.')[0] === major);
+  if (!minors.length) return null;
+  const ends = minors.map((r) => r.eolFrom);
+  return {
+    name: major,
+    isEol: minors.every((r) => r.isEol),
+    eolFrom: ends.includes(null) || ends.includes(undefined) ? null : ends.sort().at(-1),
+  };
+}
 
 /** Branche correspondant à la version : `8.1.0` → `8.1` sinon `8`. */
 export function findRelease(releases: any[], version: string): any | null {
@@ -37,9 +76,9 @@ export async function queryEndOfLife(db: Db, fetcher: Fetch, components: Compone
 
   const matches: Match[] = [];
   for (const component of covered) {
-    const { product, label } = productOf(component)!;
+    const { product, label, majorOnly } = productOf(component)!;
     const releases: any[] = data.get(product)?.result?.releases ?? [];
-    const release = findRelease(releases, component.version);
+    const release = (majorOnly ? findMajorRelease : findRelease)(releases, component.version);
     if (!release?.eolFrom) continue;
 
     const eol = Date.parse(release.eolFrom);

@@ -43,6 +43,69 @@
       "when": 1793006648171,
       "tag": "0005_component_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796745247880,
+      "tag": "0006_finding_direct",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796746190711,
+      "tag": "0007_finding_fix_path",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796748164733,
+      "tag": "0008_site_framework",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796749011202,
+      "tag": "0009_vulnerability_epss",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796812426312,
+      "tag": "0010_site_dkim_selector",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796836427076,
+      "tag": "0011_scan_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796897562358,
+      "tag": "0012_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796898626111,
+      "tag": "0013_finding_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796905062079,
+      "tag": "0014_romantic_captain_universe",
+      "breakpoints": true
     }
   ]
 }

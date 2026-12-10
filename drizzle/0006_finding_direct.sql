@@ -1,0 +1,1 @@
+ALTER TABLE `finding` ADD `direct` integer DEFAULT false NOT NULL;

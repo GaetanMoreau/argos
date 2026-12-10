@@ -29,6 +29,19 @@ describe('rejectRequest', () => {
   });
 });
 
+describe('mode démonstration', () => {
+  it('lecture seule : les lectures passent, toute modification est refusée', () => {
+    const json = 'application/json';
+    expect(rejectRequest({ ...local, method: 'GET', demo: true })).toBeNull();
+    expect(rejectRequest({ ...local, method: 'POST', origin: 'http://localhost:4000', contentType: json, demo: true })).toBe(
+      'Démonstration : lecture seule',
+    );
+    expect(rejectRequest({ ...local, method: 'DELETE', demo: true })).toBe('Démonstration : lecture seule');
+    // Les protections habituelles passent avant.
+    expect(rejectRequest({ host: 'evil.example', method: 'POST', demo: true })).toBe('Hôte non autorisé');
+  });
+});
+
 describe('httpUrlOrNull', () => {
   it('ne garde que les liens http(s)', () => {
     expect(httpUrlOrNull('https://wpscan.com/v/1')).toBe('https://wpscan.com/v/1');

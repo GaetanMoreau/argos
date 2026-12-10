@@ -1,7 +1,7 @@
 import type { Component } from './types.ts';
 import type { HttpReport } from './web/check.ts';
 
-const PHP_STACKS = new Set(['kirby', 'wordpress']);
+const PHP_STACKS = new Set(['kirby', 'wordpress', 'php']);
 
 /** Version de PHP annoncée par le serveur (`X-Powered-By: PHP/8.5.1`), si l'en-tête n'est pas masqué. */
 export function phpFromReport(report: HttpReport | null): string | null {

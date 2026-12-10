@@ -1,6 +1,7 @@
 import { mapLimit, type Fetch } from '../http.ts';
 import type { Severity } from '../types.ts';
 import { readBody, USER_AGENT } from './check.ts';
+import { findSecrets, SECRET_TITLES, type SecretKind } from './secrets.ts';
 
 interface Probe {
   id: string;
@@ -132,6 +133,78 @@ const PROBES: Probe[] = [
   },
 ];
 
+/** Identifiants de toutes les vérifications d'exposition (finding `EXPOSED-<ID en majuscules>`). */
+export const EXPOSURE_IDS: string[] = [
+  ...PROBES.map((p) => p.id),
+  'sourcemap',
+  ...Object.keys(SECRET_TITLES).map((kind) => `secret-${kind}`),
+];
+
+/** Stacks dont le site public est une application JavaScript compilée. */
+const JS_STACKS = ['nuxt', 'javascript'];
+const MAX_SCRIPTS = 3;
+
+/**
+ * Scripts principaux de la page : `<script src>` servis par le site lui-même (les scripts tiers ne sont pas son code),
+ * en adresse absolue, dans l'ordre de la page.
+ */
+export function mainScripts(html: string, pageUrl: string): string[] {
+  const origin = new URL(pageUrl).origin;
+  const found: string[] = [];
+  for (const [, , src] of html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*(["'])([^"']+)\1/gi)) {
+    let url: URL;
+    try {
+      url = new URL(src, pageUrl);
+    } catch {
+      continue;
+    }
+    if (url.origin !== origin || found.includes(url.href)) continue;
+    found.push(url.href);
+    if (found.length === MAX_SCRIPTS) break;
+  }
+  return found;
+}
+
+/** Contenu d'une source map (v3) : lu sur un début de fichier, une source map entière dépasse souvent la limite lue. */
+const isSourceMap = (b: string) => /^\s*\{/.test(b) && /"version"\s*:\s*3\b/.test(b) && /"(sources|mappings)"\s*:/.test(b);
+
+/** Source map publiée à côté de chaque script principal (`<script>.map`). */
+function sourceMapProbe(scripts: string[]): Probe {
+  return {
+    id: 'sourcemap',
+    paths: scripts.map((s) => {
+      const url = new URL(s);
+      return `${url.pathname}.map`;
+    }),
+    severity: 'low',
+    title: 'Source maps publiques : le code source du site est lisible tel qu’écrit',
+    matches: isSourceMap,
+  };
+}
+
+/** Un bundle principal pèse souvent plusieurs centaines de Kio : on en lit assez pour couvrir le cas courant. */
+const MAX_SCRIPT = 3 * 1024 * 1024;
+
+/** Secrets cherchés dans les scripts principaux : une vérification par nature de secret. */
+async function checkSecrets(fetcher: Fetch, scripts: string[]): Promise<Exposure[]> {
+  const read = await mapLimit(scripts, 3, async (url) => {
+    const res = await probePath(fetcher, url, MAX_SCRIPT);
+    return { url, body: res?.status === 200 ? res.body : null };
+  });
+  const found = new Map<SecretKind, string>();
+  for (const { url, body } of read) {
+    for (const kind of body ? findSecrets(body) : []) if (!found.has(kind)) found.set(kind, url);
+  }
+  const status: ExposureStatus = read.some((r) => r.body !== null) ? 'ok' : 'unknown';
+  return (Object.keys(SECRET_TITLES) as SecretKind[]).map((kind) => ({
+    id: `secret-${kind}`,
+    title: SECRET_TITLES[kind],
+    severity: 'high',
+    status: found.has(kind) ? 'exposed' : status,
+    url: found.get(kind) ?? scripts[0],
+  }));
+}
+
 type ExposureStatus = 'exposed' | 'ok' | 'unknown';
 
 export interface Exposure {
@@ -146,14 +219,14 @@ export interface Exposure {
 const TIMEOUT = 8000;
 const MAX_BODY = 64 * 1024;
 
-async function probePath(fetcher: Fetch, url: string): Promise<{ status: number; body: string } | null> {
+async function probePath(fetcher: Fetch, url: string, limit = MAX_BODY): Promise<{ status: number; body: string } | null> {
   try {
     const res = await fetcher(url, { redirect: 'manual', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT) });
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {});
       return { status: res.status, body: '' };
     }
-    return { status: 200, body: await readBody(res, MAX_BODY) };
+    return { status: 200, body: await readBody(res, limit) };
   } catch {
     return null;
   }
@@ -163,10 +236,19 @@ async function probePath(fetcher: Fetch, url: string): Promise<{ status: number;
  * Cherche les fichiers sensibles laissés accessibles en production. Requêtes GET en lecture seule, sans suivre les
  * redirections (une redirection n'expose rien), et seulement les vérifications de la stack du site.
  */
-export async function checkExposures(baseUrl: string, stack: string[], fetcher: Fetch = fetch): Promise<Exposure[]> {
+export async function checkExposures(
+  baseUrl: string,
+  stack: string[],
+  fetcher: Fetch = fetch,
+  /** Scripts principaux de la page d'accueil (voir `mainScripts`) : sans eux, pas de vérification des source maps. */
+  scripts: string[] = [],
+): Promise<Exposure[]> {
   const origin = new URL(baseUrl).origin;
   const probes = PROBES.filter((p) => !p.stacks || p.stacks.some((s) => stack.includes(s)));
-  return mapLimit(probes, 4, async (probe): Promise<Exposure> => {
+  const own = scripts.filter((s) => new URL(s).origin === origin);
+  const jsSite = own.length > 0 && JS_STACKS.some((s) => stack.includes(s));
+  if (jsSite) probes.push(sourceMapProbe(own));
+  const files = mapLimit(probes, 4, async (probe): Promise<Exposure> => {
     let reachable = false;
     for (const path of probe.paths) {
       const res = await probePath(fetcher, origin + path);
@@ -177,4 +259,6 @@ export async function checkExposures(baseUrl: string, stack: string[], fetcher: 
     }
     return { id: probe.id, title: probe.title, severity: probe.severity, status: reachable ? 'ok' : 'unknown', url: origin + probe.paths[0] };
   });
+  const [exposures, secrets] = await Promise.all([files, jsSite ? checkSecrets(fetcher, own) : []]);
+  return [...exposures, ...secrets];
 }

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck et tests
+    # Aucun test n'appelle les outils de macOS (notifications, trousseau, launchd) : Linux suffit.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # L'interface (fichiers .vue) n'est couverte ni par tsc ni par les tests : la compiler attrape ses erreurs.
+      # Un module Node importé côté navigateur (code serveur embarqué par erreur) fait aussi échouer l'étape.
+      - name: Compilation de l'interface
+        run: |
+          npx nuxt build web 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "externalized for browser compatibility" build.log; then
+            echo "Code serveur importé côté navigateur :"
+            grep "externalized for browser compatibility" build.log
+            exit 1
+          fi
