@@ -31,8 +31,8 @@ describe('base de démonstration', () => {
     // Un site vert qui a pourtant des failles en attente de correctif, et un site vert sans rien.
     expect(all.some((s) => s.status === 'ok' && s.counts.waiting > 0)).toBe(true);
     expect(all.some((s) => s.status === 'ok' && s.counts.total === 0)).toBe(true);
-    // Un scan en erreur, avec son message.
-    expect(all.some((s) => s.lastScan?.status === 'error' && s.lastScan.error)).toBe(true);
+    // Un scan en erreur, avec sa cause courte.
+    expect(all.some((s) => s.lastScan?.status === 'error' && s.lastScan.reason === 'aucun lockfile')).toBe(true);
     // Les deux indicateurs prennent des valeurs différentes d'un site à l'autre.
     expect(new Set(all.map((s) => s.indicators.config))).toContain(null);
     expect(all.some((s) => s.indicators.config !== s.indicators.deps && s.status !== 'unknown')).toBe(true);

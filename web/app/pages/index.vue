@@ -298,9 +298,9 @@ const extras = (s: SiteRow) =>
                   <StatusDot :status="site.indicators.deps" :label="`Dépendances : ${indicatorState(site.indicators.deps)}`" />
                 </td>
                 <td class="todo">
-                  <span v-if="site.lastScan?.status === 'error'" class="critical-text scan-error" :title="site.lastScan.error ?? ''">
+                  <span v-if="site.lastScan?.status === 'error'" class="critical-text">
                     {{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur'
-                    }}<template v-if="site.lastScan.error"> : {{ site.lastScan.error }}</template>
+                    }}<template v-if="site.lastScan.reason"> · {{ site.lastScan.reason }}</template>
                   </span>
                   <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="muted">Pas encore scanné</span>
                   <span v-else-if="site.status !== 'unknown'" :class="TODO_TONE[site.status]">{{ todoSummary(site.counts) || 'Rien à faire' }}</span>
@@ -542,14 +542,6 @@ const extras = (s: SiteRow) =>
 }
 .todo > span {
   display: block;
-}
-.todo .scan-error {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  max-width: 40ch;
-  overflow: hidden;
-  overflow-wrap: anywhere;
 }
 .no-match {
   padding: 20px;

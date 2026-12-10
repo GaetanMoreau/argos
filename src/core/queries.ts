@@ -8,6 +8,7 @@ import { updateLag } from './version.ts';
 import { lastPageSpeedScores, latestPageSpeed, type PageSpeedResult } from './pagespeed.ts';
 import type { FixPath } from './lockfiles/fix-path.ts';
 import { classifyFinding, type Priority } from './priority.ts';
+import { scanErrorReason } from './scan-error.ts';
 import { worstStatus, type SiteStatus } from './site-status.ts';
 import type { HttpReport } from './web/check.ts';
 
@@ -178,7 +179,8 @@ export function overview(db: Db) {
       httpGrade: s.url ? (http.get(s.id)?.grade ?? null) : null,
       perfScore: perf.get(s.id) ?? null,
       perfRunning: perfRuns.get(s.id)?.status === 'running',
-      lastScan: scan ? { at: scan.startedAt.toISOString(), status: scan.status, error: scan.error } : null,
+      // Cause courte seulement : le message complet, avec son chemin, est sur la fiche du site.
+      lastScan: scan ? { at: scan.startedAt.toISOString(), status: scan.status, reason: scanErrorReason(scan.error) } : null,
     };
   });
 
