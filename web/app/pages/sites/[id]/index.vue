@@ -201,15 +201,21 @@ async function savePhp() {
   }
 }
 
-// Suppression : confirmation en place, le focus va sur « Annuler » pour éviter une validation par réflexe.
+// Suppression : encart en bas de la fiche, remplacé sur place par la confirmation. Le focus va sur « Annuler »
+// pour éviter une validation par réflexe, et revient sur « Supprimer… » si on annule.
 const confirmingDelete = ref(false);
 const deleting = ref(false);
 const deleteError = ref<string | null>(null);
+const deleteButton = ref<HTMLButtonElement | null>(null);
 const cancelDeleteButton = ref<HTMLButtonElement | null>(null);
 function askDelete() {
   confirmingDelete.value = true;
   deleteError.value = null;
   nextTick(() => cancelDeleteButton.value?.focus());
+}
+function cancelDelete() {
+  confirmingDelete.value = false;
+  nextTick(() => deleteButton.value?.focus());
 }
 async function removeSite() {
   deleting.value = true;
@@ -266,7 +272,6 @@ async function removeSite() {
         >
           SBOM
         </a>
-        <button class="btn btn-ghost delete" :disabled="confirmingDelete" @click="askDelete">Supprimer…</button>
         <button
           class="btn"
           :class="{ 'btn-primary': !demo }"
@@ -279,21 +284,6 @@ async function removeSite() {
         </button>
       </div>
     </header>
-
-    <div v-if="confirmingDelete" class="panel confirm" role="alertdialog" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Supprimer « {{ data.site.name }} » ?</h2>
-      <p>
-        Ses scans, failles et inventaire seront effacés d’Argos. Le client {{ data.client.name }} et les fichiers du
-        projet sont conservés : le site pourra être ajouté à nouveau.
-      </p>
-      <p v-if="deleteError" class="critical-text small" role="alert">{{ deleteError }}</p>
-      <div class="confirm-actions">
-        <button ref="cancelDeleteButton" class="btn" @click="confirmingDelete = false">Annuler</button>
-        <button class="btn btn-danger" :disabled="deleting" @click="removeSite">
-          {{ deleting ? 'Suppression…' : 'Supprimer définitivement' }}
-        </button>
-      </div>
-    </div>
 
     <div v-if="lastScan?.status === 'error'" class="panel alert alert-critical" role="alert">
       <StatusDot status="critical" decorative />
@@ -604,6 +594,28 @@ async function removeSite() {
       </div>
       <p class="small muted foot">Un scan en erreur ne marque aucune faille comme corrigée.</p>
     </section>
+
+    <div v-if="confirmingDelete" class="panel confirm" role="alertdialog" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Supprimer « {{ data.site.name }} » ?</h2>
+      <p class="confirm-text">
+        Ses scans, failles et inventaire seront effacés d’Argos. Le client {{ data.client.name }} et les fichiers du
+        projet sont conservés : le site pourra être ajouté à nouveau.
+      </p>
+      <p v-if="deleteError" class="critical-text small" role="alert">{{ deleteError }}</p>
+      <div class="confirm-actions">
+        <button ref="cancelDeleteButton" class="btn" @click="cancelDelete">Annuler</button>
+        <button class="btn btn-danger" :disabled="deleting" @click="removeSite">
+          {{ deleting ? 'Suppression…' : 'Supprimer définitivement' }}
+        </button>
+      </div>
+    </div>
+    <section v-else class="panel removal" aria-labelledby="removal-title">
+      <div class="removal-text">
+        <h2 id="removal-title" class="panel-title">Supprimer ce site d’Argos</h2>
+        <p class="small muted">Les fichiers du projet sur votre Mac ne sont pas touchés.</p>
+      </div>
+      <button ref="deleteButton" class="btn btn-ghost delete" @click="askDelete">Supprimer…</button>
+    </section>
   </div>
 </template>
 
@@ -657,19 +669,32 @@ async function removeSite() {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Encart de suppression en bas de la fiche ; la confirmation prend sa place, bordée de corail. */
+.removal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+}
+.removal-text {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 2px;
+}
 .delete {
   color: var(--critical);
-}
-.confirm {
-  border-color: var(--critical);
+  font-weight: 600;
 }
 .confirm {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 22px 24px;
+  border-color: var(--critical);
 }
-.confirm p {
+.confirm-text {
   max-width: 72ch;
   color: var(--text-2);
 }
