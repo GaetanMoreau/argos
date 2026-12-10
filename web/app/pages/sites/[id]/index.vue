@@ -280,7 +280,7 @@ async function removeSite() {
           @click="scanThis"
         >
           <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
-          {{ running ? 'Scan en cours…' : demo ? 'Indisponible en démo' : 'Scanner ce site' }}
+          {{ running ? 'Scan en cours…' : 'Scanner ce site' }}
         </button>
       </div>
     </header>
@@ -354,11 +354,13 @@ async function removeSite() {
           <span v-else-if="!showPhp" class="subtle">Non renseigné</span>
           <template v-if="showPhp">
             <template v-if="data.site.hosting">, </template>
-            <span v-if="data.php?.version" :title="phpOrigin.text">PHP {{ data.php.manual ?? data.php.version }}</span>
-            <span v-else class="subtle">PHP inconnu</span>
-            <button class="inline-edit link small" @click="startPhpEdit">
-              {{ data.php?.manual ? 'Modifier' : 'Corriger' }}
-            </button>
+            <span class="php-control">
+              <span v-if="data.php?.version" :title="phpOrigin.text">PHP {{ data.php.manual ?? data.php.version }}</span>
+              <span v-else class="subtle">PHP inconnu</span>
+              <button class="inline-edit link small" @click="startPhpEdit">
+                {{ data.php?.manual ? 'Modifier' : 'Corriger' }}
+              </button>
+            </span>
             <div v-if="data.php?.source !== 'production'" class="small" :class="phpOrigin.tone">{{ phpOrigin.text }}</div>
           </template>
         </dd>
@@ -595,7 +597,7 @@ async function removeSite() {
       <p class="small muted foot">Un scan en erreur ne marque aucune faille comme corrigée.</p>
     </section>
 
-    <div v-if="confirmingDelete" class="panel confirm" role="alertdialog" aria-labelledby="confirm-title">
+    <div v-if="!demo && confirmingDelete" class="panel confirm" role="alertdialog" aria-labelledby="confirm-title">
       <h2 id="confirm-title">Supprimer « {{ data.site.name }} » ?</h2>
       <p class="confirm-text">
         Ses scans, failles et inventaire seront effacés d’Argos. Le client {{ data.client.name }} et les fichiers du
@@ -609,7 +611,7 @@ async function removeSite() {
         </button>
       </div>
     </div>
-    <section v-else class="panel removal" aria-labelledby="removal-title">
+    <section v-else-if="!demo" class="panel removal" aria-labelledby="removal-title">
       <div class="removal-text">
         <h2 id="removal-title" class="panel-title">Supprimer ce site d’Argos</h2>
         <p class="small muted">Les fichiers du projet sur votre Mac ne sont pas touchés.</p>
@@ -769,7 +771,13 @@ async function removeSite() {
   text-decoration: underline;
 }
 .inline-edit {
-  margin-left: 8px;
+  flex: none;
+}
+.php-control {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
 }
 .php-form {
   display: flex;

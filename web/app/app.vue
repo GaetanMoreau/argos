@@ -93,7 +93,7 @@ watch(
           </template>
           <template v-else-if="schedule.active">
             Scan automatique quotidien.<br />
-            Prochain passage <span class="mono schedule-at">{{ nextRun ?? 'à l’heure prévue' }}</span>
+            Prochain passage <span class="schedule-at">{{ nextRun ?? 'à l’heure prévue' }}</span>
           </template>
           <template v-else>
             Pas de scan automatique.<br />

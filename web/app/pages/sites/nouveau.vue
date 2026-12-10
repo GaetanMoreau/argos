@@ -268,8 +268,14 @@ onMounted(() => document.getElementById('site-path')?.focus());
           <p v-if="failure" class="critical-text small" role="alert">{{ failure }}</p>
           <div class="actions">
             <NuxtLink to="/" class="btn btn-ghost">Annuler</NuxtLink>
-            <button type="submit" class="btn btn-primary" :disabled="!canSubmit || saving">
-              {{ demo ? 'Indisponible en démo' : saving ? 'Ajout…' : 'Ajouter le site' }}
+            <button
+              type="submit"
+              class="btn"
+              :class="{ 'btn-primary': !demo }"
+              :disabled="!canSubmit || saving"
+              :title="demo ? 'Démonstration : lecture seule' : undefined"
+            >
+              {{ saving ? 'Ajout…' : 'Ajouter le site' }}
             </button>
           </div>
         </div>

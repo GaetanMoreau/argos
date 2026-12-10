@@ -118,16 +118,15 @@ const print = () => window.print();
             <thead>
               <tr>
                 <th>Action</th>
-                <th class="col-due">Échéance</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in site.todo" :key="item.action">
                 <td class="action">
                   <span class="mark" :class="item.priority ? 'mark-priority' : 'mark-planned'" aria-hidden="true" />
-                  <span class="sr-only">{{ item.priority ? 'À faire en priorité : ' : 'À planifier : ' }}</span>{{ item.action }}
+                  <span class="sr-only">{{ item.priority ? 'À faire en priorité : ' : 'À planifier : ' }}</span>{{ item.action
+                  }}<span v-if="item.due" class="deadline"> — {{ item.due }}</span>
                 </td>
-                <td :class="{ due: item.priority }">{{ item.due }}</td>
               </tr>
             </tbody>
           </table>
@@ -239,11 +238,10 @@ td {
 .col-date {
   width: 16%;
 }
-.col-due {
-  width: 28%;
+.state {
+  font-weight: 600;
 }
-.state,
-.due {
+.deadline {
   font-weight: 600;
 }
 .tone-critical {

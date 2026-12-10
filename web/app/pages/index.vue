@@ -173,9 +173,15 @@ const extras = (s: SiteRow) =>
         <Plus :size="16" aria-hidden="true" />
         Ajouter un site
       </NuxtLink>
-      <button class="btn" :class="{ 'btn-primary': !demo }" :disabled="running || demo" @click="run()">
+      <button
+        class="btn"
+        :class="{ 'btn-primary': !demo }"
+        :disabled="running || demo"
+        :title="demo ? 'Démonstration : lecture seule' : undefined"
+        @click="run()"
+      >
         <RefreshCw v-if="running" :size="16" class="spin" aria-hidden="true" />
-        {{ demo ? 'Indisponible en démo' : running ? 'Scan en cours…' : 'Tout scanner' }}
+        {{ running ? 'Scan en cours…' : 'Tout scanner' }}
       </button>
     </div>
 
