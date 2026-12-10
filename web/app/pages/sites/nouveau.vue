@@ -276,7 +276,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
       </form>
 
       <aside class="panel folder" aria-labelledby="folder-title">
-        <h2 id="folder-title" class="folder-title">Dans ce dossier</h2>
+        <h2 id="folder-title" class="panel-title">Dans ce dossier</h2>
         <template v-if="folder">
           <dl class="folder-facts">
             <template v-if="folder.stack.length">
@@ -444,11 +444,6 @@ onMounted(() => document.getElementById('site-path')?.focus());
   flex-direction: column;
   gap: 14px;
   padding: 22px 24px;
-}
-.folder-title {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0;
 }
 .folder-facts {
   display: grid;

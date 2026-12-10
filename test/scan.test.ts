@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
-import { clients, findings, httpCache, scans, sites, vulnerabilities } from '../src/core/db/schema.ts';
+import { clients, findingEvents, findings, httpCache, scans, sites, vulnerabilities } from '../src/core/db/schema.ts';
 import type { Fetch } from '../src/core/http.ts';
 import { scanSite } from '../src/core/scan.ts';
 
@@ -75,6 +75,11 @@ describe('scanSite', () => {
       { opened: 0, fixed: 0 },
       { opened: 0, fixed: 1 },
     ]);
+    // Et chaque changement, faille par faille, pour le panneau « Depuis le dernier scan ».
+    expect(db.select({ scanId: findingEvents.scanId, kind: findingEvents.kind }).from(findingEvents).orderBy(findingEvents.scanId).all()).toEqual([
+      { scanId: 1, kind: 'opened' },
+      { scanId: 3, kind: 'fixed' },
+    ]);
   });
 
   it('un scan en erreur n’ouvre ni ne corrige rien', async () => {
@@ -92,6 +97,7 @@ describe('scanSite', () => {
 
     const again = await scanSite(db, site, { fetcher });
     expect(again.opened.map((f) => f.vulnerabilityId)).toEqual(['GHSA-2']);
+    expect(db.select({ kind: findingEvents.kind }).from(findingEvents).where(eq(findingEvents.scanId, 2)).all()).toEqual([{ kind: 'reopened' }]);
     expect(db.select().from(findings).where(eq(findings.vulnerabilityId, 'GHSA-1')).get()?.status).toBe('ignored');
   });
 
@@ -190,6 +196,7 @@ describe('scanSite', () => {
     expect(second.opened).toEqual([]);
     // La faille ignorée ne compte pas.
     expect(second.fixAvailable.map((f) => [f.vulnerabilityId, f.fixedIn])).toEqual([['GHSA-1', '3.12.4']]);
+    expect(db.select({ kind: findingEvents.kind }).from(findingEvents).where(eq(findingEvents.scanId, 2)).all()).toEqual([{ kind: 'fix_available' }]);
 
     const third = await scanSite(db, site, { fetcher: fakeOsv({ 'nuxt@3.10.0': ['GHSA-1', 'GHSA-2'] }) });
     expect(third.fixAvailable).toEqual([]);

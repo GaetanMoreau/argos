@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { openDb, type Db } from './db/index.ts';
-import { clients, components, findings, httpChecks, pagespeedRuns, scans, sites, vulnerabilities } from './db/schema.ts';
+import { clients, components, findingEvents, findings, httpChecks, pagespeedRuns, scans, sites, vulnerabilities } from './db/schema.ts';
 import type { FixPath } from './lockfiles/fix-path.ts';
 import type { PageSpeedResult } from './pagespeed.ts';
 import type { Ecosystem, Severity } from './types.ts';
@@ -47,6 +47,8 @@ interface DemoFinding {
   note?: string;
   /** Jours écoulés depuis la première détection, ou depuis la correction pour une faille corrigée. */
   daysAgo?: number;
+  /** Correctif publié au dernier scan pour cette faille déjà connue. */
+  fixAvailable?: boolean;
 }
 
 interface DemoComponent {
@@ -279,7 +281,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             fixedIn: '4.2.0',
             direct: true,
             status: 'fixed',
-            daysAgo: 5,
+            daysAgo: 1,
           },
         ],
         web: {
@@ -376,7 +378,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             }),
             fixedIn: '5.2.0',
             direct: true,
-            daysAgo: 1,
+            daysAgo: 0.25,
           },
           {
             ecosystem: 'wp-core',
@@ -462,6 +464,7 @@ const SITES: { client: string; sites: DemoSite[] }[] = [
             fixedIn: '2.1.3',
             fixPath: { by: 'update', manager: 'npm' },
             daysAgo: 2,
+            fixAvailable: true,
           },
         ],
         web: {
@@ -752,10 +755,12 @@ export async function seedDemo(db: Db, now = Date.now()) {
         }
       }
 
+      const ids: number[] = [];
       for (const f of rows) {
         upsertVuln(f.vuln);
         const days = f.daysAgo ?? 1;
-        db.insert(findings)
+        const row = db
+          .insert(findings)
           .values({
             siteId: site.id,
             ecosystem: f.ecosystem,
@@ -771,19 +776,31 @@ export async function seedDemo(db: Db, now = Date.now()) {
             status: f.status ?? 'open',
             note: f.note ?? null,
           })
-          .run();
+          .returning({ id: findings.id })
+          .get();
+        ids.push(row.id);
       }
 
       // Nouveautés et corrections de chaque scan de la semaine, d'après les dates des failles fictives : une faille
       // apparaît au scan de son premier jour, une faille corrigée disparaît au scan qui suit son dernier jour.
       const tally = weekScans.map(() => ({ opened: 0, fixed: 0 }));
-      for (const f of rows) {
+      const events: (typeof findingEvents.$inferInsert)[] = [];
+      rows.forEach((f, i) => {
         const day = Math.round(f.daysAgo ?? 1);
         if (f.status === 'fixed') {
-          if (day >= 1 && day <= 6) tally[day - 1]!.fixed++;
-        } else if (day <= 6) tally[day]!.opened++;
-      }
+          if (day < 1 || day > 6) return;
+          tally[day - 1]!.fixed++;
+          events.push({ scanId: weekScans[day - 1]!, findingId: ids[i]!, kind: 'fixed' });
+        } else {
+          if (day <= 6) tally[day]!.opened++;
+          if (day >= 1 && day <= 6) events.push({ scanId: weekScans[day]!, findingId: ids[i]!, kind: 'opened' });
+          // Un même scan ne note qu'un changement par faille : le correctif publié l'emporte sur l'ouverture.
+          if (f.fixAvailable) events.push({ scanId: lastScan, findingId: ids[i]!, kind: 'fix_available' });
+          else if (day === 0) events.push({ scanId: lastScan, findingId: ids[i]!, kind: 'opened' });
+        }
+      });
       tally.forEach((t, d) => db.update(scans).set(t).where(eq(scans.id, weekScans[d]!)).run());
+      if (events.length) db.insert(findingEvents).values(events).run();
 
       if (s.perf && s.url) {
         db.insert(pagespeedRuns)

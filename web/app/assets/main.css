@@ -156,6 +156,12 @@ code,
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+/* Titre d'un panneau latéral (« Dans ce dossier », « Depuis le dernier scan »). */
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
 
 .btn {
   display: inline-flex;

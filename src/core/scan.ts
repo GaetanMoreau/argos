@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { detectFrameworks, detectPhpFrameworks } from './frameworks.ts';
 import { readJsonIfExists } from './json.ts';
 import type { Db } from './db/index.ts';
-import { components, findings, httpChecks, scans, sites, vulnerabilities } from './db/schema.ts';
+import { components, findingEvents, findings, httpChecks, scans, sites, vulnerabilities } from './db/schema.ts';
 import { npmFixPaths } from './lockfiles/fix-path.ts';
 import { phpFromReport, resolvePhp } from './php.ts';
 import { markDirect, withLatestVersions } from './updates.ts';
@@ -191,6 +191,7 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       const seen = new Set<string>();
       const opened: Finding[] = [];
       const fixAvailable: Finding[] = [];
+      const events: (typeof findingEvents.$inferInsert)[] = [];
 
       for (const group of groups) {
         const { match, versions, isDev, direct } = group;
@@ -211,7 +212,9 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
         seen.add(key);
         const prev = byKey.get(key);
         if (!prev) {
-          opened.push(tx.insert(findings).values({ ...values, firstSeenAt: now }).returning().get());
+          const row = tx.insert(findings).values({ ...values, firstSeenAt: now }).returning().get();
+          opened.push(row);
+          events.push({ scanId: scan.id, findingId: row.id, kind: 'opened' });
         } else {
           const reopened = prev.status === 'fixed';
           const row = tx
@@ -220,8 +223,13 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
             .where(eq(findings.id, prev.id))
             .returning()
             .get();
-          if (reopened) opened.push(row);
-          else if (prev.status === 'open' && !prev.fixedIn && row.fixedIn) fixAvailable.push(row);
+          if (reopened) {
+            opened.push(row);
+            events.push({ scanId: scan.id, findingId: row.id, kind: 'reopened' });
+          } else if (prev.status === 'open' && !prev.fixedIn && row.fixedIn) {
+            fixAvailable.push(row);
+            events.push({ scanId: scan.id, findingId: row.id, kind: 'fix_available' });
+          }
         }
       }
 
@@ -236,7 +244,9 @@ export async function scanSite(db: Db, site: Site, { fetcher = fetch, httpCheck,
       }
       if (gone.length) {
         tx.update(findings).set({ status: 'fixed' }).where(and(eq(findings.siteId, site.id), inArray(findings.id, gone))).run();
+        events.push(...gone.map((findingId) => ({ scanId: scan.id, findingId, kind: 'fixed' as const })));
       }
+      if (events.length) tx.insert(findingEvents).values(events).run();
 
       tx.update(scans).set({ status: 'ok', finishedAt: now, opened: opened.length, fixed: gone.length }).where(eq(scans.id, scan.id)).run();
       return { opened, fixAvailable, fixed: gone.length };

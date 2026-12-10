@@ -58,7 +58,7 @@ const isUrgent = (f: Finding) => f.priority === 'urgent';
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 const lowerFirst = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** Titre d'une alerte sans l'explication qui suit le deux-points. */
-const head = (f: { summary: string | null; vulnId: string }) => (f.summary || f.vulnId).split(' : ')[0].replace(/\.$/, '');
+export const head = (f: { summary: string | null; vulnId: string }) => (f.summary || f.vulnId).split(' : ')[0].replace(/\.$/, '');
 
 /** Date calendaire `AAAA-MM-JJ…` lue sans décalage de fuseau. */
 const day = (iso: string) => new Date(iso.slice(0, 10));
@@ -364,7 +364,7 @@ function stateRows(d: Detail): StateRow[] {
 }
 
 /** Correction d'une alerte du site en ligne, dite comme ce qui a été fait. */
-function webIntervention(f: Finding): string {
+export function webIntervention(f: { vulnId: string; summary: string | null }): string {
   if (f.vulnId === 'TLS-UNTRUSTED') return 'Certificat HTTPS remplacé.';
   if (f.vulnId.startsWith('TLS-')) return 'Certificat HTTPS renouvelé.';
   if (f.vulnId === 'WEB-NO-HTTPS') return 'HTTPS activé sur le site.';

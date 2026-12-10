@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(unixepoch())`;
 
@@ -89,6 +89,24 @@ export const findings = sqliteTable(
     note: text(),
   },
   (t) => [uniqueIndex('finding_key').on(t.siteId, t.ecosystem, t.componentName, t.vulnerabilityId)],
+);
+
+/**
+ * Ce qu'un scan a changé pour une faille : ouverte, revenue, correctif publié ou corrigée. Écrit par le scan, lu pour le
+ * panneau « Depuis le dernier scan » du Parc ; supprimé avec son scan ou sa faille.
+ */
+export const findingEvents = sqliteTable(
+  'finding_event',
+  {
+    scanId: integer('scan_id')
+      .notNull()
+      .references(() => scans.id, { onDelete: 'cascade' }),
+    findingId: integer('finding_id')
+      .notNull()
+      .references(() => findings.id, { onDelete: 'cascade' }),
+    kind: text({ enum: ['opened', 'reopened', 'fix_available', 'fixed'] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scanId, t.findingId] })],
 );
 
 /** Rapport « Sécurité HTTP » d'un site en ligne, un par scan. */

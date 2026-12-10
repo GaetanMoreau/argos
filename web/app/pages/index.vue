@@ -18,6 +18,10 @@ watch(
 
 useHead({ title: 'Parc · Argos' });
 
+/** Panneau « Depuis le dernier scan » : les huit changements les plus récents, le reste dans Failles. */
+const MAX_CHANGES = 8;
+const CHANGE_LABELS = { critical: 'Urgent', warning: 'À planifier', unknown: 'À surveiller', ok: 'Corrigé' } as const;
+
 const { running, allStartedAt, run } = useScan();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
@@ -263,55 +267,75 @@ const extras = (s: SiteRow) =>
         </div>
       </section>
 
-      <section class="panel table-wrap" aria-label="Sites suivis">
-        <table class="table sites">
-          <thead>
-            <tr>
-              <th>Site</th>
-              <th title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
-              <th title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
-              <th>À faire</th>
-              <th class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
-              <th class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="site in sites" :key="site.id" class="clickable" @click="navigateTo(`/sites/${site.id}`)">
-              <td :title="site.lastScan ? `Dernier scan ${fromNow(site.lastScan.at)}` : 'Jamais scanné'">
-                <NuxtLink :to="`/sites/${site.id}`" class="site-name" @click.stop>{{ site.name }}</NuxtLink>
-                <div class="site-meta">
-                  {{ [site.clientName, ...stackLabels(site.stack, site.framework)].join(' · ') }}
-                </div>
-              </td>
-              <td>
-                <StatusDot
-                  :status="site.indicators.config ?? 'none'"
-                  :label="`Configuration : ${indicatorState(site.indicators.config)}`"
-                />
-              </td>
-              <td>
-                <StatusDot :status="site.indicators.deps" :label="`Dépendances : ${indicatorState(site.indicators.deps)}`" />
-              </td>
-              <td class="todo">
-                <span v-if="site.lastScan?.status === 'error'" class="critical-text scan-error" :title="site.lastScan.error ?? ''">
-                  {{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur'
-                  }}<template v-if="site.lastScan.error"> : {{ site.lastScan.error }}</template>
-                </span>
-                <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="muted">Pas encore scanné</span>
-                <span v-else-if="site.status !== 'unknown'" :class="TODO_TONE[site.status]">{{ todoSummary(site.counts) || 'Rien à faire' }}</span>
-                <span v-if="site.status !== 'unknown' && extras(site)" class="subtle small">{{ extras(site) }}</span>
-              </td>
-              <td class="center"><GradeTag :grade="site.httpGrade" /></td>
-              <td class="num">
-                <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
-                <span v-else-if="site.perfScore != null" :class="`${scoreStatus(site.perfScore)}-text`">{{ site.perfScore }}</span>
-                <span v-else class="subtle">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="!sites.length" class="no-match muted">Aucun site ne correspond à ce filtre.</p>
-      </section>
+      <div class="board">
+        <section class="panel table-wrap" aria-label="Sites suivis">
+          <table class="table sites">
+            <thead>
+              <tr>
+                <th>Site</th>
+                <th title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
+                <th title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
+                <th>À faire</th>
+                <th class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
+                <th class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="site in sites" :key="site.id" class="clickable" @click="navigateTo(`/sites/${site.id}`)">
+                <td :title="site.lastScan ? `Dernier scan ${fromNow(site.lastScan.at)}` : 'Jamais scanné'">
+                  <NuxtLink :to="`/sites/${site.id}`" class="site-name" @click.stop>{{ site.name }}</NuxtLink>
+                  <div class="site-meta">
+                    {{ [site.clientName, ...stackLabels(site.stack, site.framework)].join(' · ') }}
+                  </div>
+                </td>
+                <td>
+                  <StatusDot
+                    :status="site.indicators.config ?? 'none'"
+                    :label="`Configuration : ${indicatorState(site.indicators.config)}`"
+                  />
+                </td>
+                <td>
+                  <StatusDot :status="site.indicators.deps" :label="`Dépendances : ${indicatorState(site.indicators.deps)}`" />
+                </td>
+                <td class="todo">
+                  <span v-if="site.lastScan?.status === 'error'" class="critical-text scan-error" :title="site.lastScan.error ?? ''">
+                    {{ site.status === 'unknown' ? 'Scan en erreur' : 'Dernier scan en erreur'
+                    }}<template v-if="site.lastScan.error"> : {{ site.lastScan.error }}</template>
+                  </span>
+                  <span v-if="site.status === 'unknown' && site.lastScan?.status !== 'error'" class="muted">Pas encore scanné</span>
+                  <span v-else-if="site.status !== 'unknown'" :class="TODO_TONE[site.status]">{{ todoSummary(site.counts) || 'Rien à faire' }}</span>
+                  <span v-if="site.status !== 'unknown' && extras(site)" class="subtle small">{{ extras(site) }}</span>
+                </td>
+                <td class="center"><GradeTag :grade="site.httpGrade" /></td>
+                <td class="num">
+                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
+                  <span v-else-if="site.perfScore != null" :class="`${scoreStatus(site.perfScore)}-text`">{{ site.perfScore }}</span>
+                  <span v-else class="subtle">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!sites.length" class="no-match muted">Aucun site ne correspond à ce filtre.</p>
+        </section>
+
+        <aside class="panel changes" aria-labelledby="changes-title">
+          <h2 id="changes-title" class="panel-title">Depuis le dernier scan</h2>
+          <ol v-if="data.changes.length" class="timeline">
+            <li v-for="(change, i) in data.changes.slice(0, MAX_CHANGES)" :key="i" class="change">
+              <StatusDot :status="change.tone" :label="CHANGE_LABELS[change.tone]" class="change-dot" />
+              <div class="change-body">
+                <p class="change-at subtle">{{ dayTime(change.at) }}</p>
+                <p>{{ change.text }}</p>
+                <NuxtLink :to="`/sites/${change.siteId}`" class="change-site muted">{{ change.site }} · {{ change.client }}</NuxtLink>
+              </div>
+            </li>
+          </ol>
+          <p v-else class="small muted">Rien de nouveau au dernier scan des sites.</p>
+          <NuxtLink v-if="data.changes.length > MAX_CHANGES" to="/failles" class="link small">
+            {{ plural(data.changes.length - MAX_CHANGES, 'autre changement', 'autres changements') }} : voir les failles
+          </NuxtLink>
+        </aside>
+      </div>
     </template>
   </div>
 </template>
@@ -330,6 +354,68 @@ const extras = (s: SiteRow) =>
 }
 .toolbar .searchbar {
   flex: 1 1 420px;
+}
+/* Tableau des sites et, à droite (dessous sur écran étroit), le panneau « Depuis le dernier scan ». */
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 22px;
+}
+.board .table-wrap {
+  flex: 999 1 640px;
+  min-width: 0;
+}
+.changes {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Pastille, puis un trait jusqu'au changement suivant. */
+.change {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+.change:last-child {
+  padding-bottom: 0;
+}
+.change:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 20px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--border);
+}
+.change-dot {
+  margin-top: 5px;
+}
+.change-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.change-at {
+  font-size: 11.5px;
+}
+.change-site {
+  font-size: 12.5px;
+}
+.change-site:hover {
+  color: var(--text);
 }
 .summary {
   display: flex;
