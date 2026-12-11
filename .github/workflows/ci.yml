@@ -54,3 +54,20 @@ jobs:
           argos client add Exemple
           argos site add --client Exemple --path "$project"
           argos scan --quiet
+      # Sous bash, `argos` est le raccourci shell de npm ; PowerShell et le Planificateur de tâches lancent argos.cmd.
+      - name: Commande argos.cmd (PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ARGOS_DB: ${{ runner.temp }}/argos-pwsh/argos.db
+        run: |
+          function Invoke-Argos {
+            argos.cmd @args
+            if ($LASTEXITCODE -ne 0) { throw "argos.cmd $args : code de sortie $LASTEXITCODE" }
+          }
+          (Get-Command argos.cmd).Source
+          Invoke-Argos --help
+          $project = node .github/scripts/sample-project.mjs
+          Invoke-Argos client add Exemple
+          Invoke-Argos site add --client Exemple --path $project
+          Invoke-Argos scan --quiet
