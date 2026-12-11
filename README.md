@@ -184,6 +184,8 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
 Register-ScheduledTask -TaskName 'Argos scan' -Action $action -Trigger $trigger -Settings $settings
 ```
 
+À chaque scan, une fenêtre de console s'ouvre puis se referme seule à la fin : `argos.cmd` est un programme de console. Ne la fermez pas, cela interromprait le scan. Pour l'éviter, cochez « Exécuter même si l'utilisateur n'est pas connecté » dans les propriétés de la tâche (Planificateur de tâches › Argos scan › Propriétés › Général) : la tâche tourne alors en arrière-plan, sans fenêtre, et Windows demande le mot de passe du compte pour l'enregistrer.
+
 Le résultat de la dernière exécution (`0x2` en cas d'urgence, `0x3` pour un site en erreur) s'affiche dans le Planificateur de tâches, le résumé dans `data\logs\scan.log`. Pour retirer la tâche : `Unregister-ScheduledTask -TaskName 'Argos scan'`.
 
 Argos n'envoie pas de notification lui-même. Piste pour plus tard : une requête HTTP vers un webhook (ntfy, Discord, Slack), qui marcherait sur tous les systèmes.
