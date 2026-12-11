@@ -4,7 +4,7 @@
 
 Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby, projets PHP comme Laravel ou Drupal, projets JavaScript comme Nuxt, Next.js ou Astro) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
 
-Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de commande, une interface web locale et un scan quotidien automatique.
+Argos tourne sur votre ordinateur (macOS, Linux ou Windows), sans compte ni service en ligne : une ligne de commande et une interface web locale. Le scan quotidien se planifie avec l'outil du système (cron, systemd, Planificateur de tâches).
 
 ![Parc : le nombre de sites à traiter, leur répartition par état, le tableau des sites avec deux indicateurs (configuration, dépendances), ce qu'il reste à faire, la note HTTP et la performance, et à droite les changements depuis le dernier scan](.github/assets/sites.png)
 
@@ -34,14 +34,13 @@ Argos tourne sur votre Mac, sans compte ni service en ligne : une ligne de comma
 - Performance mobile via Google PageSpeed Insights, avec le détail des points à corriger.
 
 **Suivi**
-- Scan quotidien automatique (launchd), notifications macOS pour les nouveautés seulement.
+- Scan quotidien lancé par l'outil de planification du système, avec un résumé des nouveautés et un code de sortie pour être prévenu d'une urgence.
 - Chaque problème est suivi d'un scan à l'autre : ouvert, ignoré, corrigé automatiquement quand il disparaît.
 - Rapport de maintenance par site, imprimable ou exportable en PDF, rédigé pour le client et présenté au nom de l'émetteur (nom, activité, ville, contact, SIRET, logo) renseigné dans les réglages.
 
 ## Prérequis
 
-- **macOS** : notifications, scan planifié (launchd), trousseau et sélecteur de dossier utilisent les outils du système.
-- **Node.js 24 ou plus** : Argos exécute directement son code TypeScript.
+- **macOS, Linux ou Windows**, avec **Node.js 24 ou plus** pour seul prérequis : Argos exécute directement son code TypeScript.
 - Une copie locale de chaque projet à suivre.
 
 ## Installation
@@ -53,7 +52,7 @@ npm install
 npm link          # rend la commande `argos` disponible partout
 ```
 
-Sans `npm link`, remplacez `argos` par `npm run argos --` dans les exemples.
+Les mêmes commandes valent sous Windows (PowerShell) : `npm link` y crée `argos.cmd` dans le dossier global de npm. Sans `npm link`, remplacez `argos` par `npm run argos --` dans les exemples.
 
 ## Démarrage rapide
 
@@ -73,7 +72,7 @@ argos scan
 argos serve                                                      # http://localhost:4000
 ```
 
-Les sites peuvent aussi être ajoutés depuis l'interface (bouton « Ajouter un site » du Parc), avec le sélecteur de dossier de macOS : la page montre ce qu'Argos reconnaît dans le dossier avant l'ajout, et le client se choisit ou se crée au même endroit.
+Les sites peuvent aussi être ajoutés depuis l'interface (bouton « Ajouter un site » du Parc), en collant le chemin du dossier : la page montre ce qu'Argos reconnaît dans le dossier avant l'ajout, et le client se choisit ou se crée au même endroit.
 
 Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, dans l'onglet « Sécurité en ligne » ou avec `argos site set <site> --url mon-site.fr`).
 
@@ -81,13 +80,13 @@ Pour activer la vérification du site en ligne, renseignez son URL (à l'ajout, 
 
 `argos serve` compile l'interface au premier lancement (et après chaque modification du code), puis l'ouvre dans le navigateur.
 
-Une barre latérale donne accès au Parc, aux Failles et aux Réglages, liste les clients avec la pastille de leur pire état et indique le prochain scan quotidien.
+Une barre latérale donne accès au Parc, aux Failles et aux Réglages, liste les clients avec la pastille de leur pire état et indique la date du dernier scan, avec un lien vers la [planification](#planifier-un-scan-quotidien) quand il date de plus de 2 jours.
 
 - **Parc** : une phrase qui résume l'état (« 4 sites à traiter sur 9 suivis »), la répartition des sites par état, puis le tableau des sites avec deux indicateurs (configuration du site en ligne, dépendances de la copie locale), ce qu'il reste à faire, leur note HTTP et leur performance. Rouge : action urgente ; orange : à planifier ; pointillé gris : état inconnu ; vert : rien à faire dans l'immédiat, même si des failles sans correctif publié sont surveillées. Le panneau « Depuis le dernier scan » liste les failles apparues, réapparues ou corrigées et les correctifs publiés. La barre de filtre cherche par site, client ou URL ; un clic sur la légende de la répartition ou sur un client de la barre latérale y ajoute un filtre.
 - **Ajouter un site** : choix du dossier, du client et de l'URL, aperçu de ce que contient le dossier (stack, versions, nombre de paquets, date de modification), options avancées (version PHP de production, sélecteur DKIM) et scan immédiat en option.
 - **Fiche site** : état de la configuration et des dépendances, puis des onglets : failles à traiter groupées par composant avec la version cible (celles sans correctif publié à part, « En attente de correctif » ; pour une dépendance indirecte, si une simple mise à jour suffit ou quel paquet parent la bloque), composants et mises à jour, sécurité en ligne, performance, historique des scans. Le rapport de maintenance et l'export SBOM partent de là.
 - **Failles** : vue globale filtrable (statut, sévérité, site, dépendances de dev).
-- **Réglages** : émetteur des rapports, avec un aperçu de l'en-tête ; scan quotidien (heure, installation, désinstallation) ; notifications ; clé PageSpeed Insights.
+- **Réglages** : émetteur des rapports, avec un aperçu de l'en-tête ; clé PageSpeed Insights.
 
 Utilisable sur mobile : la barre latérale devient une barre du haut avec un menu.
 
@@ -100,52 +99,130 @@ Utilisable sur mobile : la barre latérale devient une barre du haut avec un men
 | `argos site discover <dossier> [--client <c>]` | Reconnaître un projet ou les projets d'un dossier |
 | `argos site list` · `site set <site> [--url] [--hosting] [--php] [--dkim]` | Lister, modifier un site |
 | `argos site archive <site>` · `site remove <site> --yes` | Exclure des scans, supprimer |
-| `argos scan [--site <site>] [--notify]` | Scanner tous les sites ou un seul |
+| `argos scan [--site <site>] [--quiet] [--fail-on-urgent]` | Scanner tous les sites ou un seul (voir [Planifier un scan quotidien](#planifier-un-scan-quotidien)) |
 | `argos findings [--site] [--status] [--prod]` | Lister les failles |
 | `argos ignore <id> --note "<raison>"` | Ignorer une faille, avec justification |
 | `argos components <site> [--all] [--untracked] [--outdated]` | Inventaire du dernier scan |
-| `argos pagespeed key <clé>` · `pagespeed run <site>` | PageSpeed Insights |
-| `argos notify test` | Notification macOS de test |
-| `argos schedule install [--at 09:00]` · `uninstall` · `status` | Scan quotidien |
+| `argos pagespeed key` · `pagespeed run <site>` | PageSpeed Insights (clé demandée sans s'afficher) |
 | `argos serve [--port] [--no-open] [--dev] [--demo]` | Interface web (`--demo` : base de démonstration) |
 | `argos sbom <site> [--output fichier]` | Exporte l'inventaire du dernier scan réussi au format CycloneDX 1.6 (JSON), sans chemin local, nom du client ni failles ; aussi via le bouton « SBOM » de la fiche site |
 | `argos demo` | Crée ou recrée une base de démonstration aux données fictives (`data/demo.db`), séparée de la vôtre |
 
 `argos <commande> --help` détaille chaque commande.
 
-## Scan quotidien
+## Planifier un scan quotidien
+
+Argos ne planifie rien lui-même : `argos scan` est fait pour être lancé chaque jour par l'outil du système. À la fin, il affiche un résumé (les urgences, puis le reste, ou « Rien de nouveau. ») et l'ajoute à `data/logs/scan.log`. Avec `--quiet`, seul ce résumé s'affiche, sans la progression site par site.
+
+Une urgence, c'est un paquet malveillant, une faille critique ou élevée avec un correctif disponible, ou une faille exploitée. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale.
+
+| Code de sortie | Signification |
+|---|---|
+| `0` | Scan terminé (y compris avec des sites en erreur, listés dans le résumé) |
+| `1` | Erreur d'exécution : base inaccessible, exception |
+| `2` | Scan terminé avec au moins une urgence nouvelle, **seulement** avec `--fail-on-urgent` |
+
+`--fail-on-urgent` sert à être prévenu : le planificateur voit une sortie non nulle comme un échec (mail de cron, unité systemd en échec, résultat `0x2` dans le Planificateur de tâches).
+
+Les planificateurs n'ont pas le `PATH` du terminal : donnez le chemin complet de `argos` (`command -v argos`, sous Windows `(Get-Command argos.cmd).Source`) et celui du dossier de Node (`dirname "$(command -v node)"`). Les exemples utilisent `/usr/local/bin` : remplacez-le par vos chemins.
+
+**cron (macOS, Linux)** : `crontab -e`, puis
 
 ```sh
-argos schedule install --at 09:00
+PATH=/usr/local/bin:/usr/bin:/bin
+0 9 * * * out=$(/usr/local/bin/argos scan --quiet --fail-on-urgent 2>&1) || echo "$out"
 ```
 
-ou depuis la page Réglages de l'interface. Un agent launchd lance `argos scan --notify` chaque jour, rattrapé au réveil si le Mac dormait. Les notifications ne concernent que les nouveautés : urgentes (paquet malveillant, faille critique ou élevée avec un correctif disponible, ou exploitée) ou résumé. Une faille sans correctif publié n'est jamais urgente : elle est surveillée, et le site reste vert si rien d'autre n'est à faire. Quand son correctif paraît, Argos le signale. Les réglages permettent de ne recevoir que les urgences, ou aucune notification. Le détail est écrit dans `data/logs/scan.log`.
+cron envoie par mail ce qu'une tâche affiche : ici, le résumé n'est affiché (donc envoyé) qu'en cas d'urgence ou d'erreur ; le reste du temps, il n'est que dans `data/logs/scan.log`. Pour recevoir le résumé chaque jour : `0 9 * * * /usr/local/bin/argos scan --quiet`. cron ne rattrape pas un scan manqué ordinateur éteint ; sous Linux, préférez systemd.
 
-Le chemin de Node est figé dans l'agent : réinstallez-le après avoir changé de version de Node (`argos schedule install`, ou « Réinstaller » dans les réglages, qui le signalent).
+**Timer systemd utilisateur (Linux)** : `~/.config/systemd/user/argos-scan.service`
+
+```ini
+[Unit]
+Description=Scan Argos
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/argos scan --quiet --fail-on-urgent
+```
+
+et `~/.config/systemd/user/argos-scan.timer` (`Persistent=true` rattrape au démarrage un scan manqué ordinateur éteint) :
+
+```ini
+[Unit]
+Description=Scan Argos quotidien
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now argos-scan.timer
+loginctl enable-linger "$USER"     # facultatif : scanner même sans session ouverte
+journalctl --user -u argos-scan    # résumés des scans ; une urgence met l'unité en échec
+```
+
+**Planificateur de tâches (Windows)**, dans PowerShell (`-StartWhenAvailable` rattrape un scan manqué ordinateur éteint) :
+
+```powershell
+$argos = (Get-Command argos.cmd).Source
+$action = New-ScheduledTaskAction -Execute $argos -Argument 'scan --quiet --fail-on-urgent'
+$trigger = New-ScheduledTaskTrigger -Daily -At 9am
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
+Register-ScheduledTask -TaskName 'Argos scan' -Action $action -Trigger $trigger -Settings $settings
+```
+
+Le résultat de la dernière exécution (`0x2` en cas d'urgence) s'affiche dans le Planificateur de tâches, le résumé dans `data\logs\scan.log`. Pour retirer la tâche : `Unregister-ScheduledTask -TaskName 'Argos scan'`.
+
+Argos n'envoie pas de notification lui-même. Piste pour plus tard : une requête HTTP vers un webhook (ntfy, Discord, Slack), qui marcherait sur tous les systèmes.
 
 ## PageSpeed Insights
 
 L'API de Google exige une clé, gratuite ([obtenir une clé](https://developers.google.com/speed/docs/insights/v5/get-started), puis activer « PageSpeed Insights API » dans le projet Google Cloud) :
 
 ```sh
-argos pagespeed key AIza…
+argos pagespeed key    # demande la clé sans l'afficher
 ```
 
-ou dans la page Réglages de l'interface. La clé est rangée dans le trousseau macOS, jamais dans un fichier. Chaque nouveau site est analysé à son premier scan, puis à la demande.
+ou dans la page Réglages de l'interface. La clé est écrite dans `data/pagespeed-key`, lisible par votre seul compte (droits 0600). Chaque nouveau site est analysé à son premier scan, puis à la demande.
+
+Pour ne pas l'écrire sur le disque, définissez plutôt la variable d'environnement `ARGOS_PAGESPEED_KEY` : elle passe avant le fichier, et l'interface ne peut alors ni la remplacer ni la supprimer. `argos pagespeed key AIza…` reste possible, mais laisse la clé dans l'historique du shell.
+
+## Mise à jour depuis une version précédente (macOS)
+
+Les versions précédentes s'appuyaient sur launchd, les notifications et le trousseau de macOS. Après `git pull` et `npm install` :
+
+```sh
+# Reprendre la clé PageSpeed du trousseau, puis l'y effacer
+security find-generic-password -s argos -a pagespeed-api-key -w | argos pagespeed key
+security delete-generic-password -s argos -a pagespeed-api-key
+
+# Retirer l'ancien agent de scan quotidien
+launchctl bootout "gui/$(id -u)/com.argos.scan"
+rm ~/Library/LaunchAgents/com.argos.scan.plist
+```
+
+Puis planifiez le scan avec cron ([voir plus haut](#planifier-un-scan-quotidien)). Le réglage des notifications est effacé de la base au premier lancement.
 
 ## Données et confidentialité
 
-- Tout reste sur le Mac : base SQLite dans `data/argos.db` (emplacement modifiable avec `ARGOS_DB`), lisible par le seul compte courant.
+- Tout reste sur l'ordinateur : base SQLite dans `data/argos.db` (emplacement modifiable avec `ARGOS_DB`), lisible par le seul compte courant.
 - L'interface n'écoute que sur `127.0.0.1` et refuse les requêtes venant d'autres sites (DNS rebinding, CSRF).
-- Ce qui sort du Mac : les noms et versions des composants (vers les bases de failles et les registres de paquets), les URL des sites (vers Google PageSpeed) et des requêtes en lecture vers vos propres sites et vers les registres de domaines.
+- Ce qui sort de l'ordinateur : les noms et versions des composants (vers les bases de failles et les registres de paquets), les URL des sites (vers Google PageSpeed) et des requêtes en lecture vers vos propres sites et vers les registres de domaines.
 
 ## Modèle de menace
 
-Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, sur son propre Mac. Sa sécurité repose sur le fait que l'interface et les données restent propres à ce Mac et à ce compte.
+Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, sur son propre ordinateur. Sa sécurité repose sur le fait que l'interface et les données restent propres à cet ordinateur et à ce compte.
 
 **Ce qu'Argos protège**
 - L'inventaire de vos sites et de ceux de vos clients (chemins, URL, versions, failles ouvertes) : une carte de ce qui est vulnérable, à ne pas laisser fuiter.
-- Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site, modifier les réglages, installer ou retirer le scan quotidien).
+- Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site, modifier les réglages ou la clé PageSpeed).
 - La clé API Google PageSpeed.
 
 **Contre quoi, et comment**
@@ -157,16 +234,16 @@ Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, su
 | *CSRF* : un site ouvert dans le navigateur qui déclenche une action | Toute requête qui modifie exige un corps JSON (impossible sans pré-vérification CORS, jamais accordée) et une `Origin` identique à l'interface quand elle est présente. |
 | *Clickjacking* | `X-Frame-Options: DENY` et `frame-ancestors 'none'`. |
 | Une source de failles compromise qui injecte du contenu | Seuls les liens `http(s)` sont affichés, aucun HTML brut n'est rendu. |
-| Un autre compte du Mac qui lit les données | Dossier `data/` en 700, base et journaux en 600 : lisibles par le seul compte courant. |
-| Fuite de la clé API | Rangée dans le trousseau macOS, jamais dans un fichier, la base ou les journaux ; envoyée uniquement à Google, en HTTPS. |
-| Injection | Requêtes SQL paramétrées (Drizzle), commandes lancées sans shell (`execFile`), chaînes AppleScript échappées. |
+| Un autre compte de l'ordinateur qui lit les données | Dossier `data/` en 700, base, journaux et clé en 600 : lisibles par le seul compte courant. Sous Windows, ces droits sont sans effet : clonez Argos dans votre dossier utilisateur (`C:\Users\vous\…`), protégé des autres comptes ; ailleurs (`C:\argos`), les droits par défaut peuvent les laisser lire `data\`. |
+| Fuite de la clé API | Variable d'environnement `ARGOS_PAGESPEED_KEY`, ou fichier `data/pagespeed-key` en 600 ; jamais dans la base, les journaux ni le SBOM ; l'interface n'en reçoit que la source et les 4 derniers caractères ; envoyée uniquement à Google, en HTTPS. |
+| Injection | Requêtes SQL paramétrées (Drizzle) ; aucune valeur saisie n'est passée à un shell. Seule l'adresse de l'interface, au port vérifié, passe par `cmd /c start` pour ouvrir le navigateur sous Windows. |
 | Un projet local piégé | Argos lit les fichiers des projets (lockfiles, en-têtes de plugins) sans jamais exécuter leur code ni installer leurs dépendances. |
 
 **Limites assumées**
-- **Un autre compte du même Mac** peut joindre l'interface sur `127.0.0.1` tant que `argos serve` tourne : il ne peut pas lire la base, mais peut consulter l'inventaire par l'interface et y agir. Argos vise un Mac à un seul utilisateur ; fermez `argos serve` après usage sur un Mac partagé.
-- **Le compte de l'utilisateur lui-même** : un logiciel malveillant qui tourne sous votre compte a accès à tout (base, trousseau déverrouillé, interface). Argos ne cherche pas à s'en protéger.
-- **Clé API saisie en ligne de commande** : `argos pagespeed key <clé>` la laisse dans l'historique du shell. Préférez la saisie dans l'interface, ou effacez la ligne de l'historique. À l'enregistrement, la clé est passée en argument à l'outil `security` de macOS et apparaît brièvement dans la liste des processus.
-- **Données envoyées à l'extérieur** : noms et versions des composants (bases de failles, registres), URL des sites (Google PageSpeed). C'est le prix de la veille ; rien d'autre ne sort du Mac.
+- **Un autre compte du même ordinateur** peut joindre l'interface sur `127.0.0.1` tant que `argos serve` tourne : il ne peut pas lire la base, mais peut consulter l'inventaire par l'interface et y agir. Argos vise un ordinateur à un seul utilisateur ; fermez `argos serve` après usage sur un ordinateur partagé.
+- **Le compte de l'utilisateur lui-même** : un logiciel malveillant qui tourne sous votre compte a accès à tout (base, clé PageSpeed, interface). Argos ne cherche pas à s'en protéger.
+- **Clé API donnée en argument** : `argos pagespeed key <clé>` la laisse dans l'historique du shell. Préférez `argos pagespeed key` sans argument (saisie masquée) ou l'interface, ou effacez la ligne de l'historique.
+- **Données envoyées à l'extérieur** : noms et versions des composants (bases de failles, registres), URL des sites (Google PageSpeed). C'est le prix de la veille ; rien d'autre ne sort de l'ordinateur.
 
 Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
@@ -175,7 +252,7 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 - **WordPress** : les versions sont lues dans la copie locale. Pour repérer un plugin mis à jour depuis l'administration en production, Argos lit aussi le `readme.txt` public de chaque plugin (son « Stable tag ») et signale un écart avec la copie dans l'inventaire (« en ligne : 2.4.1 ? »). Ce n'est qu'une indication, jamais une alerte : le readme peut être absent, bloqué ou ne pas suivre la version installée. Les failles restent calculées sur la copie locale, à mettre à jour.
 - **PHP** : sa version de production est rarement visible depuis l'extérieur. Argos l'estime d'après `composer.json` ; elle peut être saisie par site.
 - **DKIM** ne se découvre qu'en connaissant le sélecteur du fournisseur d'e-mail : sans sélecteur indiqué pour le site (`argos site set <site> --dkim <sélecteur>` ou onglet « Sécurité en ligne »), seuls les sélecteurs courants sont essayés et rien n'est signalé. Avec lui, une clé absente devient une alerte.
-- macOS uniquement, interface en français.
+- Interface en français.
 
 ## Développement
 
