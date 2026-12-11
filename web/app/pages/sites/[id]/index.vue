@@ -6,6 +6,7 @@ import { versionGaps } from '../../../../../src/core/web/wp-version-gaps.ts';
 const route = useRoute();
 const id = computed(() => Number(route.params.id));
 const { data, error, refresh } = await useFetch(() => `/api/sites/${id.value}`);
+const { data: system } = await useFetch('/api/system', { key: 'system' });
 const { running, run } = useScan();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
@@ -137,13 +138,15 @@ async function scanThis() {
 const NO_STACK = 'Aucune stack reconnue dans ';
 const movingError = ref<string | null>(null);
 const moving = ref(false);
+/** Chemin saisi pour remplacer le dossier ; null tant que le champ n'est pas ouvert. */
+const newPath = ref<string | null>(null);
 async function changeFolder() {
+  if (!newPath.value?.trim()) return;
   moving.value = true;
   movingError.value = null;
   try {
-    const { path } = await $fetch('/api/pick-folder', { method: 'POST', body: { from: data.value?.site.path } });
-    if (!path) return;
-    await $fetch(`/api/sites/${id.value}`, { method: 'PATCH', body: { path } });
+    await $fetch(`/api/sites/${id.value}`, { method: 'PATCH', body: { path: newPath.value } });
+    newPath.value = null;
     await scanThis();
   } catch (err: any) {
     movingError.value = err?.data?.statusMessage ?? 'Impossible de changer de dossier';
@@ -298,8 +301,23 @@ async function removeSite() {
           Les informations ci-dessous viennent du dernier scan réussi.
         </p>
         <p v-if="movingError" class="critical-text small" role="alert">{{ movingError }}</p>
-        <div v-if="!demo" class="alert-actions">
-          <button class="btn btn-sm" :disabled="moving || running" @click="changeFolder">Changer de dossier</button>
+        <form v-if="!demo && newPath !== null" class="alert-actions move-form" @submit.prevent="changeFolder">
+          <input
+            v-model="newPath"
+            class="input mono"
+            aria-label="Nouveau dossier du projet"
+            :placeholder="system?.pathPlaceholder"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button class="btn btn-primary btn-sm" type="submit" :disabled="moving || running || !newPath.trim()">
+            Enregistrer et scanner
+          </button>
+          <button class="btn btn-ghost btn-sm" type="button" @click="newPath = null">Annuler</button>
+        </form>
+        <div v-else-if="!demo" class="alert-actions">
+          <button class="btn btn-sm" :disabled="moving || running" @click="newPath = data.site.path">Changer de dossier</button>
           <button class="btn btn-ghost btn-sm" :disabled="moving || running" @click="scanThis">Réessayer</button>
         </div>
       </div>
@@ -751,6 +769,14 @@ async function removeSite() {
   display: flex;
   gap: 8px;
   margin-top: 6px;
+}
+.move-form {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.move-form .input {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 .facts {
   grid-auto-flow: row;

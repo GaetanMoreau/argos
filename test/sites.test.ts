@@ -13,6 +13,7 @@ import {
   InputError,
   inspectPath,
   moveSite,
+  pathPlaceholder,
   updateSite,
   updateSiteWithPath,
 } from '../src/core/sites.ts';
@@ -22,6 +23,14 @@ describe('expandPath', () => {
     expect(expandPath('~/Sites/a')).toBe(join(homedir(), 'Sites/a'));
     expect(expandPath('~')).toBe(homedir());
     expect(expandPath('  /tmp/x  ')).toBe('/tmp/x');
+  });
+});
+
+describe('pathPlaceholder', () => {
+  it('exemple de chemin dans la forme du système', () => {
+    expect(pathPlaceholder('darwin')).toBe('~/Sites/client/projet');
+    expect(pathPlaceholder('linux')).toBe('~/Sites/client/projet');
+    expect(pathPlaceholder('win32')).toBe('C:\\Users\\vous\\Sites\\client\\projet');
   });
 });
 

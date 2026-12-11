@@ -23,6 +23,11 @@ export function expandPath(path: string): string {
   return resolve(trimmed === '~' || trimmed.startsWith('~/') ? join(homedir(), trimmed.slice(1)) : trimmed);
 }
 
+/** Exemple affiché dans le champ du dossier, dans la forme des chemins du système. */
+export function pathPlaceholder(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? 'C:\\Users\\vous\\Sites\\client\\projet' : '~/Sites/client/projet';
+}
+
 const isDir = (path: string) => {
   try {
     return statSync(path).isDirectory();
