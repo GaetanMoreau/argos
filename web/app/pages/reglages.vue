@@ -8,6 +8,7 @@ const demo = Boolean(useRuntimeConfig().public.demo);
 const { message } = useScan();
 const { data: settings, error } = await useFetch('/api/settings');
 const { data: key } = await useFetch('/api/pagespeed/key', { key: 'pagespeed-key' });
+const { data: system } = await useFetch('/api/system', { key: 'system' });
 
 const errorOf = (err: any, fallback: string) => err?.data?.statusMessage ?? fallback;
 
@@ -210,7 +211,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
         <div class="data">
           <p class="field-label">Données</p>
           <p class="data-text">
-            Base locale <span class="mono">{{ settings.database }}</span>, lisible par votre seul compte.
+            Base locale <span class="mono">{{ settings.database }}</span>, {{ system?.dataPrivacy }}.
           </p>
         </div>
       </section>

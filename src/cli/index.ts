@@ -8,6 +8,7 @@ import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
 import { buildReport, formatSummary, scanExitCode } from '../core/report-summary.ts';
+import { dataPrivacy } from '../core/platform.ts';
 import { KEY_ENV, keyPath, readPageSpeedKey, writePageSpeedKey } from '../core/pagespeed-key.ts';
 import { needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
@@ -349,7 +350,7 @@ pagespeed
   .action(async (key?: string) => {
     const value = key ?? (await readHidden('Clé API PageSpeed : '));
     await guard(() => writePageSpeedKey(value));
-    console.log(`✓ Clé enregistrée dans ${keyPath} (lisible par votre seul compte)`);
+    console.log(`✓ Clé enregistrée dans ${keyPath} (${dataPrivacy()})`);
     if (process.env[KEY_ENV]?.trim()) console.log(`  ⚠ ${KEY_ENV} est définie : c’est elle qui sera utilisée.`);
   });
 

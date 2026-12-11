@@ -196,7 +196,7 @@ L'API de Google exige une clé, gratuite ([obtenir une clé](https://developers.
 argos pagespeed key    # demande la clé sans l'afficher
 ```
 
-ou dans la page Réglages de l'interface. La clé est écrite dans `data/pagespeed-key`, lisible par votre seul compte (droits 0600). Chaque nouveau site est analysé à son premier scan, puis à la demande.
+ou dans la page Réglages de l'interface. La clé est écrite dans `data/pagespeed-key`, lisible par votre seul compte (droits 0600 ; sous Windows, seulement si Argos est dans votre dossier utilisateur, voir le [modèle de menace](#modèle-de-menace)). Chaque nouveau site est analysé à son premier scan, puis à la demande.
 
 Pour ne pas l'écrire sur le disque, définissez plutôt la variable d'environnement `ARGOS_PAGESPEED_KEY` : elle passe avant le fichier, et l'interface ne peut alors ni la remplacer ni la supprimer. `argos pagespeed key AIza…` reste possible, mais laisse la clé dans l'historique du shell.
 
@@ -218,7 +218,7 @@ Puis planifiez le scan avec cron ([voir plus haut](#planifier-un-scan-quotidien)
 
 ## Données et confidentialité
 
-- Tout reste sur l'ordinateur : base SQLite dans `data/argos.db` (emplacement modifiable avec `ARGOS_DB`), lisible par le seul compte courant.
+- Tout reste sur l'ordinateur : base SQLite dans `data/argos.db` (emplacement modifiable avec `ARGOS_DB`), lisible par le seul compte courant (sous Windows, seulement dans le dossier utilisateur).
 - L'interface n'écoute que sur `127.0.0.1` et refuse les requêtes venant d'autres sites (DNS rebinding, CSRF).
 - Ce qui sort de l'ordinateur : les noms et versions des composants (vers les bases de failles et les registres de paquets), les URL des sites (vers Google PageSpeed) et des requêtes en lecture vers vos propres sites et vers les registres de domaines.
 

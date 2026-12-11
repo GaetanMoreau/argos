@@ -32,7 +32,7 @@ export function validKey(key: string): string {
 
 /**
  * Fichier en 0600, lisible par le seul compte courant ; un fichier existant est resserré avant d'être réécrit.
- * Sous Windows, les droits POSIX sont sans effet : le dossier de l'utilisateur protège déjà le fichier.
+ * Sous Windows, ces droits sont sans effet : seul le dossier utilisateur protège le fichier (voir `dataPrivacy`).
  */
 export function writePageSpeedKey(key: string, path = keyPath) {
   const clean = validKey(key);
