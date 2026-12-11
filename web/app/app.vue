@@ -81,7 +81,8 @@ watch(
 
         <p v-if="overview" class="last-scan">
           Dernier scan : <span class="last-scan-at">{{ lastScanAt ? fromNow(lastScanAt) : 'aucun' }}</span>
-          <template v-if="scanOverdue(lastScanAt)">
+          <!-- Démonstration : ses dates sont figées et rien n'y est à planifier. -->
+          <template v-if="!demo && scanOverdue(lastScanAt)">
             <br />
             <a :href="SCHEDULE_DOC" target="_blank" rel="noopener" class="link">Planifier un scan quotidien</a>
           </template>
