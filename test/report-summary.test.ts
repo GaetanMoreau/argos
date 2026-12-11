@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import { vulnerabilities } from '../src/core/db/schema.ts';
-import { applyNotificationMode, buildReport, formatSummary, scanExitCode } from '../src/core/notify.ts';
+import { buildReport, formatSummary, scanExitCode } from '../src/core/report-summary.ts';
 import type { ScanResult } from '../src/core/scan.ts';
 
 describe('buildReport', () => {
@@ -32,9 +32,9 @@ describe('buildReport', () => {
     expect(report.urgent?.body).toBe(
       '[EXPLOITÉE] site-b · c@1.0 → 1.1\n   Exploitée\n[critical] site-a · b@1.0 → 1.1\n   RCE',
     );
-    expect(report.urgent?.short).toBe('site-b, site-a\nExploitée');
-    expect(report.digest?.short).toBe('2 nouveauté(s) : site-a\n1 site(s) en erreur');
-    expect(report.digest?.body).toContain('[ERREUR] site-c : Aucune stack reconnue');
+    expect(report.digest?.body).toBe(
+      '[critical] site-a · vite@1.0 → 1.1\n   Outil de build\n[medium] site-a · a@1.0 → 1.1\n   XSS\n[ERREUR] site-c : Aucune stack reconnue',
+    );
   });
 
   it('faille sans correctif publié : jamais urgente, signalée dans le résumé', () => {
@@ -49,7 +49,6 @@ describe('buildReport', () => {
     ]);
     expect(report.urgent?.title).toBe('⚠ 1 alerte(s) urgente(s)');
     expect(report.urgent?.body).toBe('[critical, correctif disponible] site-a · a@1.0 → 2.0\n   Sans correctif');
-    expect(report.digest?.short).toBe('Correctif disponible pour : b (site-a)');
     expect(report.digest?.body).toBe('[medium, correctif disponible] site-a · b@1.0 → 1.1\n   XSS');
   });
 
@@ -60,13 +59,6 @@ describe('buildReport', () => {
 
   it('rien à signaler → aucun message', () => {
     expect(buildReport(db, [result('site-a', [])])).toEqual({ urgent: null, digest: null });
-  });
-
-  it('réglage des notifications : urgences seulement, ou aucune', () => {
-    const report = buildReport(db, [result('site-a', [finding('CRIT', 'b'), finding('MED', 'a')])]);
-    expect(applyNotificationMode(report, 'all')).toEqual(report);
-    expect(applyNotificationMode(report, 'urgent')).toEqual({ urgent: report.urgent, digest: null });
-    expect(applyNotificationMode(report, 'none')).toEqual({ urgent: null, digest: null });
   });
 
   it('résumé texte : urgences d’abord, puis le reste', () => {

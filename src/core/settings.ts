@@ -2,10 +2,6 @@ import type { Db } from './db/index.ts';
 import { settings } from './db/schema.ts';
 import { InputError } from './sites.ts';
 
-/** Notifications macOS du scan quotidien : urgences tout de suite et le reste en résumé, urgences seulement, ou aucune. */
-export type NotificationMode = 'all' | 'urgent' | 'none';
-const MODES: NotificationMode[] = ['all', 'urgent', 'none'];
-
 /** Émetteur des rapports de maintenance : sans nom, l'en-tête du rapport n'affiche que le titre. */
 export interface Issuer {
   name: string;
@@ -20,12 +16,10 @@ export interface Issuer {
 
 export interface Settings {
   issuer: Issuer;
-  notifications: NotificationMode;
 }
 
 const DEFAULTS: Settings = {
   issuer: { name: '', activity: '', city: '', email: '', siret: '', logo: null, mentionArgos: true },
-  notifications: 'all',
 };
 
 const MAX_LOGO = 200 * 1024;
@@ -35,7 +29,6 @@ export function getSettings(db: Db): Settings {
   const stored = new Map(db.select().from(settings).all().map((r) => [r.key, JSON.parse(r.value)]));
   return {
     issuer: { ...DEFAULTS.issuer, ...stored.get('issuer') },
-    notifications: MODES.includes(stored.get('notifications')) ? stored.get('notifications') : DEFAULTS.notifications,
   };
 }
 
@@ -81,14 +74,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Enregistre les réglages fournis (les autres restent tels quels) et renvoie l'ensemble à jour. */
 export function updateSettings(db: Db, patch: unknown): Settings {
   if (!isRecord(patch)) throw new InputError('Réglages : champs attendus');
-  const { issuer, notifications } = patch;
+  const { issuer } = patch;
   if (issuer !== undefined && !isRecord(issuer)) throw new InputError('Émetteur : champs attendus');
   const current = getSettings(db);
   const next: Settings = {
     issuer: issuer === undefined ? current.issuer : normalizeIssuer({ ...current.issuer, ...issuer }),
-    notifications: notifications === undefined ? current.notifications : (notifications as NotificationMode),
   };
-  if (!MODES.includes(next.notifications)) throw new InputError('Notifications : réglage inconnu');
   db.transaction((tx) => {
     for (const [key, value] of Object.entries(next)) {
       const row = { key, value: JSON.stringify(value) };

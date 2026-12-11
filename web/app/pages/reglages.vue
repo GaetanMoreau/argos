@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ExternalLink, KeyRound, Lock } from 'lucide-vue-next';
-import type { Issuer, NotificationMode } from '../../../src/core/settings.ts';
+import type { Issuer } from '../../../src/core/settings.ts';
 
 useHead({ title: 'Réglages · Argos' });
 
@@ -13,14 +13,11 @@ const errorOf = (err: any, fallback: string) => err?.data?.statusMessage ?? fall
 
 // Formulaire : copie des réglages enregistrés, comparée à eux pour activer Enregistrer et Annuler.
 const issuer = ref<Issuer>({ ...settings.value!.issuer });
-const notifications = ref<NotificationMode>(settings.value!.notifications);
 
-const issuerChanged = computed(() => JSON.stringify(issuer.value) !== JSON.stringify(settings.value?.issuer));
-const dirty = computed(() => issuerChanged.value || notifications.value !== settings.value?.notifications);
+const dirty = computed(() => JSON.stringify(issuer.value) !== JSON.stringify(settings.value?.issuer));
 
 function reset() {
   issuer.value = { ...settings.value!.issuer };
-  notifications.value = settings.value!.notifications;
   failure.value = null;
 }
 
@@ -32,7 +29,7 @@ async function save() {
   try {
     const saved = await $fetch('/api/settings', {
       method: 'PATCH',
-      body: { issuer: issuer.value, notifications: notifications.value },
+      body: { issuer: issuer.value },
     });
     settings.value = { ...settings.value!, ...saved };
     issuer.value = { ...saved.issuer };
@@ -66,12 +63,6 @@ const previewNumber = (() => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 })();
-
-const NOTIFICATIONS: [NotificationMode, string][] = [
-  ['all', 'Urgences tout de suite, le reste en un résumé'],
-  ['urgent', 'Urgences seulement'],
-  ['none', 'Aucune'],
-];
 
 // Clé PageSpeed : remplacée ou supprimée tout de suite, dans le trousseau.
 const replacing = ref(false);
@@ -167,19 +158,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
     </section>
 
     <div class="pair">
-      <section class="panel block" aria-labelledby="notifications-title">
-        <div class="block-head">
-          <h2 id="notifications-title">Notifications</h2>
-        </div>
-        <fieldset class="notifications">
-          <legend class="field-label">Notifications macOS</legend>
-          <label v-for="[value, label] in NOTIFICATIONS" :key="value" class="check">
-            <input v-model="notifications" type="radio" name="notifications" :value="value" />
-            {{ label }}
-          </label>
-        </fieldset>
-      </section>
-
       <section class="panel block" aria-labelledby="pagespeed-title">
         <div class="block-head">
           <h2 id="pagespeed-title">Google PageSpeed Insights</h2>
@@ -338,23 +316,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 22px;
-}
-.notifications {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 14px 0 0;
-  border: 0;
-  border-top: 1px solid var(--border-soft);
-}
-.notifications legend {
-  float: left;
-  padding: 0;
-  margin-bottom: 4px;
-}
-.notifications legend + .check {
-  clear: both;
 }
 .key {
   display: flex;

@@ -7,7 +7,7 @@ import { eq, sql } from 'drizzle-orm';
 import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
-import { buildReport, formatSummary, scanExitCode, sendReport } from '../core/notify.ts';
+import { buildReport, formatSummary, scanExitCode } from '../core/report-summary.ts';
 import { readSecret, writeSecret } from '../core/keychain.ts';
 import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
@@ -296,18 +296,6 @@ function uiNeedsBuild(): boolean {
       }, 0);
   return Math.max(newest(join(root, 'web')), newest(join(root, 'src/core'))) > builtAt;
 }
-
-const notify = program.command('notify').description('Notifications');
-
-notify
-  .command('test')
-  .description('Affiche une notification macOS de test')
-  .action(async () => {
-    const message = { title: 'Argos', short: 'Notification de test ✓', body: 'Notification de test ✓' };
-    const failures = await sendReport({ urgent: null, digest: message });
-    for (const failure of failures) console.error(`✗ ${failure}`);
-    if (!failures.length) console.log('✓ Envoyée');
-  });
 
 const pagespeed = program.command('pagespeed').description('Analyse PageSpeed Insights (mobile)');
 
