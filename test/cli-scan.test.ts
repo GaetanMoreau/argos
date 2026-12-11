@@ -12,7 +12,7 @@ describe('argos scan', () => {
     expect(run.stdout).toContain('Rien de nouveau.');
   });
 
-  it('site en erreur : 0, même avec --fail-on-urgent ; résumé écrit dans data/logs/scan.log', () => {
+  it('site en erreur : 0 avec --fail-on-urgent, 3 avec --fail-on-error ; résumé écrit dans data/logs/scan.log', () => {
     const db = tempDb();
     const project = mkdtempSync(join(tmpdir(), 'argos-projet-'));
     mkdirSync(join(project, 'vide'));
@@ -25,6 +25,8 @@ describe('argos scan', () => {
     expect(run.stdout).toContain('[ERREUR] vide');
     const log = join(db, '..', 'logs', 'scan.log');
     expect(readFileSync(log, 'utf8')).toContain('[ERREUR] vide');
+
+    expect(argos(['scan', '--quiet', '--fail-on-urgent', '--fail-on-error'], db).status).toBe(3);
   });
 
   it('--quiet : seulement le résumé, pas la progression site par site', () => {

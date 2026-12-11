@@ -77,7 +77,16 @@ export function formatSummary(report: Report, results: ScanResult[]): string {
   return [head, ...(messages.length ? messages : ['Rien de nouveau.'])].join('\n\n');
 }
 
-/** 2 si une urgence est apparue et que l'appelant (cron, CI) veut le savoir par le code de sortie, sinon 0. */
-export function scanExitCode(report: Report, failOnUrgent: boolean): 0 | 2 {
-  return failOnUrgent && report.urgent ? 2 : 0;
+/**
+ * Code de sortie pour le planificateur (cron, systemd, Planificateur de tâches) : 2 si une urgence est apparue
+ * (`--fail-on-urgent`), sinon 3 si un site est en erreur (`--fail-on-error`), sinon 0.
+ */
+export function scanExitCode(
+  report: Report,
+  results: ScanResult[],
+  { failOnUrgent = false, failOnError = false }: { failOnUrgent?: boolean; failOnError?: boolean },
+): 0 | 2 | 3 {
+  if (failOnUrgent && report.urgent) return 2;
+  if (failOnError && results.some((r) => r.error)) return 3;
+  return 0;
 }

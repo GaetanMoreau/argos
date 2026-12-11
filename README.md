@@ -99,7 +99,7 @@ Utilisable sur mobile : la barre latérale devient une barre du haut avec un men
 | `argos site discover <dossier> [--client <c>]` | Reconnaître un projet ou les projets d'un dossier |
 | `argos site list` · `site set <site> [--url] [--hosting] [--php] [--dkim]` | Lister, modifier un site |
 | `argos site archive <site>` · `site remove <site> --yes` | Exclure des scans, supprimer |
-| `argos scan [--site <site>] [--quiet] [--fail-on-urgent]` | Scanner tous les sites ou un seul (voir [Planifier un scan quotidien](#planifier-un-scan-quotidien)) |
+| `argos scan [--site <site>] [--quiet] [--fail-on-urgent] [--fail-on-error]` | Scanner tous les sites ou un seul (voir [Planifier un scan quotidien](#planifier-un-scan-quotidien)) |
 | `argos findings [--site] [--status] [--prod]` | Lister les failles |
 | `argos ignore <id> --note "<raison>"` | Ignorer une faille, avec justification |
 | `argos components <site> [--all] [--untracked] [--outdated]` | Inventaire du dernier scan |
@@ -118,11 +118,12 @@ Une urgence, c'est un paquet malveillant, une faille critique ou élevée avec u
 
 | Code de sortie | Signification |
 |---|---|
-| `0` | Scan terminé (y compris avec des sites en erreur, listés dans le résumé) |
+| `0` | Scan terminé (sans les options ci-dessous, même avec une urgence ou des sites en erreur, listés dans le résumé) |
 | `1` | Erreur d'exécution : base inaccessible, exception |
 | `2` | Scan terminé avec au moins une urgence nouvelle, **seulement** avec `--fail-on-urgent` |
+| `3` | Scan terminé avec au moins un site en erreur (dossier introuvable, lockfile absent…), **seulement** avec `--fail-on-error` ; le code `2` passe avant s'il y a aussi une urgence |
 
-`--fail-on-urgent` sert à être prévenu : le planificateur voit une sortie non nulle comme un échec (mail de cron, unité systemd en échec, résultat `0x2` dans le Planificateur de tâches).
+`--fail-on-urgent` et `--fail-on-error` servent à être prévenu : le planificateur voit une sortie non nulle comme un échec (mail de cron, unité systemd en échec, résultat `0x2` ou `0x3` dans le Planificateur de tâches).
 
 Les planificateurs n'ont pas le `PATH` du terminal : donnez le chemin complet de `argos` (`command -v argos`, sous Windows `(Get-Command argos.cmd).Source`) et celui du dossier de Node (`dirname "$(command -v node)"`). Les exemples utilisent `/usr/local/bin` : remplacez-le par vos chemins.
 
@@ -130,10 +131,10 @@ Les planificateurs n'ont pas le `PATH` du terminal : donnez le chemin complet de
 
 ```sh
 PATH=/usr/local/bin:/usr/bin:/bin
-0 9 * * * out=$(/usr/local/bin/argos scan --quiet --fail-on-urgent 2>&1) || echo "$out"
+0 9 * * * out=$(/usr/local/bin/argos scan --quiet --fail-on-urgent --fail-on-error 2>&1) || echo "$out"
 ```
 
-cron envoie par mail ce qu'une tâche affiche : ici, le résumé n'est affiché (donc envoyé) qu'en cas d'urgence ou d'erreur ; le reste du temps, il n'est que dans `data/logs/scan.log`. Pour recevoir le résumé chaque jour : `0 9 * * * /usr/local/bin/argos scan --quiet`. cron ne rattrape pas un scan manqué ordinateur éteint ; sous Linux, préférez systemd.
+cron envoie par mail ce qu'une tâche affiche : ici, le résumé n'est affiché (donc envoyé) qu'en cas d'urgence, de site en erreur ou d'erreur d'exécution ; le reste du temps, il n'est que dans `data/logs/scan.log`. Pour recevoir le résumé chaque jour : `0 9 * * * /usr/local/bin/argos scan --quiet`. cron ne rattrape pas un scan manqué ordinateur éteint ; sous Linux, préférez systemd.
 
 **Timer systemd utilisateur (Linux)** : `~/.config/systemd/user/argos-scan.service`
 
@@ -144,7 +145,7 @@ Description=Scan Argos
 [Service]
 Type=oneshot
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/local/bin/argos scan --quiet --fail-on-urgent
+ExecStart=/usr/local/bin/argos scan --quiet --fail-on-urgent --fail-on-error
 ```
 
 et `~/.config/systemd/user/argos-scan.timer` (`Persistent=true` rattrape au démarrage un scan manqué ordinateur éteint) :
@@ -165,20 +166,20 @@ WantedBy=timers.target
 systemctl --user daemon-reload
 systemctl --user enable --now argos-scan.timer
 loginctl enable-linger "$USER"     # facultatif : scanner même sans session ouverte
-journalctl --user -u argos-scan    # résumés des scans ; une urgence met l'unité en échec
+journalctl --user -u argos-scan    # résumés des scans ; une urgence ou un site en erreur met l'unité en échec
 ```
 
 **Planificateur de tâches (Windows)**, dans PowerShell (`-StartWhenAvailable` rattrape un scan manqué ordinateur éteint) :
 
 ```powershell
 $argos = (Get-Command argos.cmd).Source
-$action = New-ScheduledTaskAction -Execute $argos -Argument 'scan --quiet --fail-on-urgent'
+$action = New-ScheduledTaskAction -Execute $argos -Argument 'scan --quiet --fail-on-urgent --fail-on-error'
 $trigger = New-ScheduledTaskTrigger -Daily -At 9am
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
 Register-ScheduledTask -TaskName 'Argos scan' -Action $action -Trigger $trigger -Settings $settings
 ```
 
-Le résultat de la dernière exécution (`0x2` en cas d'urgence) s'affiche dans le Planificateur de tâches, le résumé dans `data\logs\scan.log`. Pour retirer la tâche : `Unregister-ScheduledTask -TaskName 'Argos scan'`.
+Le résultat de la dernière exécution (`0x2` en cas d'urgence, `0x3` pour un site en erreur) s'affiche dans le Planificateur de tâches, le résumé dans `data\logs\scan.log`. Pour retirer la tâche : `Unregister-ScheduledTask -TaskName 'Argos scan'`.
 
 Argos n'envoie pas de notification lui-même. Piste pour plus tard : une requête HTTP vers un webhook (ntfy, Discord, Slack), qui marcherait sur tous les systèmes.
 

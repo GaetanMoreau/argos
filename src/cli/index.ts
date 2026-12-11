@@ -254,8 +254,12 @@ program
   .option('--site <id|nom>')
   .option('--quiet', 'n’affiche que le résumé final, pas la progression site par site')
   .option('--fail-on-urgent', 'sort avec le code 2 si une urgence est apparue (sinon 0)')
-  .addHelpText('after', '\nCodes de sortie : 0 scan terminé, 1 erreur d’exécution, 2 urgence nouvelle (avec --fail-on-urgent).')
-  .action(async (opts: { site?: string; quiet?: boolean; failOnUrgent?: boolean }) => {
+  .option('--fail-on-error', 'sort avec le code 3 si au moins un site est en erreur (sinon 0)')
+  .addHelpText(
+    'after',
+    '\nCodes de sortie : 0 scan terminé, 1 erreur d’exécution, 2 urgence nouvelle (avec --fail-on-urgent),\n3 site en erreur (avec --fail-on-error). Le code 2 passe avant le 3.',
+  )
+  .action(async (opts: { site?: string; quiet?: boolean; failOnUrgent?: boolean; failOnError?: boolean }) => {
     const say = opts.quiet ? () => {} : (line: string) => console.log(line);
     const startedAt = new Date().toLocaleString('fr-FR');
     say(`— Scan du ${startedAt}`);
@@ -270,7 +274,7 @@ program
     const summary = formatSummary(report, results);
     console.log(`${opts.quiet ? '' : '\n'}${summary}`);
     appendScanLog(`— Scan du ${startedAt}\n${summary}`);
-    process.exitCode = scanExitCode(report, Boolean(opts.failOnUrgent));
+    process.exitCode = scanExitCode(report, results, opts);
   });
 
 program

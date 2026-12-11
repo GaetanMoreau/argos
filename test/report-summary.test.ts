@@ -85,8 +85,21 @@ describe('buildReport', () => {
   it('code de sortie : 2 pour une urgence seulement avec --fail-on-urgent', () => {
     const urgent = buildReport(db, [result('site-a', [finding('CRIT', 'b')])]);
     const calm = buildReport(db, [result('site-a', [finding('MED', 'a')], 'erreur')]);
-    expect(scanExitCode(urgent, true)).toBe(2);
-    expect(scanExitCode(urgent, false)).toBe(0);
-    expect(scanExitCode(calm, true)).toBe(0);
+    const ok = [result('site-a', [])];
+    expect(scanExitCode(urgent, ok, { failOnUrgent: true })).toBe(2);
+    expect(scanExitCode(urgent, ok, {})).toBe(0);
+    expect(scanExitCode(calm, ok, { failOnUrgent: true })).toBe(0);
+  });
+
+  it('code de sortie : 3 pour un site en erreur seulement avec --fail-on-error ; 2 prioritaire', () => {
+    const errored = [result('site-a', []), result('site-b', [], 'Aucune stack reconnue')];
+    const ok = [result('site-a', [])];
+    const urgent = buildReport(db, [result('site-a', [finding('CRIT', 'b')])]);
+    const calm = buildReport(db, errored);
+    expect(scanExitCode(calm, errored, { failOnError: true })).toBe(3);
+    expect(scanExitCode(calm, errored, {})).toBe(0);
+    expect(scanExitCode(calm, ok, { failOnError: true })).toBe(0);
+    expect(scanExitCode(urgent, errored, { failOnUrgent: true, failOnError: true })).toBe(2);
+    expect(scanExitCode(urgent, errored, { failOnError: true })).toBe(3);
   });
 });
