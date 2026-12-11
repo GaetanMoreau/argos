@@ -14,10 +14,11 @@ import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { appendScanLog } from '../core/scan-log.ts';
-import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
+import { createClient, createSite, deleteSite, discoverSites, InputError, trackedPaths, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
 import { buildSbom } from '../core/sbom.ts';
+import { nuxtBin, openUrl, parsePort } from './system.ts';
 import { table } from './table.ts';
 
 // Ouverte au premier usage : `argos demo` et `argos serve --demo` ne doivent pas créer la base réelle.
@@ -145,10 +146,10 @@ site
   .action(async (dir: string, opts: { client?: string }) => {
     const root = resolve(dir);
     if (!existsSync(root)) fail(`Dossier introuvable : ${root}`);
-    const known = new Set(db().select({ path: sites.path }).from(sites).all().map((s) => s.path));
+    const known = trackedPaths(db());
     const all = await discoverSites(root);
-    if (all.length === 1 && all[0].path === root && known.has(root)) return console.log(`Déjà enregistré : ${root}`);
-    const found = all.filter((s) => !known.has(s.path)).map((s) => ({ path: s.path, stack: s.stack.join(',') }));
+    if (all.length === 1 && all[0].path === root && known(root)) return console.log(`Déjà enregistré : ${root}`);
+    const found = all.filter((s) => !known(s.path)).map((s) => ({ path: s.path, stack: s.stack.join(',') }));
     if (!found.length) return console.log('Aucun nouveau site détecté.');
     if (!opts.client) {
       console.log(table(found));
@@ -289,6 +290,7 @@ program
   .option('--dev', 'mode développement Nuxt (rechargement à chaud)')
   .option('--demo', 'ouvre la base de démonstration (données fictives, lecture seule)')
   .action(async (opts: { port: string; open: boolean; dev?: boolean; demo?: boolean }) => {
+    const port = await guard(() => parsePort(opts.port));
     if (opts.demo && !existsSync(demoDbPath)) await createDemoDb(demoDbPath);
     // Boucle locale uniquement : l'interface n'a pas de compte et ne doit pas être joignable depuis le réseau.
     const env = {
@@ -296,24 +298,24 @@ program
       ARGOS_ROOT: root,
       ARGOS_DB: opts.demo ? demoDbPath : dbPath,
       ...(opts.demo && { ARGOS_DEMO: '1', NUXT_PUBLIC_DEMO: 'true' }),
-      PORT: opts.port,
-      NUXT_PORT: opts.port,
+      PORT: port,
+      NUXT_PORT: port,
       HOST: '127.0.0.1',
       NITRO_HOST: '127.0.0.1',
     };
-    const url = `http://localhost:${opts.port}`;
+    const url = `http://localhost:${port}`;
     if (opts.dev) {
-      spawn('npx', ['nuxt', 'dev', 'web', '--port', opts.port, '--host', '127.0.0.1'], { cwd: root, env, stdio: 'inherit' });
+      spawn(process.execPath, [nuxtBin(root), 'dev', 'web', '--port', port, '--host', '127.0.0.1'], { cwd: root, env, stdio: 'inherit' });
       return;
     }
     if (uiNeedsBuild()) {
       console.log('Compilation de l’interface…');
-      const build = spawnSync('npx', ['nuxt', 'build', 'web'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+      const build = spawnSync(process.execPath, [nuxtBin(root), 'build', 'web'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
       if (build.status !== 0) fail('La compilation de l’interface a échoué');
     }
     const server = spawn(process.execPath, [join(root, 'web/.output/server/index.mjs')], { env, stdio: 'inherit' });
     console.log(`✓ Argos sur ${url}${opts.demo ? ' (démonstration : données fictives, lecture seule)' : ''} (Ctrl+C pour arrêter)`);
-    if (opts.open) setTimeout(() => spawn('open', [url]), 800);
+    if (opts.open) setTimeout(() => openUrl(url), 800);
     server.on('exit', (code) => process.exit(code ?? 0));
   });
 

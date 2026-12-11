@@ -52,7 +52,6 @@ watch(path, (value) => {
   }, 250);
 });
 
-const lastSegment = (p: string) => p.split('/').filter(Boolean).at(-1);
 const stackNames = (ids: string[]) => ids.map((s) => STACK_LABELS[s] ?? s).join(' + ');
 const pathState = computed(() => {
   const i = inspection.value;

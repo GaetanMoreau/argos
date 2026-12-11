@@ -81,11 +81,15 @@ export const RATING_LABELS: Record<string, string> = {
   poor: 'Mauvais',
 };
 
-/** Garde les deux derniers dossiers d'un chemin long : `…/clients/mon-site`. */
+/** Garde les deux derniers dossiers d'un chemin long : `…/clients/mon-site` (`…\\clients\\mon-site` sous Windows). */
 export function shortPath(path: string): string {
-  const parts = path.split('/').filter(Boolean);
-  return parts.length > 3 ? `…/${parts.slice(-2).join('/')}` : path;
+  const sep = path.includes('\\') ? '\\' : '/';
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.length > 3 ? `…${sep}${parts.slice(-2).join(sep)}` : path;
 }
+
+/** Dernier dossier d'un chemin, séparé par `/` ou `\\`. */
+export const lastSegment = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1);
 
 /** `https://mon-site.fr/` → `mon-site.fr` */
 export function displayUrl(url: string): string {

@@ -632,7 +632,7 @@ async function removeSite() {
     <section v-else-if="!demo" class="panel removal" aria-labelledby="removal-title">
       <div class="removal-text">
         <h2 id="removal-title" class="panel-title">Supprimer ce site d’Argos</h2>
-        <p class="small muted">Les fichiers du projet sur votre Mac ne sont pas touchés.</p>
+        <p class="small muted">Les fichiers du projet sur cet ordinateur ne sont pas touchés.</p>
       </div>
       <button ref="deleteButton" class="btn btn-ghost delete" @click="askDelete">Supprimer…</button>
     </section>

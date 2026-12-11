@@ -3,7 +3,7 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const hostname = (hostHeader: string) => hostHeader.replace(/:\d+$/, '').toLowerCase();
 
 /**
- * L'interface n'a pas de compte : elle n'est sûre que tant qu'elle reste propre au Mac.
+ * L'interface n'a pas de compte : elle n'est sûre que tant qu'elle reste propre à cet ordinateur.
  * - Host local exigé : bloque le « DNS rebinding » (un domaine piégé qui pointe vers 127.0.0.1).
  * - Requêtes qui modifient : Origin identique s'il est présent, et corps JSON obligatoire. Un site tiers ne peut
  *   envoyer du JSON qu'après une pré-vérification CORS, que le serveur ne valide jamais (CSRF).
