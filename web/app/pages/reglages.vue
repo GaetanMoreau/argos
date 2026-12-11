@@ -7,7 +7,6 @@ useHead({ title: 'Réglages · Argos' });
 const demo = Boolean(useRuntimeConfig().public.demo);
 const { message } = useScan();
 const { data: settings, error } = await useFetch('/api/settings');
-const { data: schedule } = await useFetch('/api/schedule', { key: 'schedule' });
 const { data: key } = await useFetch('/api/pagespeed/key', { key: 'pagespeed-key' });
 
 const errorOf = (err: any, fallback: string) => err?.data?.statusMessage ?? fallback;
@@ -15,18 +14,13 @@ const errorOf = (err: any, fallback: string) => err?.data?.statusMessage ?? fall
 // Formulaire : copie des réglages enregistrés, comparée à eux pour activer Enregistrer et Annuler.
 const issuer = ref<Issuer>({ ...settings.value!.issuer });
 const notifications = ref<NotificationMode>(settings.value!.notifications);
-const at = ref(schedule.value?.at ?? '09:00');
 
 const issuerChanged = computed(() => JSON.stringify(issuer.value) !== JSON.stringify(settings.value?.issuer));
-const atChanged = computed(() => Boolean(schedule.value?.active) && at.value.trim() !== schedule.value?.at);
-const dirty = computed(
-  () => issuerChanged.value || notifications.value !== settings.value?.notifications || atChanged.value,
-);
+const dirty = computed(() => issuerChanged.value || notifications.value !== settings.value?.notifications);
 
 function reset() {
   issuer.value = { ...settings.value!.issuer };
   notifications.value = settings.value!.notifications;
-  at.value = schedule.value?.at ?? '09:00';
   failure.value = null;
 }
 
@@ -42,7 +36,6 @@ async function save() {
     });
     settings.value = { ...settings.value!, ...saved };
     issuer.value = { ...saved.issuer };
-    if (atChanged.value) schedule.value = await $fetch('/api/schedule', { method: 'PUT', body: { at: at.value } });
     message.value = { text: 'Réglages enregistrés', tone: 'ok' };
   } catch (err) {
     failure.value = errorOf(err, 'Impossible d’enregistrer les réglages');
@@ -73,22 +66,6 @@ const previewNumber = (() => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 })();
-
-// Scan quotidien : installer et désinstaller agissent tout de suite, comme `argos schedule`.
-const scheduling = ref(false);
-const scheduleError = ref<string | null>(null);
-async function setSchedule(method: 'PUT' | 'DELETE') {
-  scheduling.value = true;
-  scheduleError.value = null;
-  try {
-    schedule.value = await $fetch('/api/schedule', { method, body: method === 'PUT' ? { at: at.value } : undefined });
-    at.value = schedule.value.at ?? at.value;
-  } catch (err) {
-    scheduleError.value = errorOf(err, 'Impossible de modifier le scan quotidien');
-  } finally {
-    scheduling.value = false;
-  }
-}
 
 const NOTIFICATIONS: [NotificationMode, string][] = [
   ['all', 'Urgences tout de suite, le reste en un résumé'],
@@ -190,40 +167,10 @@ async function sendKey(method: 'POST' | 'DELETE') {
     </section>
 
     <div class="pair">
-      <section class="panel block" aria-labelledby="schedule-title">
+      <section class="panel block" aria-labelledby="notifications-title">
         <div class="block-head">
-          <h2 id="schedule-title">Scan quotidien</h2>
-          <p class="small subtle">Lancé par macOS (launchd), rattrapé au réveil si le Mac dormait.</p>
+          <h2 id="notifications-title">Notifications</h2>
         </div>
-        <div class="schedule">
-          <div class="field schedule-at">
-            <label for="schedule-at">Heure</label>
-            <input id="schedule-at" v-model="at" class="input mono" inputmode="numeric" placeholder="09:00" />
-          </div>
-          <span v-if="schedule?.needsReinstall" class="state warning-text"><StatusDot status="warning" decorative />À réinstaller</span>
-          <span v-else-if="schedule?.active" class="state ok-text"><StatusDot status="ok" decorative />Installé</span>
-          <span v-else class="state subtle"><StatusDot status="unknown" decorative />Inactif</span>
-          <button
-            v-if="schedule?.active && !schedule.needsReinstall"
-            type="button"
-            class="btn schedule-action"
-            :disabled="demo || scheduling"
-            @click="setSchedule('DELETE')"
-          >
-            Désinstaller
-          </button>
-          <button v-else type="button" class="btn btn-primary schedule-action" :disabled="demo || scheduling" @click="setSchedule('PUT')">
-            {{ schedule?.needsReinstall ? 'Réinstaller' : 'Installer' }}
-          </button>
-        </div>
-        <p v-if="schedule?.needsReinstall" class="small muted">
-          La version de Node enregistrée dans l’agent n’existe plus : le scan quotidien échoue jusqu’à la réinstallation.
-        </p>
-        <p v-else-if="!schedule?.active" class="small muted">
-          À l’installation, macOS signale un élément d’arrière-plan ajouté : c’est cet agent.
-        </p>
-        <p v-if="scheduleError" class="small critical-text" role="alert">{{ scheduleError }}</p>
-
         <fieldset class="notifications">
           <legend class="field-label">Notifications macOS</legend>
           <label v-for="[value, label] in NOTIFICATIONS" :key="value" class="check">
@@ -391,25 +338,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 22px;
-}
-.schedule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.schedule-at {
-  width: 120px;
-}
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  font-size: 13.5px;
-}
-.schedule-action {
-  margin-left: auto;
 }
 .notifications {
   display: flex;

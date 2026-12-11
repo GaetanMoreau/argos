@@ -7,7 +7,7 @@ const route = useRoute();
 const demo = Boolean(useRuntimeConfig().public.demo);
 
 const { data: overview } = await useFetch('/api/overview');
-const { data: schedule } = await useFetch('/api/schedule', { key: 'schedule' });
+const lastScanAt = computed(() => overview.value?.totals.lastScanAt ?? null);
 
 // Les fiches site font partie du parc.
 const inParc = computed(() => route.path === '/' || route.path.startsWith('/sites/'));
@@ -20,15 +20,8 @@ const clients = computed(() =>
   ),
 );
 
-/** « aujourd'hui 09:00 » si l'heure n'est pas encore passée, sinon « demain 09:00 ». */
-const nextRun = computed(() => {
-  const at = schedule.value?.at;
-  if (!at) return null;
-  const [hour, minute] = at.split(':').map(Number);
-  const now = new Date();
-  const later = now.getHours() * 60 + now.getMinutes() < hour! * 60 + minute!;
-  return `${later ? 'aujourd’hui' : 'demain'} ${at}`;
-});
+/** Argos ne planifie rien lui-même : `argos scan` est lancé par cron, systemd ou le Planificateur de tâches. */
+const SCHEDULE_DOC = 'https://github.com/GaetanMoreau/argos#planifier-un-scan-quotidien';
 
 // Mobile : la navigation et les clients passent dans un menu, refermé à chaque changement de page.
 const menuOpen = ref(false);
@@ -86,18 +79,11 @@ watch(
           </NuxtLink>
         </nav>
 
-        <p v-if="schedule" class="schedule">
-          <template v-if="schedule.needsReinstall">
-            Scan automatique à réinstaller.<br />
-            <NuxtLink to="/reglages" class="link">Ouvrir les réglages</NuxtLink>
-          </template>
-          <template v-else-if="schedule.active">
-            Scan automatique quotidien.<br />
-            Prochain passage <span class="schedule-at">{{ nextRun ?? 'à l’heure prévue' }}</span>
-          </template>
-          <template v-else>
-            Pas de scan automatique.<br />
-            <NuxtLink to="/reglages" class="link">L’activer dans les réglages</NuxtLink>
+        <p v-if="overview" class="last-scan">
+          Dernier scan : <span class="last-scan-at">{{ lastScanAt ? fromNow(lastScanAt) : 'aucun' }}</span>
+          <template v-if="scanOverdue(lastScanAt)">
+            <br />
+            <a :href="SCHEDULE_DOC" target="_blank" rel="noopener" class="link">Planifier un scan quotidien</a>
           </template>
         </p>
       </div>
@@ -212,7 +198,7 @@ watch(
   font-size: 12px;
   font-weight: 400;
 }
-.schedule {
+.last-scan {
   margin-top: auto;
   padding: 14px;
   border-radius: var(--radius-md);
@@ -220,7 +206,7 @@ watch(
   color: var(--text-3);
   font-size: 12.5px;
 }
-.schedule-at {
+.last-scan-at {
   color: var(--text);
 }
 .page {

@@ -20,6 +20,11 @@ export function fromNow(iso: string | null | undefined): string {
   return "à l'instant";
 }
 
+/** Aucun scan depuis plus de 2 jours (ou jamais) : la planification externe ne tourne sans doute pas. */
+export function scanOverdue(lastScanAt: string | null | undefined, now = Date.now()): boolean {
+  return !lastScanAt || now - Date.parse(lastScanAt) > 2 * 86_400_000;
+}
+
 /** Jours entiers jusqu'à une date (négatif si elle est passée). */
 export function daysUntil(iso: string | null | undefined): number | null {
   return iso ? Math.floor((Date.parse(iso) - Date.now()) / 86_400_000) : null;

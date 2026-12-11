@@ -14,7 +14,6 @@ import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { getSettings } from '../core/settings.ts';
-import { install, logPath, parseTime, plistPath, scheduleStatus, uninstall } from '../core/schedule.ts';
 import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
@@ -321,29 +320,6 @@ pagespeed
       fail((err as Error).message);
     }
   });
-
-const schedule = program.command('schedule').description('Scan quotidien automatique (launchd)');
-
-schedule
-  .command('install')
-  .option('--at <HH:MM>', 'heure du scan', '09:00')
-  .action(async (opts: { at: string }) => {
-    await install(...(await guard(() => parseTime(opts.at))));
-    console.log(`✓ Scan quotidien à ${opts.at} (${plistPath})`);
-    console.log(`  Logs : ${logPath}`);
-    console.log(`  Node utilisé : ${process.execPath} — à réinstaller si cette version de Node est supprimée.`);
-  });
-
-schedule.command('uninstall').action(async () => {
-  console.log((await uninstall()) ? '✓ Scan quotidien supprimé' : 'Aucun scan planifié.');
-});
-
-schedule.command('status').action(async () => {
-  const status = await scheduleStatus();
-  if (!status.active) return console.log('Inactif.');
-  console.log(`✓ Actif, chaque jour à ${status.at ?? '?'} (${plistPath})\n  Logs : ${logPath}`);
-  if (status.needsReinstall) console.log('✗ Le Node de l’agent n’existe plus : argos schedule install pour le réinstaller');
-});
 
 program
   .command('components <site>')
