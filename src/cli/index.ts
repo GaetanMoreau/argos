@@ -8,14 +8,13 @@ import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
 import { buildReport, formatSummary, scanExitCode } from '../core/report-summary.ts';
-import { dataPrivacy } from '../core/platform.ts';
 import { KEY_ENV, keyPath, readPageSpeedKey, writePageSpeedKey } from '../core/pagespeed-key.ts';
 import { needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
 import { appendScanLog } from '../core/scan-log.ts';
-import { createClient, createSite, deleteSite, discoverSites, InputError, trackedPaths, updateSite } from '../core/sites.ts';
+import { createClient, createSite, deleteSite, dataPrivacy, discoverSites, InputError, trackedPaths, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
 import { buildSbom } from '../core/sbom.ts';
@@ -240,7 +239,7 @@ async function initialPageSpeed(siteIds: number[], say: (line: string) => void) 
 function printPageSpeed(
   name: string,
   run: { status: string; error: string | null; result: string | null },
-  say: (line: string) => void = console.log,
+  say: (line: string) => void,
 ) {
   if (run.status !== 'ok' || !run.result) return say(`✗ PageSpeed ${name} : ${run.error}`);
   const { scores } = JSON.parse(run.result) as PageSpeedResult;
@@ -361,7 +360,7 @@ pagespeed
     const s = findSite(ref);
     try {
       const { done } = await startPageSpeed(db(), s.id);
-      printPageSpeed(s.name, await done);
+      printPageSpeed(s.name, await done, console.log);
     } catch (err) {
       fail((err as Error).message);
     }

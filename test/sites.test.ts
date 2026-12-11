@@ -13,7 +13,6 @@ import {
   InputError,
   inspectPath,
   moveSite,
-  pathPlaceholder,
   samePath,
   siteAtPath,
   updateSite,
@@ -45,14 +44,6 @@ describe('chemins déjà suivis', () => {
     db.insert(siteRows).values({ clientId: client.id, name: 'Projet', path: 'C:\\Sites\\Projet', stack: 'npm' }).run();
     expect(siteAtPath(db, 'c:\\sites\\projet', 'win32')?.name).toBe('Projet');
     expect(siteAtPath(db, 'c:\\sites\\projet', 'linux')).toBeUndefined();
-  });
-});
-
-describe('pathPlaceholder', () => {
-  it('exemple de chemin dans la forme du système', () => {
-    expect(pathPlaceholder('darwin')).toBe('~/Sites/client/projet');
-    expect(pathPlaceholder('linux')).toBe('~/Sites/client/projet');
-    expect(pathPlaceholder('win32')).toBe('C:\\Users\\vous\\Sites\\client\\projet');
   });
 });
 

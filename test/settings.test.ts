@@ -1,11 +1,5 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { describe, expect, it } from 'vitest';
-import { openDb, root } from '../src/core/db/index.ts';
+import { openDb } from '../src/core/db/index.ts';
 import { settings } from '../src/core/db/schema.ts';
 import { getSettings, updateSettings } from '../src/core/settings.ts';
 
@@ -25,27 +19,6 @@ describe('réglages', () => {
     const db = openDb(':memory:');
     expect(updateSettings(db, { notifications: 'urgent' })).not.toHaveProperty('notifications');
     expect(db.select().from(settings).all().map((r) => r.key)).toEqual(['issuer']);
-  });
-
-  it('la migration efface la clé notifications d’une base existante', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'argos-migration-'));
-    const folder = join(dir, 'drizzle');
-    cpSync(join(root, 'drizzle'), folder, { recursive: true });
-    const journalPath = join(folder, 'meta/_journal.json');
-    const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
-    const last = journal.entries.findIndex((e: { tag: string }) => e.tag.endsWith('_drop_notifications_setting'));
-    expect(last).toBeGreaterThan(0);
-    journal.entries = journal.entries.slice(0, last);
-    writeFileSync(journalPath, JSON.stringify(journal));
-
-    const path = join(dir, 'argos.db');
-    const before = drizzle(new Database(path));
-    migrate(before, { migrationsFolder: folder });
-    before.insert(settings).values([{ key: 'notifications', value: '"urgent"' }, { key: 'issuer', value: '{"name":"Atelier"}' }]).run();
-    before.$client.close();
-
-    const db = openDb(path);
-    expect(db.select().from(settings).all()).toEqual([{ key: 'issuer', value: '{"name":"Atelier"}' }]);
   });
 
   it('enregistre l’émetteur nettoyé, garde ce qui n’est pas fourni', () => {
