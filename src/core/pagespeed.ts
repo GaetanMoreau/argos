@@ -2,12 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { pagespeedRuns, sites } from './db/schema.ts';
 import type { Fetch } from './http.ts';
-import { readSecret } from './keychain.ts';
-
-export const KEY_ACCOUNT = 'pagespeed-api-key';
-
-/** Clé reconnaissable sans être révélée : ses 4 premiers et 3 derniers caractères (une clé Google commence par « AIza »). */
-export const maskKey = (key: string) => `${key.slice(0, 4)}${'•'.repeat(12)}${key.slice(-3)}`;
+import { readPageSpeedKey } from './pagespeed-key.ts';
 
 const API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 const TIMEOUT = 120_000;
@@ -262,7 +257,7 @@ interface PageSpeedDeps {
 export async function startPageSpeed(
   db: Db,
   siteId: number,
-  { fetcher = fetch, getKey = () => readSecret(KEY_ACCOUNT) }: PageSpeedDeps = {},
+  { fetcher = fetch, getKey = async () => readPageSpeedKey()?.key ?? null }: PageSpeedDeps = {},
 ): Promise<{ run: Run; done: Promise<Run> }> {
   const site = db.select().from(sites).where(eq(sites.id, siteId)).get();
   if (!site?.url) throw new Error('Ce site n’a pas d’URL');

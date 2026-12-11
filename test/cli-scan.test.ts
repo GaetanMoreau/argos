@@ -1,19 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-
-const cli = join(import.meta.dirname, '../src/cli/index.ts');
-
-/** Lance la vraie commande sur une base de test, sans réseau (aucun site scannable ne va jusqu'aux bases de failles). */
-function argos(args: string[], db: string) {
-  const env: NodeJS.ProcessEnv = { ...process.env, ARGOS_DB: db };
-  delete env.ARGOS_PAGESPEED_KEY;
-  return spawnSync(process.execPath, [cli, ...args], { env, encoding: 'utf8', timeout: 30_000 });
-}
-
-const tempDb = () => join(mkdtempSync(join(tmpdir(), 'argos-cli-')), 'data', 'argos.db');
+import { argos, tempDb } from './helpers/cli.ts';
 
 describe('argos scan', () => {
   it('sans site : sort avec 0 et affiche le résumé', () => {

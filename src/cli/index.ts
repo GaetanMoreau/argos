@@ -8,8 +8,8 @@ import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
 import { buildReport, formatSummary, scanExitCode } from '../core/report-summary.ts';
-import { readSecret, writeSecret } from '../core/keychain.ts';
-import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
+import { KEY_ENV, keyPath, readPageSpeedKey, writePageSpeedKey } from '../core/pagespeed-key.ts';
+import { needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
@@ -42,6 +42,40 @@ function findClient(ref: string) {
 function findSite(ref: string) {
   const byId = /^\d+$/.test(ref) && db().select().from(sites).where(eq(sites.id, Number(ref))).get();
   return byId || db().select().from(sites).where(eq(sites.name, ref)).get() || fail(`Site inconnu : ${ref}`);
+}
+
+/** Saisie masquée au terminal ; lue telle quelle si l'entrée est redirigée (`… | argos pagespeed key`). */
+async function readHidden(prompt: string): Promise<string> {
+  const { stdin, stderr } = process;
+  if (!stdin.isTTY) {
+    let data = '';
+    for await (const chunk of stdin) data += chunk;
+    return data.split(/\r?\n/)[0] ?? '';
+  }
+  stderr.write(prompt);
+  stdin.setRawMode(true);
+  stdin.setEncoding('utf8');
+  return new Promise((done) => {
+    let value = '';
+    const finish = () => {
+      stdin.off('data', onData);
+      stdin.setRawMode(false);
+      stdin.pause();
+      stderr.write('\n');
+    };
+    const onData = (chars: string) => {
+      for (const c of chars) {
+        if (c === '\u0003') {
+          finish();
+          process.exit(130); // Ctrl+C
+        }
+        if (c === '\r' || c === '\n' || c === '\u0004') return finish(), done(value);
+        value = c === '\u007f' || c === '\b' ? value.slice(0, -1) : value + c;
+      }
+    };
+    stdin.on('data', onData);
+    stdin.resume();
+  });
 }
 
 async function guard<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -187,8 +221,8 @@ function printResult(r: ScanResult, say: (line: string) => void) {
 async function initialPageSpeed(siteIds: number[], say: (line: string) => void) {
   const pending = siteIds.filter((i) => needsInitialPageSpeed(db(), i));
   if (!pending.length) return;
-  if (!(await readSecret(KEY_ACCOUNT))) {
-    return say(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key <clé>)`);
+  if (!readPageSpeedKey()) {
+    return say(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key)`);
   }
   for (const id of pending) {
     const name = db().select({ name: sites.name }).from(sites).where(eq(sites.id, id)).get()!.name;
@@ -300,11 +334,17 @@ function uiNeedsBuild(): boolean {
 const pagespeed = program.command('pagespeed').description('Analyse PageSpeed Insights (mobile)');
 
 pagespeed
-  .command('key <cle>')
-  .description('Enregistre la clé API Google dans le trousseau macOS')
-  .action(async (key: string) => {
-    await writeSecret(KEY_ACCOUNT, key.trim());
-    console.log('✓ Clé enregistrée dans le trousseau (service « argos »)');
+  .command('key [cle]')
+  .description('Enregistre la clé API Google (saisie masquée si elle n’est pas donnée)')
+  .addHelpText(
+    'after',
+    `\nSans argument, la clé est demandée sans s’afficher. Donnée en argument, elle reste dans l’historique du shell.\nLa variable d’environnement ${KEY_ENV}, si elle existe, passe avant le fichier.`,
+  )
+  .action(async (key?: string) => {
+    const value = key ?? (await readHidden('Clé API PageSpeed : '));
+    await guard(() => writePageSpeedKey(value));
+    console.log(`✓ Clé enregistrée dans ${keyPath} (lisible par votre seul compte)`);
+    if (process.env[KEY_ENV]?.trim()) console.log(`  ⚠ ${KEY_ENV} est définie : c’est elle qui sera utilisée.`);
   });
 
 pagespeed

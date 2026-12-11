@@ -85,7 +85,7 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
     <div v-if="!key?.configured" class="panel notice">
       <h2>Clé API Google nécessaire</h2>
       <p class="muted">
-        Sans clé, Google refuse les analyses. La clé est gratuite et stockée dans le trousseau macOS, jamais dans un fichier.
+        Sans clé, Google refuse les analyses. La clé est gratuite et rangée dans le dossier de données d’Argos, lisible par votre seul compte.
         <a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank" rel="noopener" class="link">
           Obtenir une clé <ExternalLink :size="11" aria-hidden="true" />
         </a>

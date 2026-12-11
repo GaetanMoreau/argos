@@ -1,7 +1,7 @@
-import { deleteSecret } from '../../../../src/core/keychain.ts';
-import { KEY_ACCOUNT } from '../../../../src/core/pagespeed.ts';
+import { deletePageSpeedKey, keyStatus } from '../../../../src/core/pagespeed-key.ts';
 
-export default defineEventHandler(async () => {
-  await deleteSecret(KEY_ACCOUNT);
-  return { configured: false, masked: null };
+export default defineEventHandler(() => {
+  refuseWhenFromEnv();
+  deletePageSpeedKey();
+  return keyStatus();
 });

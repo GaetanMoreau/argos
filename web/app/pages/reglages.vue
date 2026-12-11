@@ -64,10 +64,11 @@ const previewNumber = (() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 })();
 
-// Clé PageSpeed : remplacée ou supprimée tout de suite, dans le trousseau.
+// Clé PageSpeed : remplacée ou supprimée tout de suite, dans le fichier de clé (sauf si elle vient de l'environnement).
 const replacing = ref(false);
 const confirmDelete = ref(false);
 const keyInput = ref('');
+const fromEnv = computed(() => key.value?.source === 'env');
 const keyBusy = ref(false);
 const keyError = ref<string | null>(null);
 async function sendKey(method: 'POST' | 'DELETE') {
@@ -95,7 +96,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
   <div v-else class="settings">
     <header class="page-head">
       <h1>Réglages</h1>
-      <p class="muted">Enregistrés dans la base locale d’Argos, sur ce Mac. La clé PageSpeed reste dans le trousseau.</p>
+      <p class="muted">Enregistrés dans la base locale d’Argos, sur cet ordinateur. La clé PageSpeed est rangée à part, jamais dans la base.</p>
     </header>
 
     <section class="panel block" aria-labelledby="issuer-title">
@@ -167,8 +168,10 @@ async function sendKey(method: 'POST' | 'DELETE') {
           <div class="key">
             <Lock :size="18" class="ok-text" aria-hidden="true" />
             <div>
-              <p class="key-title">Clé enregistrée dans le trousseau</p>
-              <p class="mono small subtle">{{ key.masked }}</p>
+              <p class="key-title">
+                {{ key.source === 'env' ? 'Clé donnée par la variable ARGOS_PAGESPEED_KEY' : 'Clé enregistrée dans le dossier de données' }}
+              </p>
+              <p class="mono small subtle">••••••••••••{{ key.last4 }}</p>
             </div>
           </div>
           <div class="key-actions">
@@ -177,10 +180,13 @@ async function sendKey(method: 'POST' | 'DELETE') {
               <button type="button" class="btn btn-ghost" @click="confirmDelete = false">Annuler</button>
             </template>
             <template v-else>
-              <button type="button" class="btn" :disabled="demo" @click="replacing = true">Remplacer</button>
-              <button type="button" class="btn btn-ghost critical-text" :disabled="demo" @click="confirmDelete = true">Supprimer</button>
+              <button type="button" class="btn" :disabled="demo || fromEnv" @click="replacing = true">Remplacer</button>
+              <button type="button" class="btn btn-ghost critical-text" :disabled="demo || fromEnv" @click="confirmDelete = true">
+                Supprimer
+              </button>
             </template>
           </div>
+          <p v-if="fromEnv" class="small muted">Pour la changer, modifiez la variable là où elle est définie, puis relancez Argos.</p>
           <p v-if="confirmDelete" class="small muted">Sans clé, les analyses PageSpeed ne peuvent plus être lancées.</p>
         </template>
         <template v-else>
