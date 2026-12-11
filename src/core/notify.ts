@@ -85,6 +85,19 @@ export function buildReport(db: Db, results: ScanResult[]): Report {
   };
 }
 
+/** Résumé de fin de scan, affiché et écrit dans le journal : le bilan, puis les urgences, puis le reste. */
+export function formatSummary(report: Report, results: ScanResult[]): string {
+  const errors = results.filter((r) => r.error).length;
+  const head = `${results.length} site(s) scanné(s)${errors ? `, ${errors} en erreur` : ''}`;
+  const messages = [report.urgent, report.digest].filter((m) => m !== null).map((m) => `${m.title}\n${m.body}`);
+  return [head, ...(messages.length ? messages : ['Rien de nouveau.'])].join('\n\n');
+}
+
+/** 2 si une urgence est apparue et que l'appelant (cron, CI) veut le savoir par le code de sortie, sinon 0. */
+export function scanExitCode(report: Report, failOnUrgent: boolean): 0 | 2 {
+  return failOnUrgent && report.urgent ? 2 : 0;
+}
+
 /** Ce que le réglage « Notifications » laisse afficher ; le journal du scan garde le rapport entier. */
 export function applyNotificationMode(report: Report, mode: NotificationMode): Report {
   return { urgent: mode === 'none' ? null : report.urgent, digest: mode === 'all' ? report.digest : null };

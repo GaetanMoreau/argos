@@ -7,13 +7,13 @@ import { eq, sql } from 'drizzle-orm';
 import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
-import { applyNotificationMode, buildReport, sendReport } from '../core/notify.ts';
+import { buildReport, formatSummary, scanExitCode, sendReport } from '../core/notify.ts';
 import { readSecret, writeSecret } from '../core/keychain.ts';
 import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
-import { getSettings } from '../core/settings.ts';
+import { appendScanLog } from '../core/scan-log.ts';
 import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
@@ -173,58 +173,69 @@ site
     console.log(`✓ Site « ${s.name} » supprimé (${n(result.scans, 'scan', 'scans')}, ${n(result.findings, 'faille', 'failles')} effacés)`);
   });
 
-function printResult(r: ScanResult) {
-  if (r.error) return console.log(`✗ ${r.site.name} : ${r.error}`);
+function printResult(r: ScanResult, say: (line: string) => void) {
+  if (r.error) return say(`✗ ${r.site.name} : ${r.error}`);
   const parts = [`${r.components} composants`];
   if (r.untracked) parts.push(`${r.untracked} non suivi(s)`);
   if (r.opened.length) parts.push(`${r.opened.length} nouvelle(s) faille(s)`);
   if (r.fixed) parts.push(`${r.fixed} corrigée(s)`);
   if (r.fixAvailable.length) parts.push(`correctif disponible pour ${r.fixAvailable.length} faille(s)`);
-  console.log(`${r.opened.length ? '⚠' : '✓'} ${r.site.name} : ${parts.join(', ')}`);
+  say(`${r.opened.length ? '⚠' : '✓'} ${r.site.name} : ${parts.join(', ')}`);
 }
 
 /** Premier scan d'un site : la ligne de commande attend PageSpeed (elle ne peut pas le laisser tourner après elle). */
-async function initialPageSpeed(siteIds: number[]) {
+async function initialPageSpeed(siteIds: number[], say: (line: string) => void) {
   const pending = siteIds.filter((i) => needsInitialPageSpeed(db(), i));
   if (!pending.length) return;
   if (!(await readSecret(KEY_ACCOUNT))) {
-    return console.log(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key <clé>)`);
+    return say(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key <clé>)`);
   }
   for (const id of pending) {
     const name = db().select({ name: sites.name }).from(sites).where(eq(sites.id, id)).get()!.name;
     try {
       const { done } = await startPageSpeed(db(), id);
-      printPageSpeed(name, await done);
+      printPageSpeed(name, await done, say);
     } catch (err) {
-      console.log(`  PageSpeed ${name} : ${(err as Error).message}`);
+      say(`  PageSpeed ${name} : ${(err as Error).message}`);
     }
   }
 }
 
-function printPageSpeed(name: string, run: { status: string; error: string | null; result: string | null }) {
-  if (run.status !== 'ok' || !run.result) return console.log(`✗ PageSpeed ${name} : ${run.error}`);
+function printPageSpeed(
+  name: string,
+  run: { status: string; error: string | null; result: string | null },
+  say: (line: string) => void = console.log,
+) {
+  if (run.status !== 'ok' || !run.result) return say(`✗ PageSpeed ${name} : ${run.error}`);
   const { scores } = JSON.parse(run.result) as PageSpeedResult;
-  console.log(
+  say(
     `✓ PageSpeed ${name} (mobile) : performance ${scores.performance}, accessibilité ${scores.accessibility}, bonnes pratiques ${scores.bestPractices}, SEO ${scores.seo}`,
   );
 }
 
 program
   .command('scan')
-  .description('Scanne les sites actifs')
+  .description('Scanne les sites actifs ; fait pour être lancé par cron, systemd ou le Planificateur de tâches')
   .option('--site <id|nom>')
-  .option('--notify', 'envoie les notifications macOS pour les nouveautés (détail dans le journal)')
-  .action(async (opts: { site?: string; notify?: boolean }) => {
-    console.log(`— Scan du ${new Date().toLocaleString('fr-FR')}`);
-    const results = opts.site ? [await scanSite(db(), findSite(opts.site))] : await scanAll(db(), {}, printResult);
-    if (opts.site) printResult(results[0]);
-    await initialPageSpeed(results.filter((r) => !r.error).map((r) => r.site.id));
-    if (!opts.notify) return;
+  .option('--quiet', 'n’affiche que le résumé final, pas la progression site par site')
+  .option('--fail-on-urgent', 'sort avec le code 2 si une urgence est apparue (sinon 0)')
+  .addHelpText('after', '\nCodes de sortie : 0 scan terminé, 1 erreur d’exécution, 2 urgence nouvelle (avec --fail-on-urgent).')
+  .action(async (opts: { site?: string; quiet?: boolean; failOnUrgent?: boolean }) => {
+    const say = opts.quiet ? () => {} : (line: string) => console.log(line);
+    const startedAt = new Date().toLocaleString('fr-FR');
+    say(`— Scan du ${startedAt}`);
+    const progress = (r: ScanResult) => printResult(r, say);
+    const results = opts.site ? [await scanSite(db(), findSite(opts.site))] : await scanAll(db(), {}, progress);
+    if (opts.site) progress(results[0]);
+    await initialPageSpeed(
+      results.filter((r) => !r.error).map((r) => r.site.id),
+      say,
+    );
     const report = buildReport(db(), results);
-    for (const message of [report.urgent, report.digest]) if (message) console.log(`\n${message.title}\n${message.body}`);
-    const shown = applyNotificationMode(report, getSettings(db()).notifications);
-    for (const failure of await sendReport(shown)) console.error(`✗ Notification : ${failure}`);
-    if (shown.urgent || shown.digest) console.log('✓ Notifications envoyées');
+    const summary = formatSummary(report, results);
+    console.log(`${opts.quiet ? '' : '\n'}${summary}`);
+    appendScanLog(`— Scan du ${startedAt}\n${summary}`);
+    process.exitCode = scanExitCode(report, Boolean(opts.failOnUrgent));
   });
 
 program

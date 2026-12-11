@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import { vulnerabilities } from '../src/core/db/schema.ts';
-import { applyNotificationMode, buildReport } from '../src/core/notify.ts';
+import { applyNotificationMode, buildReport, formatSummary, scanExitCode } from '../src/core/notify.ts';
 import type { ScanResult } from '../src/core/scan.ts';
 
 describe('buildReport', () => {
@@ -67,5 +67,34 @@ describe('buildReport', () => {
     expect(applyNotificationMode(report, 'all')).toEqual(report);
     expect(applyNotificationMode(report, 'urgent')).toEqual({ urgent: report.urgent, digest: null });
     expect(applyNotificationMode(report, 'none')).toEqual({ urgent: null, digest: null });
+  });
+
+  it('résumé texte : urgences d’abord, puis le reste', () => {
+    const results = [result('site-a', [finding('MED', 'a'), finding('CRIT', 'b')]), result('site-c', [], 'Aucune stack reconnue')];
+    const text = formatSummary(buildReport(db, results), results);
+    expect(text).toBe(
+      [
+        '2 site(s) scanné(s), 1 en erreur',
+        '',
+        '⚠ 1 alerte(s) urgente(s)',
+        '[critical] site-a · b@1.0 → 1.1\n   RCE',
+        '',
+        'Argos : résumé du scan',
+        '[medium] site-a · a@1.0 → 1.1\n   XSS\n[ERREUR] site-c : Aucune stack reconnue',
+      ].join('\n'),
+    );
+  });
+
+  it('résumé texte : rien de nouveau', () => {
+    const results = [result('site-a', [])];
+    expect(formatSummary(buildReport(db, results), results)).toBe('1 site(s) scanné(s)\n\nRien de nouveau.');
+  });
+
+  it('code de sortie : 2 pour une urgence seulement avec --fail-on-urgent', () => {
+    const urgent = buildReport(db, [result('site-a', [finding('CRIT', 'b')])]);
+    const calm = buildReport(db, [result('site-a', [finding('MED', 'a')], 'erreur')]);
+    expect(scanExitCode(urgent, true)).toBe(2);
+    expect(scanExitCode(urgent, false)).toBe(0);
+    expect(scanExitCode(calm, true)).toBe(0);
   });
 });
