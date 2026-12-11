@@ -4,6 +4,6 @@
  */
 export function dataPrivacy(platform: NodeJS.Platform = process.platform): string {
   return platform === 'win32'
-    ? 'protégé des autres comptes si Argos est installé dans votre dossier utilisateur'
+    ? 'à l’abri des autres comptes si Argos est installé dans votre dossier utilisateur'
     : 'lisible par votre seul compte';
 }

@@ -7,7 +7,7 @@ describe('dataPrivacy', () => {
     expect(dataPrivacy('linux')).toBe('lisible par votre seul compte');
   });
 
-  it('Windows : protégé seulement dans le dossier utilisateur', () => {
-    expect(dataPrivacy('win32')).toBe('protégé des autres comptes si Argos est installé dans votre dossier utilisateur');
+  it('Windows : à l’abri seulement dans le dossier utilisateur', () => {
+    expect(dataPrivacy('win32')).toBe('à l’abri des autres comptes si Argos est installé dans votre dossier utilisateur');
   });
 });
