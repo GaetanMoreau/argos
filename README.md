@@ -136,6 +136,11 @@ PATH=/usr/local/bin:/usr/bin:/bin
 
 cron envoie par mail ce qu'une tâche affiche : ici, le résumé n'est affiché (donc envoyé) qu'en cas d'urgence, de site en erreur ou d'erreur d'exécution ; le reste du temps, il n'est que dans `data/logs/scan.log`. Pour recevoir le résumé chaque jour : `0 9 * * * /usr/local/bin/argos scan --quiet`. cron ne rattrape pas un scan manqué ordinateur éteint ; sous Linux, préférez systemd.
 
+Sous macOS, cron n'a pas accès à `~/Documents`, `~/Desktop`, `~/Downloads` ni à iCloud Drive : si Argos (son dossier `data/`) ou un projet suivi s'y trouve, le scan échoue (« Operation not permitted »). Deux solutions :
+
+- garder Argos et les projets hors de ces dossiers, par exemple dans `~/Sites` ou `~/dev` ;
+- ou donner l'**Accès complet au disque** à cron : Réglages Système › Confidentialité et sécurité › Accès complet au disque, bouton +, puis `Cmd`+`Maj`+`G` pour saisir `/usr/sbin/cron`. Cet accès vaut pour toutes les tâches cron de l'ordinateur, pas seulement Argos.
+
 **Timer systemd utilisateur (Linux)** : `~/.config/systemd/user/argos-scan.service`
 
 ```ini
