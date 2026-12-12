@@ -12,6 +12,8 @@ const server = spawn(process.execPath, ['src/cli/index.ts', 'serve', '--demo', '
 let status = 0;
 const deadline = Date.now() + 120_000;
 while (Date.now() < deadline && status !== 200) {
+  // HTTP voulu : l'interface d'Argos n'écoute que sur la boucle locale (127.0.0.1), sans TLS ; rien ne sort de la machine.
+  // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
   status = await fetch(url).then((res) => res.status, () => 0);
   if (status !== 200) await new Promise((done) => setTimeout(done, 1000));
 }
