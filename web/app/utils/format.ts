@@ -20,6 +20,11 @@ export function fromNow(iso: string | null | undefined): string {
   return "à l'instant";
 }
 
+/** Aucun scan depuis plus de 2 jours (ou jamais) : la planification externe ne tourne sans doute pas. */
+export function scanOverdue(lastScanAt: string | null | undefined, now = Date.now()): boolean {
+  return !lastScanAt || now - Date.parse(lastScanAt) > 2 * 86_400_000;
+}
+
 /** Jours entiers jusqu'à une date (négatif si elle est passée). */
 export function daysUntil(iso: string | null | undefined): number | null {
   return iso ? Math.floor((Date.parse(iso) - Date.now()) / 86_400_000) : null;
@@ -76,11 +81,15 @@ export const RATING_LABELS: Record<string, string> = {
   poor: 'Mauvais',
 };
 
-/** Garde les deux derniers dossiers d'un chemin long : `…/clients/mon-site`. */
+/** Garde les deux derniers dossiers d'un chemin long : `…/clients/mon-site` (`…\\clients\\mon-site` sous Windows). */
 export function shortPath(path: string): string {
-  const parts = path.split('/').filter(Boolean);
-  return parts.length > 3 ? `…/${parts.slice(-2).join('/')}` : path;
+  const sep = path.includes('\\') ? '\\' : '/';
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.length > 3 ? `…${sep}${parts.slice(-2).join(sep)}` : path;
 }
+
+/** Dernier dossier d'un chemin, séparé par `/` ou `\\`. */
+export const lastSegment = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1);
 
 /** `https://mon-site.fr/` → `mon-site.fr` */
 export function displayUrl(url: string): string {

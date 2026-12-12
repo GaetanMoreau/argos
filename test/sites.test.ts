@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../src/core/db/index.ts';
 import { clients as clientRows, sites as siteRows } from '../src/core/db/schema.ts';
@@ -13,6 +13,8 @@ import {
   InputError,
   inspectPath,
   moveSite,
+  samePath,
+  siteAtPath,
   updateSite,
   updateSiteWithPath,
 } from '../src/core/sites.ts';
@@ -21,7 +23,27 @@ describe('expandPath', () => {
   it('développe ~ et rend le chemin absolu', () => {
     expect(expandPath('~/Sites/a')).toBe(join(homedir(), 'Sites/a'));
     expect(expandPath('~')).toBe(homedir());
-    expect(expandPath('  /tmp/x  ')).toBe('/tmp/x');
+    expect(expandPath('  /tmp/x  ')).toBe(resolve('/tmp/x'));
+  });
+
+  it('accepte aussi ~\\ (Windows)', () => {
+    expect(expandPath('~\\Sites')).toBe(join(homedir(), 'Sites'));
+  });
+});
+
+describe('chemins déjà suivis', () => {
+  it('Windows : même dossier quelle que soit la casse ; ailleurs, la casse compte', () => {
+    expect(samePath('C:\\Sites\\Projet', 'c:\\sites\\projet', 'win32')).toBe(true);
+    expect(samePath('/Sites/Projet', '/sites/projet', 'linux')).toBe(false);
+    expect(samePath('/Sites/Projet', '/Sites/Projet', 'darwin')).toBe(true);
+  });
+
+  it('retrouve le site d’un dossier saisi avec une autre casse sous Windows', () => {
+    const db = openDb(':memory:');
+    const client = createClient(db, 'Client');
+    db.insert(siteRows).values({ clientId: client.id, name: 'Projet', path: 'C:\\Sites\\Projet', stack: 'npm' }).run();
+    expect(siteAtPath(db, 'c:\\sites\\projet', 'win32')?.name).toBe('Projet');
+    expect(siteAtPath(db, 'c:\\sites\\projet', 'linux')).toBeUndefined();
   });
 });
 

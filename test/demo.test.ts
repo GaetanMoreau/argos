@@ -126,6 +126,8 @@ describe('base de démonstration', () => {
   it('recrée la base à chaque appel, sans doublon', async () => {
     const { path, db } = await demo();
     const before = db.select().from(sites).all().length;
+    // Windows refuse de supprimer un fichier ouvert : la base est fermée avant d'être recréée.
+    db.$client.close();
     await createDemoDb(path, NOW);
     expect(openDb(path).select().from(sites).all()).toHaveLength(before);
   });

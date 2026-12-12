@@ -1,32 +1,24 @@
 <script setup lang="ts">
 import { ExternalLink, KeyRound, Lock } from 'lucide-vue-next';
-import type { Issuer, NotificationMode } from '../../../src/core/settings.ts';
+import type { Issuer } from '../../../src/core/settings.ts';
 
 useHead({ title: 'Réglages · Argos' });
 
 const demo = Boolean(useRuntimeConfig().public.demo);
 const { message } = useScan();
 const { data: settings, error } = await useFetch('/api/settings');
-const { data: schedule } = await useFetch('/api/schedule', { key: 'schedule' });
 const { data: key } = await useFetch('/api/pagespeed/key', { key: 'pagespeed-key' });
+const { data: system } = await useFetch('/api/system', { key: 'system' });
 
 const errorOf = (err: any, fallback: string) => err?.data?.statusMessage ?? fallback;
 
 // Formulaire : copie des réglages enregistrés, comparée à eux pour activer Enregistrer et Annuler.
 const issuer = ref<Issuer>({ ...settings.value!.issuer });
-const notifications = ref<NotificationMode>(settings.value!.notifications);
-const at = ref(schedule.value?.at ?? '09:00');
 
-const issuerChanged = computed(() => JSON.stringify(issuer.value) !== JSON.stringify(settings.value?.issuer));
-const atChanged = computed(() => Boolean(schedule.value?.active) && at.value.trim() !== schedule.value?.at);
-const dirty = computed(
-  () => issuerChanged.value || notifications.value !== settings.value?.notifications || atChanged.value,
-);
+const dirty = computed(() => JSON.stringify(issuer.value) !== JSON.stringify(settings.value?.issuer));
 
 function reset() {
   issuer.value = { ...settings.value!.issuer };
-  notifications.value = settings.value!.notifications;
-  at.value = schedule.value?.at ?? '09:00';
   failure.value = null;
 }
 
@@ -38,11 +30,10 @@ async function save() {
   try {
     const saved = await $fetch('/api/settings', {
       method: 'PATCH',
-      body: { issuer: issuer.value, notifications: notifications.value },
+      body: { issuer: issuer.value },
     });
     settings.value = { ...settings.value!, ...saved };
     issuer.value = { ...saved.issuer };
-    if (atChanged.value) schedule.value = await $fetch('/api/schedule', { method: 'PUT', body: { at: at.value } });
     message.value = { text: 'Réglages enregistrés', tone: 'ok' };
   } catch (err) {
     failure.value = errorOf(err, 'Impossible d’enregistrer les réglages');
@@ -74,32 +65,11 @@ const previewNumber = (() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 })();
 
-// Scan quotidien : installer et désinstaller agissent tout de suite, comme `argos schedule`.
-const scheduling = ref(false);
-const scheduleError = ref<string | null>(null);
-async function setSchedule(method: 'PUT' | 'DELETE') {
-  scheduling.value = true;
-  scheduleError.value = null;
-  try {
-    schedule.value = await $fetch('/api/schedule', { method, body: method === 'PUT' ? { at: at.value } : undefined });
-    at.value = schedule.value.at ?? at.value;
-  } catch (err) {
-    scheduleError.value = errorOf(err, 'Impossible de modifier le scan quotidien');
-  } finally {
-    scheduling.value = false;
-  }
-}
-
-const NOTIFICATIONS: [NotificationMode, string][] = [
-  ['all', 'Urgences tout de suite, le reste en un résumé'],
-  ['urgent', 'Urgences seulement'],
-  ['none', 'Aucune'],
-];
-
-// Clé PageSpeed : remplacée ou supprimée tout de suite, dans le trousseau.
+// Clé PageSpeed : remplacée ou supprimée tout de suite, dans le fichier de clé (sauf si elle vient de l'environnement).
 const replacing = ref(false);
 const confirmDelete = ref(false);
 const keyInput = ref('');
+const fromEnv = computed(() => key.value?.source === 'env');
 const keyBusy = ref(false);
 const keyError = ref<string | null>(null);
 async function sendKey(method: 'POST' | 'DELETE') {
@@ -127,7 +97,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
   <div v-else class="settings">
     <header class="page-head">
       <h1>Réglages</h1>
-      <p class="muted">Enregistrés dans la base locale d’Argos, sur ce Mac. La clé PageSpeed reste dans le trousseau.</p>
+      <p class="muted">Enregistrés dans la base locale d’Argos, sur cet ordinateur. La clé PageSpeed est rangée à part, jamais dans la base.</p>
     </header>
 
     <section class="panel block" aria-labelledby="issuer-title">
@@ -190,49 +160,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
     </section>
 
     <div class="pair">
-      <section class="panel block" aria-labelledby="schedule-title">
-        <div class="block-head">
-          <h2 id="schedule-title">Scan quotidien</h2>
-          <p class="small subtle">Lancé par macOS (launchd), rattrapé au réveil si le Mac dormait.</p>
-        </div>
-        <div class="schedule">
-          <div class="field schedule-at">
-            <label for="schedule-at">Heure</label>
-            <input id="schedule-at" v-model="at" class="input mono" inputmode="numeric" placeholder="09:00" />
-          </div>
-          <span v-if="schedule?.needsReinstall" class="state warning-text"><StatusDot status="warning" decorative />À réinstaller</span>
-          <span v-else-if="schedule?.active" class="state ok-text"><StatusDot status="ok" decorative />Installé</span>
-          <span v-else class="state subtle"><StatusDot status="unknown" decorative />Inactif</span>
-          <button
-            v-if="schedule?.active && !schedule.needsReinstall"
-            type="button"
-            class="btn schedule-action"
-            :disabled="demo || scheduling"
-            @click="setSchedule('DELETE')"
-          >
-            Désinstaller
-          </button>
-          <button v-else type="button" class="btn btn-primary schedule-action" :disabled="demo || scheduling" @click="setSchedule('PUT')">
-            {{ schedule?.needsReinstall ? 'Réinstaller' : 'Installer' }}
-          </button>
-        </div>
-        <p v-if="schedule?.needsReinstall" class="small muted">
-          La version de Node enregistrée dans l’agent n’existe plus : le scan quotidien échoue jusqu’à la réinstallation.
-        </p>
-        <p v-else-if="!schedule?.active" class="small muted">
-          À l’installation, macOS signale un élément d’arrière-plan ajouté : c’est cet agent.
-        </p>
-        <p v-if="scheduleError" class="small critical-text" role="alert">{{ scheduleError }}</p>
-
-        <fieldset class="notifications">
-          <legend class="field-label">Notifications macOS</legend>
-          <label v-for="[value, label] in NOTIFICATIONS" :key="value" class="check">
-            <input v-model="notifications" type="radio" name="notifications" :value="value" />
-            {{ label }}
-          </label>
-        </fieldset>
-      </section>
-
       <section class="panel block" aria-labelledby="pagespeed-title">
         <div class="block-head">
           <h2 id="pagespeed-title">Google PageSpeed Insights</h2>
@@ -242,8 +169,10 @@ async function sendKey(method: 'POST' | 'DELETE') {
           <div class="key">
             <Lock :size="18" class="ok-text" aria-hidden="true" />
             <div>
-              <p class="key-title">Clé enregistrée dans le trousseau</p>
-              <p class="mono small subtle">{{ key.masked }}</p>
+              <p class="key-title">
+                {{ key.source === 'env' ? 'Clé donnée par la variable ARGOS_PAGESPEED_KEY' : 'Clé enregistrée dans le dossier de données' }}
+              </p>
+              <p class="mono small subtle">••••••••••••{{ key.last4 }}</p>
             </div>
           </div>
           <div class="key-actions">
@@ -252,10 +181,13 @@ async function sendKey(method: 'POST' | 'DELETE') {
               <button type="button" class="btn btn-ghost" @click="confirmDelete = false">Annuler</button>
             </template>
             <template v-else>
-              <button type="button" class="btn" :disabled="demo" @click="replacing = true">Remplacer</button>
-              <button type="button" class="btn btn-ghost critical-text" :disabled="demo" @click="confirmDelete = true">Supprimer</button>
+              <button type="button" class="btn" :disabled="demo || fromEnv" @click="replacing = true">Remplacer</button>
+              <button type="button" class="btn btn-ghost critical-text" :disabled="demo || fromEnv" @click="confirmDelete = true">
+                Supprimer
+              </button>
             </template>
           </div>
+          <p v-if="fromEnv" class="small muted">Pour la changer, modifiez la variable là où elle est définie, puis relancez Argos.</p>
           <p v-if="confirmDelete" class="small muted">Sans clé, les analyses PageSpeed ne peuvent plus être lancées.</p>
         </template>
         <template v-else>
@@ -279,7 +211,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
         <div class="data">
           <p class="field-label">Données</p>
           <p class="data-text">
-            Base locale <span class="mono">{{ settings.database }}</span>, lisible par votre seul compte.
+            Base locale <span class="mono">{{ settings.database }}</span>, {{ system?.dataPrivacy }}.
           </p>
         </div>
       </section>
@@ -391,42 +323,6 @@ async function sendKey(method: 'POST' | 'DELETE') {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 22px;
-}
-.schedule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.schedule-at {
-  width: 120px;
-}
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  font-size: 13.5px;
-}
-.schedule-action {
-  margin-left: auto;
-}
-.notifications {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 14px 0 0;
-  border: 0;
-  border-top: 1px solid var(--border-soft);
-}
-.notifications legend {
-  float: left;
-  padding: 0;
-  margin-bottom: 4px;
-}
-.notifications legend + .check {
-  clear: both;
 }
 .key {
   display: flex;

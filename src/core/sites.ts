@@ -17,10 +17,48 @@ const clientName = (name: string) => {
   return clean;
 };
 
-/** Chemin absolu ; `~` désigne le dossier personnel. */
+/** Chemin absolu ; `~` désigne le dossier personnel (`~/` ou `~\\` sous Windows). */
 export function expandPath(path: string): string {
   const trimmed = path.trim();
-  return resolve(trimmed === '~' || trimmed.startsWith('~/') ? join(homedir(), trimmed.slice(1)) : trimmed);
+  if (trimmed === '~') return homedir();
+  return resolve(/^~[\\/]/.test(trimmed) ? join(homedir(), trimmed.slice(2)) : trimmed);
+}
+
+/** Forme comparable d'un chemin absolu : sous Windows, les chemins ne tiennent pas compte de la casse. */
+const pathKey = (path: string, platform: NodeJS.Platform) => (platform === 'win32' ? path.toLowerCase() : path);
+
+export function samePath(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
+  return pathKey(a, platform) === pathKey(b, platform);
+}
+
+/** Site déjà suivi dans ce dossier (chemin absolu), s'il y en a un. */
+export function siteAtPath(db: Db, path: string, platform: NodeJS.Platform = process.platform) {
+  return db
+    .select()
+    .from(sites)
+    .all()
+    .find((s) => samePath(s.path, path, platform));
+}
+
+/** Test « ce dossier est-il déjà suivi ? » pour plusieurs chemins, en une seule lecture de la base. */
+export function trackedPaths(db: Db): (path: string) => boolean {
+  const known = new Set(db.select({ path: sites.path }).from(sites).all().map((s) => pathKey(s.path, process.platform)));
+  return (path) => known.has(pathKey(path, process.platform));
+}
+
+/** Exemple affiché dans le champ du dossier, dans la forme des chemins du système. */
+export function pathPlaceholder(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? 'C:\\Users\\vous\\Sites\\client\\projet' : '~/Sites/client/projet';
+}
+
+/**
+ * Qui peut lire les données d'Argos (base, journaux, clé PageSpeed). Sous Windows, les droits 0600 et 0700 sont sans
+ * effet : seul le dossier utilisateur (`C:\Users\…`) les protège des autres comptes.
+ */
+export function dataPrivacy(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32'
+    ? 'à l’abri des autres comptes si Argos est installé dans votre dossier utilisateur'
+    : 'lisible par votre seul compte';
 }
 
 const isDir = (path: string) => {
@@ -78,8 +116,9 @@ export async function inspectPath(db: Db, input: string) {
   const path = expandPath(input);
   const exists = isDir(path);
   // Pour un chemin en cours de saisie, on suggère depuis le dernier dossier existant.
-  const base = exists && input.endsWith('/') ? path : dirname(path);
-  const prefix = exists && input.endsWith('/') ? '' : basename(path).toLowerCase();
+  const inside = exists && /[\\/]$/.test(input.trim());
+  const base = inside ? path : dirname(path);
+  const prefix = inside ? '' : basename(path).toLowerCase();
   const suggestions = isDir(base)
     ? readdirSync(base, { withFileTypes: true })
         .filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
@@ -88,16 +127,16 @@ export async function inspectPath(db: Db, input: string) {
         .map((e) => join(base, e.name))
     : [];
   const stack = exists ? (await detectAdapters(path)).map((a) => a.id) : [];
-  const known = new Set(db.select({ path: sites.path }).from(sites).all().map((s) => s.path));
+  const known = trackedPaths(db);
   return {
     path,
     exists,
     stack,
-    registered: known.has(path),
+    registered: known(path),
     suggestions,
     defaultName: exists ? await defaultSiteName(path) : basename(path),
     // Racine d'un monorepo : ses projets, à ajouter un par un.
-    workspaces: exists && !stack.length ? (await workspaceSites(path)).map((w) => ({ ...w, registered: known.has(w.path) })) : [],
+    workspaces: exists && !stack.length ? (await workspaceSites(path)).map((w) => ({ ...w, registered: known(w.path) })) : [],
     folder: stack.length ? await folderSummary(path) : null,
   };
 }
@@ -186,7 +225,7 @@ export async function updateSiteWithPath(db: Db, id: number, { path: input, ...c
   if (input === undefined) return saveSite(db, id, set);
   const path = expandPath(input);
   if (!isDir(path)) throw new InputError(`Dossier introuvable : ${path}`);
-  const other = db.select({ id: sites.id }).from(sites).where(eq(sites.path, path)).get();
+  const other = siteAtPath(db, path);
   if (other && other.id !== id) throw new InputError(`Ce dossier est déjà suivi : ${path}`);
   const stack = (await detectAdapters(path)).map((a) => a.id);
   if (!stack.length) {
@@ -218,7 +257,7 @@ type SiteInput = Omit<NewSite, 'clientId'>;
 async function prepareSite(db: Db, input: SiteInput) {
   const path = expandPath(input.path);
   if (!existsSync(path) || !isDir(path)) throw new InputError(`Dossier introuvable : ${path}`);
-  if (db.select().from(sites).where(eq(sites.path, path)).get()) throw new InputError(`Ce dossier est déjà suivi : ${path}`);
+  if (siteAtPath(db, path)) throw new InputError(`Ce dossier est déjà suivi : ${path}`);
 
   const url = normalizeUrl(input.url);
   const stack = (await detectAdapters(path)).map((a) => a.id);

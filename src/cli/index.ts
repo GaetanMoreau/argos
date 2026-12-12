@@ -7,18 +7,18 @@ import { eq, sql } from 'drizzle-orm';
 import { dbPath, demoDbPath, openDb, root, type Db } from '../core/db/index.ts';
 import { createDemoDb } from '../core/demo.ts';
 import { clients, sites } from '../core/db/schema.ts';
-import { applyNotificationMode, buildReport, sendReport } from '../core/notify.ts';
-import { readSecret, writeSecret } from '../core/keychain.ts';
-import { KEY_ACCOUNT, needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
+import { buildReport, formatSummary, scanExitCode } from '../core/report-summary.ts';
+import { KEY_ENV, keyPath, readPageSpeedKey, writePageSpeedKey } from '../core/pagespeed-key.ts';
+import { needsInitialPageSpeed, startPageSpeed, type PageSpeedResult } from '../core/pagespeed.ts';
 import type { Priority } from '../core/priority.ts';
 import { listFindings, setFindingStatus, siteDetail, type FindingFilters } from '../core/queries.ts';
 import { scanAll, scanSite, type ScanResult } from '../core/scan.ts';
-import { getSettings } from '../core/settings.ts';
-import { install, logPath, parseTime, plistPath, scheduleStatus, uninstall } from '../core/schedule.ts';
-import { createClient, createSite, deleteSite, discoverSites, InputError, updateSite } from '../core/sites.ts';
+import { appendScanLog } from '../core/scan-log.ts';
+import { createClient, createSite, deleteSite, dataPrivacy, discoverSites, InputError, trackedPaths, updateSite } from '../core/sites.ts';
 import { updateLag } from '../core/version.ts';
 import { formatEpss } from '../core/vulns/epss.ts';
 import { buildSbom } from '../core/sbom.ts';
+import { nuxtBin, openUrl, parsePort } from './system.ts';
 import { table } from './table.ts';
 
 // Ouverte au premier usage : `argos demo` et `argos serve --demo` ne doivent pas créer la base réelle.
@@ -43,6 +43,40 @@ function findClient(ref: string) {
 function findSite(ref: string) {
   const byId = /^\d+$/.test(ref) && db().select().from(sites).where(eq(sites.id, Number(ref))).get();
   return byId || db().select().from(sites).where(eq(sites.name, ref)).get() || fail(`Site inconnu : ${ref}`);
+}
+
+/** Saisie masquée au terminal ; lue telle quelle si l'entrée est redirigée (`… | argos pagespeed key`). */
+async function readHidden(prompt: string): Promise<string> {
+  const { stdin, stderr } = process;
+  if (!stdin.isTTY) {
+    let data = '';
+    for await (const chunk of stdin) data += chunk;
+    return data.split(/\r?\n/)[0] ?? '';
+  }
+  stderr.write(prompt);
+  stdin.setRawMode(true);
+  stdin.setEncoding('utf8');
+  return new Promise((done) => {
+    let value = '';
+    const finish = () => {
+      stdin.off('data', onData);
+      stdin.setRawMode(false);
+      stdin.pause();
+      stderr.write('\n');
+    };
+    const onData = (chars: string) => {
+      for (const c of chars) {
+        if (c === '\u0003') {
+          finish();
+          process.exit(130); // Ctrl+C
+        }
+        if (c === '\r' || c === '\n' || c === '\u0004') return finish(), done(value);
+        value = c === '\u007f' || c === '\b' ? value.slice(0, -1) : value + c;
+      }
+    };
+    stdin.on('data', onData);
+    stdin.resume();
+  });
 }
 
 async function guard<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -112,10 +146,10 @@ site
   .action(async (dir: string, opts: { client?: string }) => {
     const root = resolve(dir);
     if (!existsSync(root)) fail(`Dossier introuvable : ${root}`);
-    const known = new Set(db().select({ path: sites.path }).from(sites).all().map((s) => s.path));
+    const known = trackedPaths(db());
     const all = await discoverSites(root);
-    if (all.length === 1 && all[0].path === root && known.has(root)) return console.log(`Déjà enregistré : ${root}`);
-    const found = all.filter((s) => !known.has(s.path)).map((s) => ({ path: s.path, stack: s.stack.join(',') }));
+    if (all.length === 1 && all[0].path === root && known(root)) return console.log(`Déjà enregistré : ${root}`);
+    const found = all.filter((s) => !known(s.path)).map((s) => ({ path: s.path, stack: s.stack.join(',') }));
     if (!found.length) return console.log('Aucun nouveau site détecté.');
     if (!opts.client) {
       console.log(table(found));
@@ -174,58 +208,73 @@ site
     console.log(`✓ Site « ${s.name} » supprimé (${n(result.scans, 'scan', 'scans')}, ${n(result.findings, 'faille', 'failles')} effacés)`);
   });
 
-function printResult(r: ScanResult) {
-  if (r.error) return console.log(`✗ ${r.site.name} : ${r.error}`);
+function printResult(r: ScanResult, say: (line: string) => void) {
+  if (r.error) return say(`✗ ${r.site.name} : ${r.error}`);
   const parts = [`${r.components} composants`];
   if (r.untracked) parts.push(`${r.untracked} non suivi(s)`);
   if (r.opened.length) parts.push(`${r.opened.length} nouvelle(s) faille(s)`);
   if (r.fixed) parts.push(`${r.fixed} corrigée(s)`);
   if (r.fixAvailable.length) parts.push(`correctif disponible pour ${r.fixAvailable.length} faille(s)`);
-  console.log(`${r.opened.length ? '⚠' : '✓'} ${r.site.name} : ${parts.join(', ')}`);
+  say(`${r.opened.length ? '⚠' : '✓'} ${r.site.name} : ${parts.join(', ')}`);
 }
 
 /** Premier scan d'un site : la ligne de commande attend PageSpeed (elle ne peut pas le laisser tourner après elle). */
-async function initialPageSpeed(siteIds: number[]) {
+async function initialPageSpeed(siteIds: number[], say: (line: string) => void) {
   const pending = siteIds.filter((i) => needsInitialPageSpeed(db(), i));
   if (!pending.length) return;
-  if (!(await readSecret(KEY_ACCOUNT))) {
-    return console.log(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key <clé>)`);
+  if (!readPageSpeedKey()) {
+    return say(`  PageSpeed non lancé pour ${pending.length} nouveau(x) site(s) : clé absente (argos pagespeed key)`);
   }
   for (const id of pending) {
     const name = db().select({ name: sites.name }).from(sites).where(eq(sites.id, id)).get()!.name;
     try {
       const { done } = await startPageSpeed(db(), id);
-      printPageSpeed(name, await done);
+      printPageSpeed(name, await done, say);
     } catch (err) {
-      console.log(`  PageSpeed ${name} : ${(err as Error).message}`);
+      say(`  PageSpeed ${name} : ${(err as Error).message}`);
     }
   }
 }
 
-function printPageSpeed(name: string, run: { status: string; error: string | null; result: string | null }) {
-  if (run.status !== 'ok' || !run.result) return console.log(`✗ PageSpeed ${name} : ${run.error}`);
+function printPageSpeed(
+  name: string,
+  run: { status: string; error: string | null; result: string | null },
+  say: (line: string) => void,
+) {
+  if (run.status !== 'ok' || !run.result) return say(`✗ PageSpeed ${name} : ${run.error}`);
   const { scores } = JSON.parse(run.result) as PageSpeedResult;
-  console.log(
+  say(
     `✓ PageSpeed ${name} (mobile) : performance ${scores.performance}, accessibilité ${scores.accessibility}, bonnes pratiques ${scores.bestPractices}, SEO ${scores.seo}`,
   );
 }
 
 program
   .command('scan')
-  .description('Scanne les sites actifs')
+  .description('Scanne les sites actifs ; fait pour être lancé par cron, systemd ou le Planificateur de tâches')
   .option('--site <id|nom>')
-  .option('--notify', 'envoie les notifications macOS pour les nouveautés (détail dans le journal)')
-  .action(async (opts: { site?: string; notify?: boolean }) => {
-    console.log(`— Scan du ${new Date().toLocaleString('fr-FR')}`);
-    const results = opts.site ? [await scanSite(db(), findSite(opts.site))] : await scanAll(db(), {}, printResult);
-    if (opts.site) printResult(results[0]);
-    await initialPageSpeed(results.filter((r) => !r.error).map((r) => r.site.id));
-    if (!opts.notify) return;
+  .option('--quiet', 'n’affiche que le résumé final, pas la progression site par site')
+  .option('--fail-on-urgent', 'sort avec le code 2 si une urgence est apparue (sinon 0)')
+  .option('--fail-on-error', 'sort avec le code 3 si au moins un site est en erreur (sinon 0)')
+  .addHelpText(
+    'after',
+    '\nCodes de sortie : 0 scan terminé, 1 erreur d’exécution, 2 urgence nouvelle (avec --fail-on-urgent),\n3 site en erreur (avec --fail-on-error). Le code 2 passe avant le 3.',
+  )
+  .action(async (opts: { site?: string; quiet?: boolean; failOnUrgent?: boolean; failOnError?: boolean }) => {
+    const say = opts.quiet ? () => {} : (line: string) => console.log(line);
+    const startedAt = new Date().toLocaleString('fr-FR');
+    say(`— Scan du ${startedAt}`);
+    const progress = (r: ScanResult) => printResult(r, say);
+    const results = opts.site ? [await scanSite(db(), findSite(opts.site))] : await scanAll(db(), {}, progress);
+    if (opts.site) progress(results[0]);
+    await initialPageSpeed(
+      results.filter((r) => !r.error).map((r) => r.site.id),
+      say,
+    );
     const report = buildReport(db(), results);
-    for (const message of [report.urgent, report.digest]) if (message) console.log(`\n${message.title}\n${message.body}`);
-    const shown = applyNotificationMode(report, getSettings(db()).notifications);
-    for (const failure of await sendReport(shown)) console.error(`✗ Notification : ${failure}`);
-    if (shown.urgent || shown.digest) console.log('✓ Notifications envoyées');
+    const summary = formatSummary(report, results);
+    console.log(`${opts.quiet ? '' : '\n'}${summary}`);
+    appendScanLog(`— Scan du ${startedAt}\n${summary}`);
+    process.exitCode = scanExitCode(report, results, opts);
   });
 
 program
@@ -245,6 +294,7 @@ program
   .option('--dev', 'mode développement Nuxt (rechargement à chaud)')
   .option('--demo', 'ouvre la base de démonstration (données fictives, lecture seule)')
   .action(async (opts: { port: string; open: boolean; dev?: boolean; demo?: boolean }) => {
+    const port = await guard(() => parsePort(opts.port));
     if (opts.demo && !existsSync(demoDbPath)) await createDemoDb(demoDbPath);
     // Boucle locale uniquement : l'interface n'a pas de compte et ne doit pas être joignable depuis le réseau.
     const env = {
@@ -252,24 +302,24 @@ program
       ARGOS_ROOT: root,
       ARGOS_DB: opts.demo ? demoDbPath : dbPath,
       ...(opts.demo && { ARGOS_DEMO: '1', NUXT_PUBLIC_DEMO: 'true' }),
-      PORT: opts.port,
-      NUXT_PORT: opts.port,
+      PORT: port,
+      NUXT_PORT: port,
       HOST: '127.0.0.1',
       NITRO_HOST: '127.0.0.1',
     };
-    const url = `http://localhost:${opts.port}`;
+    const url = `http://localhost:${port}`;
     if (opts.dev) {
-      spawn('npx', ['nuxt', 'dev', 'web', '--port', opts.port, '--host', '127.0.0.1'], { cwd: root, env, stdio: 'inherit' });
+      spawn(process.execPath, [nuxtBin(root), 'dev', 'web', '--port', port, '--host', '127.0.0.1'], { cwd: root, env, stdio: 'inherit' });
       return;
     }
     if (uiNeedsBuild()) {
       console.log('Compilation de l’interface…');
-      const build = spawnSync('npx', ['nuxt', 'build', 'web'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+      const build = spawnSync(process.execPath, [nuxtBin(root), 'build', 'web'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
       if (build.status !== 0) fail('La compilation de l’interface a échoué');
     }
     const server = spawn(process.execPath, [join(root, 'web/.output/server/index.mjs')], { env, stdio: 'inherit' });
     console.log(`✓ Argos sur ${url}${opts.demo ? ' (démonstration : données fictives, lecture seule)' : ''} (Ctrl+C pour arrêter)`);
-    if (opts.open) setTimeout(() => spawn('open', [url]), 800);
+    if (opts.open) setTimeout(() => openUrl(url), 800);
     server.on('exit', (code) => process.exit(code ?? 0));
   });
 
@@ -287,26 +337,20 @@ function uiNeedsBuild(): boolean {
   return Math.max(newest(join(root, 'web')), newest(join(root, 'src/core'))) > builtAt;
 }
 
-const notify = program.command('notify').description('Notifications');
-
-notify
-  .command('test')
-  .description('Affiche une notification macOS de test')
-  .action(async () => {
-    const message = { title: 'Argos', short: 'Notification de test ✓', body: 'Notification de test ✓' };
-    const failures = await sendReport({ urgent: null, digest: message });
-    for (const failure of failures) console.error(`✗ ${failure}`);
-    if (!failures.length) console.log('✓ Envoyée');
-  });
-
 const pagespeed = program.command('pagespeed').description('Analyse PageSpeed Insights (mobile)');
 
 pagespeed
-  .command('key <cle>')
-  .description('Enregistre la clé API Google dans le trousseau macOS')
-  .action(async (key: string) => {
-    await writeSecret(KEY_ACCOUNT, key.trim());
-    console.log('✓ Clé enregistrée dans le trousseau (service « argos »)');
+  .command('key [cle]')
+  .description('Enregistre la clé API Google (saisie masquée si elle n’est pas donnée)')
+  .addHelpText(
+    'after',
+    `\nSans argument, la clé est demandée sans s’afficher. Donnée en argument, elle reste dans l’historique du shell.\nLa variable d’environnement ${KEY_ENV}, si elle existe, passe avant le fichier.`,
+  )
+  .action(async (key?: string) => {
+    const value = key ?? (await readHidden('Clé API PageSpeed : '));
+    await guard(() => writePageSpeedKey(value));
+    console.log(`✓ Clé enregistrée dans ${keyPath} (${dataPrivacy()})`);
+    if (process.env[KEY_ENV]?.trim()) console.log(`  ⚠ ${KEY_ENV} est définie : c’est elle qui sera utilisée.`);
   });
 
 pagespeed
@@ -316,34 +360,11 @@ pagespeed
     const s = findSite(ref);
     try {
       const { done } = await startPageSpeed(db(), s.id);
-      printPageSpeed(s.name, await done);
+      printPageSpeed(s.name, await done, console.log);
     } catch (err) {
       fail((err as Error).message);
     }
   });
-
-const schedule = program.command('schedule').description('Scan quotidien automatique (launchd)');
-
-schedule
-  .command('install')
-  .option('--at <HH:MM>', 'heure du scan', '09:00')
-  .action(async (opts: { at: string }) => {
-    await install(...(await guard(() => parseTime(opts.at))));
-    console.log(`✓ Scan quotidien à ${opts.at} (${plistPath})`);
-    console.log(`  Logs : ${logPath}`);
-    console.log(`  Node utilisé : ${process.execPath} — à réinstaller si cette version de Node est supprimée.`);
-  });
-
-schedule.command('uninstall').action(async () => {
-  console.log((await uninstall()) ? '✓ Scan quotidien supprimé' : 'Aucun scan planifié.');
-});
-
-schedule.command('status').action(async () => {
-  const status = await scheduleStatus();
-  if (!status.active) return console.log('Inactif.');
-  console.log(`✓ Actif, chaque jour à ${status.at ?? '?'} (${plistPath})\n  Logs : ${logPath}`);
-  if (status.needsReinstall) console.log('✗ Le Node de l’agent n’existe plus : argos schedule install pour le réinstaller');
-});
 
 program
   .command('components <site>')

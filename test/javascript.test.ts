@@ -140,8 +140,8 @@ describe('adaptateur javascript', () => {
     expect(await stackOf(root)).toEqual([]);
     const found = await discoverSites(root);
     expect(found.map((s) => [s.path.slice(root.length + 1), s.stack])).toEqual([
-      ['apps/web', ['javascript']],
-      ['apps/docs', ['javascript']],
+      [join('apps', 'web'), ['javascript']],
+      [join('apps', 'docs'), ['javascript']],
     ]);
     const web = await javascript.inventory(join(root, 'apps/web'));
     expect(web.map((c) => c.name)).toEqual(['next']);

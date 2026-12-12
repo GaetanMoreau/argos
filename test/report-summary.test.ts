@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db/index.ts';
 import { vulnerabilities } from '../src/core/db/schema.ts';
-import { applyNotificationMode, buildReport } from '../src/core/notify.ts';
+import { buildReport, formatSummary, scanExitCode } from '../src/core/report-summary.ts';
 import type { ScanResult } from '../src/core/scan.ts';
-import { buildPlist, parseTime, scheduledNode, scheduledTime } from '../src/core/schedule.ts';
 
 describe('buildReport', () => {
   const db = openDb(':memory:');
@@ -33,9 +32,9 @@ describe('buildReport', () => {
     expect(report.urgent?.body).toBe(
       '[EXPLOITÉE] site-b · c@1.0 → 1.1\n   Exploitée\n[critical] site-a · b@1.0 → 1.1\n   RCE',
     );
-    expect(report.urgent?.short).toBe('site-b, site-a\nExploitée');
-    expect(report.digest?.short).toBe('2 nouveauté(s) : site-a\n1 site(s) en erreur');
-    expect(report.digest?.body).toContain('[ERREUR] site-c : Aucune stack reconnue');
+    expect(report.digest?.body).toBe(
+      '[critical] site-a · vite@1.0 → 1.1\n   Outil de build\n[medium] site-a · a@1.0 → 1.1\n   XSS\n[ERREUR] site-c : Aucune stack reconnue',
+    );
   });
 
   it('faille sans correctif publié : jamais urgente, signalée dans le résumé', () => {
@@ -50,7 +49,6 @@ describe('buildReport', () => {
     ]);
     expect(report.urgent?.title).toBe('⚠ 1 alerte(s) urgente(s)');
     expect(report.urgent?.body).toBe('[critical, correctif disponible] site-a · a@1.0 → 2.0\n   Sans correctif');
-    expect(report.digest?.short).toBe('Correctif disponible pour : b (site-a)');
     expect(report.digest?.body).toBe('[medium, correctif disponible] site-a · b@1.0 → 1.1\n   XSS');
   });
 
@@ -63,35 +61,45 @@ describe('buildReport', () => {
     expect(buildReport(db, [result('site-a', [])])).toEqual({ urgent: null, digest: null });
   });
 
-  it('réglage des notifications : urgences seulement, ou aucune', () => {
-    const report = buildReport(db, [result('site-a', [finding('CRIT', 'b'), finding('MED', 'a')])]);
-    expect(applyNotificationMode(report, 'all')).toEqual(report);
-    expect(applyNotificationMode(report, 'urgent')).toEqual({ urgent: report.urgent, digest: null });
-    expect(applyNotificationMode(report, 'none')).toEqual({ urgent: null, digest: null });
-  });
-});
-
-describe('buildPlist', () => {
-  it('planifie `scan --notify` à l’heure demandée', () => {
-    const plist = buildPlist(7, 30);
-    expect(plist).toContain('<string>scan</string>\n    <string>--notify</string>');
-    expect(plist).toMatch(/<key>Hour<\/key>\s*<integer>7<\/integer>\s*<key>Minute<\/key>\s*<integer>30<\/integer>/);
-  });
-
-  it('l’heure se relit dans l’agent installé', () => {
-    expect(scheduledTime(buildPlist(7, 5))).toBe('07:05');
-    expect(scheduledTime(buildPlist(21, 30))).toBe('21:30');
-    expect(scheduledTime('<plist></plist>')).toBeNull();
+  it('résumé texte : urgences d’abord, puis le reste', () => {
+    const results = [result('site-a', [finding('MED', 'a'), finding('CRIT', 'b')]), result('site-c', [], 'Aucune stack reconnue')];
+    const text = formatSummary(buildReport(db, results), results);
+    expect(text).toBe(
+      [
+        '2 site(s) scanné(s), 1 en erreur',
+        '',
+        '⚠ 1 alerte(s) urgente(s)',
+        '[critical] site-a · b@1.0 → 1.1\n   RCE',
+        '',
+        'Argos : résumé du scan',
+        '[medium] site-a · a@1.0 → 1.1\n   XSS\n[ERREUR] site-c : Aucune stack reconnue',
+      ].join('\n'),
+    );
   });
 
-  it('le Node de l’agent se relit pour détecter une réinstallation nécessaire', () => {
-    expect(scheduledNode(buildPlist(9, 0))).toBe(process.execPath);
-    expect(scheduledNode('<plist></plist>')).toBeNull();
+  it('résumé texte : rien de nouveau', () => {
+    const results = [result('site-a', [])];
+    expect(formatSummary(buildReport(db, results), results)).toBe('1 site(s) scanné(s)\n\nRien de nouveau.');
   });
 
-  it('heure saisie : HH:MM, rejetée sinon', () => {
-    expect(parseTime(' 9:05 ')).toEqual([9, 5]);
-    expect(() => parseTime('24:00')).toThrow('Heure invalide');
-    expect(() => parseTime('9h')).toThrow('Heure invalide');
+  it('code de sortie : 2 pour une urgence seulement avec --fail-on-urgent', () => {
+    const urgent = buildReport(db, [result('site-a', [finding('CRIT', 'b')])]);
+    const calm = buildReport(db, [result('site-a', [finding('MED', 'a')], 'erreur')]);
+    const ok = [result('site-a', [])];
+    expect(scanExitCode(urgent, ok, { failOnUrgent: true })).toBe(2);
+    expect(scanExitCode(urgent, ok, {})).toBe(0);
+    expect(scanExitCode(calm, ok, { failOnUrgent: true })).toBe(0);
+  });
+
+  it('code de sortie : 3 pour un site en erreur seulement avec --fail-on-error ; 2 prioritaire', () => {
+    const errored = [result('site-a', []), result('site-b', [], 'Aucune stack reconnue')];
+    const ok = [result('site-a', [])];
+    const urgent = buildReport(db, [result('site-a', [finding('CRIT', 'b')])]);
+    const calm = buildReport(db, errored);
+    expect(scanExitCode(calm, errored, { failOnError: true })).toBe(3);
+    expect(scanExitCode(calm, errored, {})).toBe(0);
+    expect(scanExitCode(calm, ok, { failOnError: true })).toBe(0);
+    expect(scanExitCode(urgent, errored, { failOnUrgent: true, failOnError: true })).toBe(2);
+    expect(scanExitCode(urgent, errored, { failOnError: true })).toBe(3);
   });
 });

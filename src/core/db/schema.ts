@@ -152,7 +152,7 @@ export const httpCache = sqliteTable('http_cache', {
   fetchedAt: integer('fetched_at', { mode: 'timestamp' }).notNull().default(now),
 });
 
-/** Réglages de l'interface (émetteur des rapports, notifications), une valeur JSON par clé. */
+/** Réglages de l'interface (émetteur des rapports), une valeur JSON par clé. */
 export const settings = sqliteTable('setting', {
   key: text().primaryKey(),
   value: text().notNull(),

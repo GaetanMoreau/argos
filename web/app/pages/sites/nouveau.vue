@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, Check, FolderOpen, FolderSearch } from 'lucide-vue-next';
+import { AlertCircle, Check, FolderSearch } from 'lucide-vue-next';
 import type { FolderSummary } from '../../../../src/core/folder.ts';
 
 useHead({ title: 'Ajouter un site · Argos' });
@@ -7,6 +7,7 @@ useHead({ title: 'Ajouter un site · Argos' });
 const demo = Boolean(useRuntimeConfig().public.demo);
 const route = useRoute();
 const { data: clients } = await useFetch('/api/clients', { key: 'clients' });
+const { data: system } = await useFetch('/api/system', { key: 'system' });
 
 // Client : existant (présélectionné depuis le Parc filtré sur un client) ou créé avec le site.
 const clientMode = ref<'existing' | 'new'>(clients.value?.length ? 'existing' : 'new');
@@ -51,22 +52,6 @@ watch(path, (value) => {
   }, 250);
 });
 
-// Sélecteur natif macOS ouvert par le serveur local.
-const picking = ref(false);
-async function pickFolder() {
-  picking.value = true;
-  failure.value = null;
-  try {
-    const { path: chosen } = await $fetch('/api/pick-folder', { method: 'POST', body: { from: path.value } });
-    if (chosen) path.value = chosen;
-  } catch (err: any) {
-    failure.value = err?.data?.statusMessage ?? 'Impossible d’ouvrir le sélecteur de dossier';
-  } finally {
-    picking.value = false;
-  }
-}
-
-const lastSegment = (p: string) => p.split('/').filter(Boolean).at(-1);
 const stackNames = (ids: string[]) => ids.map((s) => STACK_LABELS[s] ?? s).join(' + ');
 const pathState = computed(() => {
   const i = inspection.value;
@@ -144,30 +129,24 @@ onMounted(() => document.getElementById('site-path')?.focus());
     </nav>
     <header class="page-head">
       <h1>Ajouter un site</h1>
-      <p class="muted">Choisissez le dossier du projet sur ce Mac. Argos lit ses fichiers sans rien installer ni exécuter.</p>
+      <p class="muted">Collez le chemin du dossier du projet sur cet ordinateur. Argos lit ses fichiers sans rien installer ni exécuter.</p>
     </header>
 
     <div class="layout">
       <form class="panel form" @submit.prevent="submit">
         <div class="field">
           <label for="site-path">Dossier du projet</label>
-          <div class="path-row">
-            <input
-              id="site-path"
-              v-model="path"
-              class="input mono"
-              :class="pathState && `input-${pathState.tone}`"
-              list="path-suggestions"
-              placeholder="~/Sites/client/projet"
-              autocomplete="off"
-              spellcheck="false"
-              required
-            />
-            <button type="button" class="btn" :disabled="picking" @click="pickFolder">
-              <FolderOpen :size="14" aria-hidden="true" />
-              {{ picking ? 'Fenêtre ouverte…' : 'Parcourir…' }}
-            </button>
-          </div>
+          <input
+            id="site-path"
+            v-model="path"
+            class="input mono"
+            :class="pathState && `input-${pathState.tone}`"
+            list="path-suggestions"
+            :placeholder="system?.pathPlaceholder"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
           <datalist id="path-suggestions">
             <option v-for="s in inspection?.suggestions ?? []" :key="s" :value="s" />
           </datalist>
@@ -349,14 +328,6 @@ onMounted(() => document.getElementById('site-path')?.focus());
   flex-direction: column;
   gap: 22px;
   padding: 28px;
-}
-.path-row {
-  display: flex;
-  gap: 8px;
-}
-.path-row .input {
-  flex: 1;
-  min-width: 0;
 }
 .input-ok {
   border-color: var(--ok);
