@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { argos, tempDb } from './helpers/cli.ts';
 
-describe('argos scan', () => {
+// Chaque test lance plusieurs vrais processus argos : bien plus que les 5 s par défaut sur un runner de CI chargé.
+describe('argos scan', { timeout: 30_000 }, () => {
   it('sans site : sort avec 0 et affiche le résumé', () => {
     const run = argos(['scan'], tempDb());
     expect(run.status).toBe(0);

@@ -5,7 +5,8 @@ import { argos, tempDb } from './helpers/cli.ts';
 
 const KEY = 'cle-de-test-00000000000000006789';
 
-describe('argos pagespeed key', () => {
+// Chaque test lance plusieurs vrais processus argos : bien plus que les 5 s par défaut sur un runner de CI chargé.
+describe('argos pagespeed key', { timeout: 30_000 }, () => {
   it('sans argument : lit la clé sur l’entrée (saisie masquée au terminal) et l’écrit dans data/pagespeed-key', () => {
     const db = tempDb();
     const run = argos(['pagespeed', 'key'], db, { input: `${KEY}\n` });
