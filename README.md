@@ -1,6 +1,6 @@
 # Argos
 
-[![CI](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml) [![Sécurité](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml/badge.svg)](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml)
+![CI](https://github.com/GaetanMoreau/argos/actions/workflows/ci.yml/badge.svg) ![Sécurité](https://github.com/GaetanMoreau/argos/actions/workflows/security.yml/badge.svg)
 
 Inventaire et veille de sécurité **locale** pour les développeurs qui maintiennent plusieurs sites web (WordPress, Kirby, projets PHP comme Laravel ou Drupal, projets JavaScript comme Nuxt, Next.js ou Astro) : savoir ce qui est installé sur chaque site, ce qui est vulnérable ou en fin de support, ce qui est à mettre à jour, et être prévenu quand une faille apparaît.
 
@@ -12,21 +12,24 @@ Argos tourne sur votre ordinateur (macOS, Linux ou Windows), sans compte ni serv
 |---|---|
 | ![Fiche d'un site : état de la configuration et des dépendances, informations du site, puis les failles à traiter groupées par composant, avec la version cible](.github/assets/fiche-site.png) | ![Rapport imprimable au nom de l'émetteur : en bref, état du site, interventions de la période et points à prévoir](.github/assets/rapport.png) |
 
-*Captures réalisées avec `argos demo` : clients, sites et failles fictifs.*
+*Captures réalisées avec* `argos demo` *: clients, sites et failles fictifs.*
 
 ## Ce que fait Argos
 
 **Inventaire**
+
 - Détecte la stack de chaque projet local et liste ses composants : cœur, plugins, thèmes, dépendances npm et Composer, versions de Node et PHP. Stacks reconnues : WordPress et Kirby ; tout projet PHP géré par Composer, précisé par son framework (Laravel, Symfony, Craft CMS, Statamic, Drupal) ; tout projet JavaScript, précisé par son framework (Nuxt, Next.js, React, Vue, Svelte, Astro, Remix, Gatsby, Eleventy…) ou son CMS (Strapi, Payload, Directus).
 - Distingue les dépendances choisies par le projet des dépendances indirectes, et les dépendances de développement.
 - Indique la dernière version publiée de chaque composant direct (majeure, mineure, correctif).
 
 **Failles et fins de support**
+
 - Croise chaque version installée avec [OSV](https://osv.dev) (npm, Packagist) et [WPVulnerability](https://www.wpvulnerability.net) (cœur, plugins et thèmes WordPress).
 - Signale les paquets malveillants (à supprimer immédiatement, même en dépendance de dev) et les failles activement exploitées (catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)), indique leur probabilité d'exploitation ([EPSS](https://www.first.org/epss/) de FIRST, qui départage les failles de même sévérité) et les versions en fin de support ([endoflife.date](https://endoflife.date) : Node, PHP, Nuxt, Kirby, Laravel, Symfony, Craft CMS, Statamic, Drupal, React, Next.js, Angular, Svelte, Strapi, Vue à la majeure ; statut officiel du cœur WordPress).
 - Pour chaque faille : sévérité, version corrigée, lien vers l'avis de sécurité. Quand la base ne publie pas la sévérité, Argos la calcule à partir du vecteur CVSS (v3, sinon v2) ; s'il n'y parvient pas, la faille est marquée « sévérité non publiée » et reste à planifier, jamais rangée parmi les failles faibles. Une faille peut être ignorée avec une justification.
 
 **Site en ligne**
+
 - HTTPS, redirection, certificat TLS (expiration, validité), en-têtes de sécurité avec une note de A+ à F.
 - Fichiers sensibles laissés accessibles (`.git`, `.env`, copies de `wp-config.php`, `debug.log`, liste des utilisateurs WordPress, contenu Kirby, source maps et secrets laissés dans le JavaScript public d'un projet JavaScript…), en vérifiant le contenu et pas seulement le code HTTP.
 - WordPress : version de chaque plugin annoncée par son `readme.txt` public, comparée à la copie locale. Un écart est montré comme une indication, pas comme une certitude.
@@ -34,6 +37,7 @@ Argos tourne sur votre ordinateur (macOS, Linux ou Windows), sans compte ni serv
 - Performance mobile via Google PageSpeed Insights, avec le détail des points à corriger.
 
 **Suivi**
+
 - Scan quotidien lancé par l'outil de planification du système, avec un résumé des nouveautés et un code de sortie pour être prévenu d'une urgence.
 - Chaque problème est suivi d'un scan à l'autre : ouvert, ignoré, corrigé automatiquement quand il disparaît.
 - Rapport de maintenance par site, imprimable ou exportable en PDF, rédigé pour le client et présenté au nom de l'émetteur (nom, activité, ville, contact, SIRET, logo) renseigné dans les réglages.
@@ -204,22 +208,6 @@ ou dans la page Réglages de l'interface. La clé est écrite dans `data/pagespe
 
 Pour ne pas l'écrire sur le disque, définissez plutôt la variable d'environnement `ARGOS_PAGESPEED_KEY` : elle passe avant le fichier, et l'interface ne peut alors ni la remplacer ni la supprimer. `argos pagespeed key AIza…` reste possible, mais laisse la clé dans l'historique du shell.
 
-## Mise à jour depuis une version précédente (macOS)
-
-Les versions précédentes s'appuyaient sur launchd, les notifications et le trousseau de macOS. Après `git pull` et `npm install` :
-
-```sh
-# Reprendre la clé PageSpeed du trousseau, puis l'y effacer
-security find-generic-password -s argos -a pagespeed-api-key -w | argos pagespeed key
-security delete-generic-password -s argos -a pagespeed-api-key
-
-# Retirer l'ancien agent de scan quotidien
-launchctl bootout "gui/$(id -u)/com.argos.scan"
-rm ~/Library/LaunchAgents/com.argos.scan.plist
-```
-
-Puis planifiez le scan avec cron ([voir plus haut](#planifier-un-scan-quotidien)). Le réglage des notifications est effacé de la base au premier lancement.
-
 ## Données et confidentialité
 
 - Tout reste sur l'ordinateur : base SQLite dans `data/argos.db` (emplacement modifiable avec `ARGOS_DB`), lisible par le seul compte courant (sous Windows, seulement dans le dossier utilisateur).
@@ -231,6 +219,7 @@ Puis planifiez le scan avec cron ([voir plus haut](#planifier-un-scan-quotidien)
 Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, sur son propre ordinateur. Sa sécurité repose sur le fait que l'interface et les données restent propres à cet ordinateur et à ce compte.
 
 **Ce qu'Argos protège**
+
 - L'inventaire de vos sites et de ceux de vos clients (chemins, URL, versions, failles ouvertes) : une carte de ce qui est vulnérable, à ne pas laisser fuiter.
 - Les actions de l'interface (lancer un scan, ignorer une faille, ajouter ou supprimer un site, modifier les réglages ou la clé PageSpeed).
 - La clé API Google PageSpeed.
@@ -250,6 +239,7 @@ Argos n'a ni compte ni mot de passe : il est conçu pour un seul utilisateur, su
 | Un projet local piégé | Argos lit les fichiers des projets (lockfiles, en-têtes de plugins) sans jamais exécuter leur code ni installer leurs dépendances. |
 
 **Limites assumées**
+
 - **Un autre compte du même ordinateur** peut joindre l'interface sur `127.0.0.1` tant que `argos serve` tourne : il ne peut pas lire la base, mais peut consulter l'inventaire par l'interface et y agir. Argos vise un ordinateur à un seul utilisateur ; fermez `argos serve` après usage sur un ordinateur partagé.
 - **Le compte de l'utilisateur lui-même** : un logiciel malveillant qui tourne sous votre compte a accès à tout (base, clé PageSpeed, interface). Argos ne cherche pas à s'en protéger.
 - **Clé API donnée en argument** : `argos pagespeed key <clé>` la laisse dans l'historique du shell. Préférez `argos pagespeed key` sans argument (saisie masquée) ou l'interface, ou effacez la ligne de l'historique.
