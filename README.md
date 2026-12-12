@@ -52,7 +52,7 @@ npm install
 npm link          # rend la commande `argos` disponible partout
 ```
 
-Le fichier `.npmrc` du dépôt désactive les scripts d'installation (`ignore-scripts=true`) : aucun script de dépendance n'est exécuté, et `better-sqlite3` utilise ses binaires précompilés au lieu d'être compilé depuis ses sources, ce qui demanderait des outils C++.
+Le fichier `.npmrc` du dépôt désactive les scripts d'installation (`ignore-scripts=true`) : aucun script de dépendance n'est exécuté, et `better-sqlite3` utilise ses binaires précompilés au lieu d'être compilé depuis ses sources, ce qui demanderait des outils C++. Il écarte aussi les versions publiées depuis moins de 7 jours (`min-release-age=7`).
 
 Les mêmes commandes valent sous Windows (PowerShell) : `npm link` y crée `argos.cmd` dans le dossier global de npm. Sans `npm link`, remplacez `argos` par `npm run argos --` dans les exemples.
 
