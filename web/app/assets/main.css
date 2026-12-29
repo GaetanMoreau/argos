@@ -625,6 +625,35 @@ code,
   }
 }
 
+/* Couleurs forcées (contraste élevé de Windows) : le navigateur remplace couleurs et fonds par ceux du
+   système et retire box-shadow et dégradés. Ce qui ne tient que par un fond ou une ombre est redessiné
+   en couleurs système (Highlight, CanvasText, GrayText), qui suivent le thème choisi. */
+@media (forced-colors: active) {
+  /* Focus des champs : l'anneau en box-shadow disparaît, un contour le remplace. */
+  .input:focus,
+  .select:focus,
+  .searchbar:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  /* Onglet choisi, filtre enclenché, choix d'un contrôle segmenté : le fond encre ou panneau disparaîtrait,
+     ils prennent la paire de sélection du système. */
+  .pill[aria-selected='true'],
+  .pill[aria-pressed='true'],
+  .segmented button[aria-checked='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* Squelettes : le dégradé disparaît, un aplat GrayText fixe le remplace. */
+  .skeleton {
+    forced-color-adjust: none;
+    background: GrayText;
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

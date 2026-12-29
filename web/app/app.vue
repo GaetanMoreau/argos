@@ -193,6 +193,15 @@ watch(
   color: var(--text);
   font-weight: 600;
 }
+/* Couleurs forcées : le fond de la page courante disparaîtrait, elle prend la paire de sélection du système. */
+@media (forced-colors: active) {
+  .nav-link.active,
+  .client-link.active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
 .clients-title {
   padding: 0 12px 8px;
   color: var(--text-4);
@@ -255,6 +264,12 @@ watch(
   background: var(--text);
   color: var(--sheet);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 18%, transparent);
+}
+/* Couleurs forcées : sans fond encre ni ombre, la notification se confondrait avec la page. */
+@media (forced-colors: active) {
+  .toast {
+    outline: 1px solid CanvasText;
+  }
 }
 /* Sur le fond encre, les couleurs d'état et de lien sont éclaircies pour rester lisibles. */
 .toast-dot {

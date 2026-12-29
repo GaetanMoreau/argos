@@ -477,6 +477,14 @@ const extras = (s: SiteRow) =>
 .segment.unknown {
   border-radius: var(--radius-pill);
 }
+/* Couleurs forcées : segments et pastilles de la légende sont des fonds, qui disparaîtraient.
+   Leurs couleurs portent l'état, on les garde. */
+@media (forced-colors: active) {
+  .segment,
+  .swatch {
+    forced-color-adjust: none;
+  }
+}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -613,6 +621,16 @@ const extras = (s: SiteRow) =>
   background: var(--accent);
   transform-origin: left;
   transition: transform 300ms ease-out;
+}
+/* Couleurs forcées : piste cerclée, remplissage en Highlight, sinon la barre disparaît. */
+@media (forced-colors: active) {
+  .scan-bar {
+    outline: 1px solid CanvasText;
+  }
+  .scan-bar span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 .scan-steps {
   margin: 0;

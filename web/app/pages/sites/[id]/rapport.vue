@@ -272,6 +272,13 @@ td {
 .mark-planned {
   border: 1.5px solid var(--warning);
 }
+/* Couleurs forcées : le carré plein (un fond) resterait vide, comme le carré « à planifier ». */
+@media (forced-colors: active) {
+  .mark-priority {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 /* Retrait suspendu : une action sur deux lignes reste alignée à droite du carré. */
 .action {
   padding-left: 18px;
