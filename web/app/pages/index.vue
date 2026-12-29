@@ -642,7 +642,7 @@ const extras = (s: SiteRow) =>
   color: var(--accent);
 }
 .step-waiting {
-  color: var(--unknown);
+  color: var(--text-4);
 }
 @media (max-width: 720px) {
   .empty {
