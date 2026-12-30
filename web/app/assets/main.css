@@ -471,11 +471,14 @@ code,
   outline-offset: -1px;
 }
 
+/* Reflet animé seulement si l'utilisateur n'a pas demandé moins de mouvement : sinon un aplat fixe. */
 .skeleton {
   border-radius: var(--radius-sm);
   background: linear-gradient(90deg, var(--border-soft) 0%, var(--border) 50%, var(--border-soft) 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
 }
 @keyframes shimmer {
   from {
@@ -690,8 +693,13 @@ main[tabindex='-1']:focus {
   outline: none;
 }
 
+/* Indicateur de chargement : ralenti, pas arrêté, quand l'utilisateur demande moins de mouvement,
+   pour qu'on voie toujours que le travail continue. */
 .spin {
   animation: spin 900ms linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 6s;
+  }
 }
 @keyframes spin {
   to {
@@ -738,15 +746,6 @@ main[tabindex='-1']:focus {
     forced-color-adjust: none;
     background: GrayText;
     animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
   }
 }
 

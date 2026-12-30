@@ -124,7 +124,8 @@ watch(
 <style scoped>
 .shell {
   display: flex;
-  min-height: 100vh;
+  /* dvh : la hauteur visible, barre d'adresse mobile comprise ou non. */
+  min-height: 100dvh;
 }
 .sidebar {
   position: sticky;
@@ -134,7 +135,7 @@ watch(
   flex-direction: column;
   gap: 26px;
   width: 240px;
-  height: 100vh;
+  height: 100dvh;
   padding: 22px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--border-soft);
@@ -332,7 +333,7 @@ watch(
     left: 0;
     right: 0;
     display: flex;
-    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
     padding: 16px 14px 20px;
     overflow-y: auto;
     border-bottom: 1px solid var(--border-soft);

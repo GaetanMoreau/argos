@@ -621,7 +621,10 @@ const extras = (s: SiteRow) =>
   height: 100%;
   background: var(--accent);
   transform-origin: left;
-  transition: transform 300ms ease-out;
+  /* La barre glisse d'une étape à l'autre, ou saute directement si l'utilisateur demande moins de mouvement. */
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 300ms ease-out;
+  }
 }
 /* Couleurs forcées : piste cerclée, remplissage en Highlight, sinon la barre disparaît. */
 @media (forced-colors: active) {
