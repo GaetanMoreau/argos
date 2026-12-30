@@ -34,7 +34,7 @@ const print = () => window.print();
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h2>
+    <h1>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h1>
     <NuxtLink to="/" class="link">Retour aux sites</NuxtLink>
   </div>
 

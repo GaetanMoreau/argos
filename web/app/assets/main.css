@@ -260,15 +260,32 @@ code,
 }
 
 /* En-tête de page : fil d'Ariane, titre et phrase d'introduction. */
-.crumbs {
+/* Fil d'Ariane : une liste ordonnée ; le séparateur est généré, avec un texte de remplacement vide pour
+   ne pas être lu (un navigateur qui ignore cette syntaxe garde la première déclaration). */
+.crumbs ol {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--text-3);
   font-size: 13px;
 }
+.crumbs li + li::before {
+  content: '›';
+  content: '›' / '';
+  margin-right: 8px;
+}
 .crumbs a:hover {
   color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumbs [aria-current='page'] {
+  color: var(--text-2);
+  font-weight: 500;
 }
 .page-head {
   display: flex;
@@ -611,6 +628,12 @@ code,
   gap: 6px;
   padding: 28px;
 }
+/* Encart qui tient lieu de page (erreur, introuvable) : son titre est le h1, à la taille d'un h2. */
+.notice h1 {
+  font-size: 17px;
+  line-height: inherit;
+  letter-spacing: -0.01em;
+}
 
 .check {
   display: inline-flex;
@@ -632,12 +655,39 @@ code,
   color: var(--critical);
 }
 
+/* Masqué à l'écran, lu par les lecteurs d'écran. */
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* Lien d'évitement : premier arrêt de Tab, visible seulement quand il a le focus. */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--sheet);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* La cible du lien reçoit le focus pour que la tabulation reparte de là ; ce n'est pas une commande,
+   elle n'a pas d'anneau. */
+main[tabindex='-1']:focus {
+  outline: none;
 }
 
 .spin {

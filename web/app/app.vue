@@ -33,6 +33,7 @@ watch(
 
 <template>
   <div class="shell">
+    <a href="#contenu" class="skip-link no-print">Aller au contenu</a>
     <aside class="sidebar no-print" @keydown.esc="menuOpen = false">
       <div class="sidebar-head">
         <NuxtLink to="/" class="brand" aria-label="Argos, accueil"><BrandMark /></NuxtLink>
@@ -49,7 +50,7 @@ watch(
       </div>
 
       <div id="menu" class="menu" :class="{ open: menuOpen }">
-        <nav class="nav" aria-label="Navigation principale">
+        <nav class="nav" aria-label="Principale">
           <NuxtLink to="/" class="nav-link" :class="{ active: inParc }" :aria-current="inParc ? 'page' : undefined">
             <LayoutGrid :size="16" aria-hidden="true" />
             Parc
@@ -90,8 +91,8 @@ watch(
       </div>
     </aside>
 
-    <main class="page">
-      <section v-if="demo" class="panel demo-banner no-print" aria-label="Mode démonstration">
+    <main id="contenu" class="page" tabindex="-1">
+      <div v-if="demo" class="panel demo-banner no-print">
         <p class="demo-strip">
           <span class="tag demo-pill">Démo</span>
           Données fictives, en lecture seule. Les scans et les modifications sont désactivés.
@@ -100,7 +101,7 @@ watch(
           Pour suivre vos propres sites, relancez <span class="mono">argos serve</span> sans l’option
           <span class="mono">--demo</span>.
         </p>
-      </section>
+      </div>
       <NuxtPage />
     </main>
 

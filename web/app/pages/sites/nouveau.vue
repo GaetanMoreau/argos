@@ -123,9 +123,11 @@ onMounted(() => document.getElementById('site-path')?.focus());
 <template>
   <div class="add">
     <nav class="crumbs" aria-label="Fil d’Ariane">
-      <NuxtLink to="/">Parc</NuxtLink>
-      <span aria-hidden="true">›</span>
-      <span>Ajouter un site</span>
+      <ol>
+        <li><NuxtLink to="/">Parc</NuxtLink></li>
+        <!-- Lien vers la page même : NuxtLink y pose aria-current="page". -->
+        <li><NuxtLink to="/sites/nouveau">Ajouter un site</NuxtLink></li>
+      </ol>
     </nav>
     <header class="page-head">
       <h1>Ajouter un site</h1>

@@ -90,7 +90,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
 
 <template>
   <div v-if="error || !settings" class="panel notice">
-    <h2>Erreur de chargement</h2>
+    <h1>Erreur de chargement</h1>
     <p class="muted">Les réglages n’ont pas pu être lus.</p>
   </div>
 

@@ -247,15 +247,16 @@ async function removeSite() {
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h2>
+    <h1>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h1>
     <NuxtLink to="/" class="link">Retour au parc</NuxtLink>
   </div>
 
   <div v-else-if="data" class="site">
     <nav class="crumbs" aria-label="Fil d’Ariane">
-      <NuxtLink to="/">Parc</NuxtLink>
-      <span aria-hidden="true">›</span>
-      <NuxtLink :to="{ path: '/', query: { client: data.client.id } }">{{ data.client.name }}</NuxtLink>
+      <ol>
+        <li><NuxtLink to="/">Parc</NuxtLink></li>
+        <li><NuxtLink :to="{ path: '/', query: { client: data.client.id } }">{{ data.client.name }}</NuxtLink></li>
+      </ol>
     </nav>
 
     <header class="site-head">
@@ -445,7 +446,7 @@ async function removeSite() {
       </button>
       <button v-bind="tabAttrs('perf')" class="pill" @click="setTab('perf')">
         Performance
-        <Loader2 v-if="perfRunning" :size="13" class="spin" aria-label="Analyse en cours" />
+        <Loader2 v-if="perfRunning" :size="13" class="spin" role="img" aria-label="Analyse en cours" />
         <span v-else-if="data.pagespeed?.result" class="pill-count">{{ data.pagespeed.result.scores.performance }}</span>
       </button>
       <button v-bind="tabAttrs('history')" class="pill" @click="setTab('history')">Historique</button>
@@ -524,16 +525,17 @@ async function removeSite() {
           Non suivis · {{ untrackedCount }}
         </button>
       </div>
-      <div class="panel table-wrap">
+      <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="components-caption">
         <table class="table components">
+          <caption id="components-caption" class="sr-only">Composants du site</caption>
           <thead>
             <tr>
-              <th>Composant</th>
-              <th>Type</th>
-              <th>Installée</th>
-              <th>Dernière</th>
-              <th>Retard</th>
-              <th>État</th>
+              <th scope="col">Composant</th>
+              <th scope="col">Type</th>
+              <th scope="col">Installée</th>
+              <th scope="col">Dernière</th>
+              <th scope="col">Retard</th>
+              <th scope="col">État</th>
             </tr>
           </thead>
           <tbody>
@@ -580,17 +582,18 @@ async function removeSite() {
       />
     </section>
 
-    <section v-else role="tabpanel" aria-labelledby="tab-history" tabindex="0" class="tab-panel">
-      <div class="panel table-wrap">
+    <section v-else role="tabpanel" aria-labelledby="tab-history" class="tab-panel">
+      <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="history-caption">
         <table class="table history">
+          <caption id="history-caption" class="sr-only">Historique des scans</caption>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Résultat</th>
-              <th class="num">Nouveaux</th>
-              <th class="num">Corrigés</th>
-              <th>HTTP</th>
-              <th>Détail</th>
+              <th scope="col">Date</th>
+              <th scope="col">Résultat</th>
+              <th scope="col" class="num">Nouveaux</th>
+              <th scope="col" class="num">Corrigés</th>
+              <th scope="col">HTTP</th>
+              <th scope="col">Détail</th>
             </tr>
           </thead>
           <tbody>

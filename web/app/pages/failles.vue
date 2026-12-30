@@ -231,17 +231,25 @@ const EMPTY: Record<Tab, string> = {
       <div v-if="loading === 'pending' && !findings" class="panel loading">
         <div v-for="i in 5" :key="i" class="skeleton" />
       </div>
-      <div v-else-if="rows.length" class="panel table-wrap" :class="{ refreshing: loading === 'pending' }">
+      <div
+        v-else-if="rows.length"
+        class="panel table-wrap"
+        :class="{ refreshing: loading === 'pending' }"
+        tabindex="0"
+        role="region"
+        aria-labelledby="findings-caption"
+      >
         <table class="table">
+          <caption id="findings-caption" class="sr-only">Failles : {{ TABS.find((t) => t.value === tab)?.label }}</caption>
           <thead>
             <tr>
-              <th>Priorité</th>
-              <th>Faille</th>
-              <th>Composant</th>
-              <th>Site</th>
-              <th class="num">EPSS</th>
-              <th class="num">{{ tab === 'fixed' ? 'Corrigée' : 'Vue' }}</th>
-              <th><span class="sr-only">Action</span></th>
+              <th scope="col">Priorité</th>
+              <th scope="col">Faille</th>
+              <th scope="col">Composant</th>
+              <th scope="col">Site</th>
+              <th scope="col" class="num">EPSS</th>
+              <th scope="col" class="num">{{ tab === 'fixed' ? 'Corrigée' : 'Vue' }}</th>
+              <th scope="col"><span class="sr-only">Action</span></th>
             </tr>
           </thead>
           <tbody>

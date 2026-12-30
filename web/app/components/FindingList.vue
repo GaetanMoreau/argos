@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, ExternalLink } from 'lucide-vue-next';
+import type { ComponentPublicInstance } from 'vue';
 import type { listFindings } from '../../../src/core/queries.ts';
 import { compareVersions } from '../../../src/core/version.ts';
 
@@ -64,11 +65,32 @@ function expand(key: string) {
   expanded.value = new Set([...expanded.value, key]);
 }
 
-// Certaines sources livrent une description complète en guise de titre : deux lignes, puis clic pour tout lire.
+// Certaines sources livrent une description complète en guise de titre : deux lignes, puis un bouton pour tout lire.
+// Le bouton n'apparaît que si le texte est vraiment coupé : un ResizeObserver compare la hauteur du texte
+// à celle de sa boîte, au montage puis à chaque changement de largeur.
 const fullText = ref(new Set<number>());
-function showFull(id: number) {
-  fullText.value = new Set([...fullText.value, id]);
+const truncated = ref(new Set<number>());
+function toggleFull(id: number) {
+  const next = new Set(fullText.value);
+  if (!next.delete(id)) next.add(id);
+  fullText.value = next;
 }
+let summaryObserver: ResizeObserver | undefined;
+function observeSummary(el: Element | ComponentPublicInstance | null) {
+  if (!(el instanceof HTMLElement)) return;
+  summaryObserver ??= new ResizeObserver((entries) => {
+    const next = new Set(truncated.value);
+    for (const { target } of entries) {
+      const box = target as HTMLElement;
+      const id = Number(box.dataset.id);
+      if (box.scrollHeight > box.clientHeight + 1) next.add(id);
+      else next.delete(id);
+    }
+    truncated.value = next;
+  });
+  summaryObserver.observe(el);
+}
+onBeforeUnmount(() => summaryObserver?.disconnect());
 
 const copied = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -133,14 +155,18 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
         <li v-for="f in visible(group.key, group.items)" :key="f.id" class="item" :class="{ dim: f.status !== 'open' }">
           <SeverityTag :severity="f.severity" :kev="f.isKev" class="sev" />
           <div class="body">
-            <p
-              class="summary"
-              :class="{ clamped: !fullText.has(f.id) }"
-              :title="fullText.has(f.id) ? undefined : 'Cliquer pour lire en entier'"
-              @click="showFull(f.id)"
-            >
+            <p :ref="observeSummary" class="summary" :class="{ clamped: !fullText.has(f.id) }" :data-id="f.id">
               {{ f.summary ?? f.vulnId }}
             </p>
+            <button
+              v-if="truncated.has(f.id) || fullText.has(f.id)"
+              type="button"
+              class="link small read-more"
+              :aria-expanded="fullText.has(f.id)"
+              @click="toggleFull(f.id)"
+            >
+              {{ fullText.has(f.id) ? 'Réduire' : 'Lire en entier' }}
+            </button>
             <p class="meta dot-list small subtle">
               <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="link mono">
                 {{ f.vulnId }} <ExternalLink :size="11" aria-hidden="true" />
@@ -289,7 +315,9 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  cursor: pointer;
+}
+.read-more {
+  margin-top: 2px;
 }
 .meta {
   margin-top: 4px;

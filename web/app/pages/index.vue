@@ -138,7 +138,7 @@ const extras = (s: SiteRow) =>
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>Impossible de lire la base Argos</h2>
+    <h1>Impossible de lire la base Argos</h1>
     <p class="muted">{{ error.statusMessage || error.message }}</p>
   </div>
 
@@ -185,7 +185,7 @@ const extras = (s: SiteRow) =>
       </button>
     </div>
 
-    <section v-if="progress" class="panel scan-progress" aria-label="Progression du scan">
+    <div v-if="progress" class="panel scan-progress">
       <div class="scan-head">
         <Loader2 :size="16" class="spin" aria-hidden="true" />
         <strong>Scan en cours</strong>
@@ -213,7 +213,7 @@ const extras = (s: SiteRow) =>
           </span>
         </li>
       </ul>
-    </section>
+    </div>
 
     <section v-if="!data.totals.sites" class="panel empty">
       <!-- Le symbole d'Argos au trait : un œil encore vide. -->
@@ -223,7 +223,7 @@ const extras = (s: SiteRow) =>
         <circle cx="14" cy="18.8" r="3" />
       </svg>
       <div class="empty-text">
-        <h2>Aucun site suivi pour l’instant</h2>
+        <h1>Aucun site suivi pour l’instant</h1>
         <p>
           Ajoutez le dossier d’un projet. Argos reconnaît WordPress, Kirby, les projets PHP gérés par Composer et les
           projets JavaScript.
@@ -255,7 +255,7 @@ const extras = (s: SiteRow) =>
           <div class="bar" aria-hidden="true">
             <span v-for="l in legend" :key="l.key" :class="['segment', l.status]" :style="{ flexGrow: l.count }" />
           </div>
-          <div class="legend" aria-label="Filtrer les sites par état">
+          <div class="legend" role="group" aria-label="Filtrer les sites par état">
             <button
               v-for="l in legend"
               :key="l.key"
@@ -274,16 +274,17 @@ const extras = (s: SiteRow) =>
       </section>
 
       <div class="board">
-        <section class="panel table-wrap" aria-label="Sites suivis">
+        <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="sites-caption">
           <table class="table sites">
+            <caption id="sites-caption" class="sr-only">Sites suivis</caption>
             <thead>
               <tr>
-                <th>Site</th>
-                <th title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
-                <th title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
-                <th>À faire</th>
-                <th class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
-                <th class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
+                <th scope="col">Site</th>
+                <th scope="col" title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
+                <th scope="col" title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
+                <th scope="col">À faire</th>
+                <th scope="col" class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
+                <th scope="col" class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
               </tr>
             </thead>
             <tbody>
@@ -314,7 +315,7 @@ const extras = (s: SiteRow) =>
                 </td>
                 <td class="center"><GradeTag :grade="site.httpGrade" /></td>
                 <td class="num">
-                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
+                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" role="img" aria-label="Analyse PageSpeed en cours" />
                   <span v-else-if="site.perfScore != null" :class="`${scoreStatus(site.perfScore)}-text`">{{ site.perfScore }}</span>
                   <span v-else class="subtle">—</span>
                 </td>
@@ -322,7 +323,7 @@ const extras = (s: SiteRow) =>
             </tbody>
           </table>
           <p v-if="!sites.length" class="no-match muted">Aucun site ne correspond à ce filtre.</p>
-        </section>
+        </div>
 
         <aside class="panel changes" aria-labelledby="changes-title">
           <h2 id="changes-title" class="panel-title">Depuis le dernier scan</h2>
@@ -586,7 +587,7 @@ const extras = (s: SiteRow) =>
   flex-direction: column;
   gap: 10px;
 }
-.empty-text h2 {
+.empty-text h1 {
   font-size: 24px;
   letter-spacing: -0.02em;
 }
