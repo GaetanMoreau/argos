@@ -25,7 +25,9 @@ async function analyze() {
 
 const keyInput = ref('');
 const savingKey = ref(false);
-async function saveKey() {
+async function saveKey(event: Event) {
+  const form = event.currentTarget as HTMLFormElement;
+  if (!checkForm(form, [[form.querySelector('input'), blankMessage(keyInput.value, 'Collez la clé API PageSpeed.')]])) return;
   savingKey.value = true;
   failure.value = null;
   try {
@@ -91,9 +93,17 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
           Obtenir une clé <ExternalLink :size="11" aria-hidden="true" />
         </a>
       </p>
-      <form class="key-form" @submit.prevent="saveKey">
-        <input v-model="keyInput" class="input mono" placeholder="AIza…" aria-label="Clé API PageSpeed" autocomplete="off" required />
-        <button class="btn btn-primary" type="submit" :disabled="savingKey || !keyInput.trim()">
+      <form class="key-form" novalidate @submit.prevent="saveKey" @input="clearFieldError">
+        <input
+          v-model="keyInput"
+          class="input mono"
+          placeholder="AIza…"
+          aria-label="Clé API PageSpeed"
+          autocomplete="off"
+          spellcheck="false" autocapitalize="none" autocorrect="off"
+          required
+        />
+        <button class="btn btn-primary" type="submit" :disabled="savingKey">
           {{ savingKey ? 'Enregistrement…' : 'Enregistrer et analyser' }}
         </button>
       </form>

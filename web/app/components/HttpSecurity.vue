@@ -47,7 +47,9 @@ async function saveDkim() {
 const urlInput = ref('');
 const saving = ref(false);
 const failure = ref<string | null>(null);
-async function saveUrl() {
+async function saveUrl(event: Event) {
+  const form = event.currentTarget as HTMLFormElement;
+  if (!checkForm(form, [[form.querySelector('input'), blankMessage(urlInput.value, 'Indiquez l’adresse du site.')]])) return;
   saving.value = true;
   failure.value = null;
   try {
@@ -174,9 +176,17 @@ const mtaSts = computed(() => {
   <div v-if="!url" class="panel notice">
     <h2>Pas d’URL pour ce site</h2>
     <p class="muted">Indiquez l’adresse du site en production : Argos vérifiera HTTPS, le certificat et les en-têtes de sécurité à chaque scan.</p>
-    <form class="url-form" @submit.prevent="saveUrl">
-      <input v-model="urlInput" class="input" placeholder="mon-site.fr" inputmode="url" aria-label="URL du site" required />
-      <button class="btn btn-primary" type="submit" :disabled="saving || running || !urlInput.trim()">
+    <form class="url-form" novalidate @submit.prevent="saveUrl" @input="clearFieldError">
+      <input
+        v-model="urlInput"
+        class="input"
+        placeholder="mon-site.fr"
+        inputmode="url"
+        aria-label="URL du site"
+        spellcheck="false" autocapitalize="none" autocorrect="off"
+        required
+      />
+      <button class="btn btn-primary" type="submit" :disabled="saving || running">
         {{ saving || running ? 'Vérification…' : 'Enregistrer et vérifier' }}
       </button>
     </form>
@@ -353,6 +363,7 @@ const mtaSts = computed(() => {
                   class="input mono"
                   placeholder="s2024"
                   aria-label="Sélecteur DKIM du domaine"
+                  spellcheck="false" autocapitalize="none" autocorrect="off"
                   @keydown.esc="editingDkim = false"
                 />
                 <button class="btn btn-primary btn-sm" type="submit" :disabled="savingDkim">OK</button>

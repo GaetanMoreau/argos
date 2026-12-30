@@ -9,7 +9,9 @@ const failure = ref<string | null>(null);
 const field = ref<HTMLTextAreaElement | null>(null);
 onMounted(() => field.value?.focus());
 
-async function save() {
+async function save(event: Event) {
+  const reason = blankMessage(note.value, 'Indiquez pourquoi vous ignorez cette faille.');
+  if (!checkForm(event.currentTarget as HTMLFormElement, [[field.value, reason]])) return;
   saving.value = true;
   failure.value = null;
   try {
@@ -24,23 +26,24 @@ async function save() {
 </script>
 
 <template>
-  <form class="ignore-form" @submit.prevent="save">
+  <form class="ignore-form" novalidate @submit.prevent="save" @input="clearFieldError">
     <label :for="`note-${findingId}`" class="label">Pourquoi ignorer cette faille ?</label>
     <textarea
       :id="`note-${findingId}`"
       ref="field"
       v-model="note"
       class="input"
+      :aria-describedby="`note-help-${findingId}`"
       rows="3"
       placeholder="ex. fonctionnalité non utilisée sur ce site"
       required
       @keydown.esc="emit('cancel')"
     />
-    <p class="small subtle">La raison reste visible avec la faille. Les autres failles du composant restent signalées.</p>
+    <p :id="`note-help-${findingId}`" class="small subtle">La raison reste visible avec la faille. Les autres failles du composant restent signalées.</p>
     <p v-if="failure" class="critical-text small" role="alert">{{ failure }}</p>
     <div class="actions">
       <button class="btn btn-ghost" type="button" @click="emit('cancel')">Annuler</button>
-      <button class="btn btn-primary" type="submit" :disabled="saving || !note.trim()">Ignorer la faille</button>
+      <button class="btn btn-primary" type="submit" :disabled="saving">Ignorer la faille</button>
     </div>
   </form>
 </template>

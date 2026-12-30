@@ -105,7 +105,10 @@ watch(
       <NuxtPage />
     </main>
 
-    <div v-if="message" class="toast no-print" role="status">
+    <!-- Région live présente dès le chargement : une région créée en même temps que son texte n'est souvent pas lue.
+         La notification visible, elle, n'apparaît qu'avec un message. -->
+    <div class="sr-only" role="status">{{ message?.text }}</div>
+    <div v-if="message" class="toast no-print">
       <span class="toast-dot" :class="`toast-dot-${message.tone}`" aria-hidden="true" />
       <span>{{ message.text }}</span>
       <NuxtLink v-if="message.to && message.to !== route.fullPath" :to="message.to" class="toast-link" @click="message = null">

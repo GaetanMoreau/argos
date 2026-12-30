@@ -24,7 +24,8 @@ function reset() {
 
 const saving = ref(false);
 const failure = ref<string | null>(null);
-async function save() {
+async function save(event: Event) {
+  if (demo || !dirty.value || !checkForm(event.currentTarget as HTMLFormElement)) return;
   saving.value = true;
   failure.value = null;
   try {
@@ -72,7 +73,11 @@ const keyInput = ref('');
 const fromEnv = computed(() => key.value?.source === 'env');
 const keyBusy = ref(false);
 const keyError = ref<string | null>(null);
-async function sendKey(method: 'POST' | 'DELETE') {
+async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
+  if (event) {
+    const form = event.currentTarget as HTMLFormElement;
+    if (!checkForm(form, [[form.querySelector('input'), blankMessage(keyInput.value, 'Collez la clé API PageSpeed.')]])) return;
+  }
   keyBusy.value = true;
   keyError.value = null;
   try {
@@ -106,7 +111,8 @@ async function sendKey(method: 'POST' | 'DELETE') {
         <p class="small subtle">Apparaît en tête de chaque rapport de maintenance envoyé à vos clients.</p>
       </div>
       <div class="issuer">
-        <div class="issuer-form">
+        <!-- Le bouton « Enregistrer », en bas de page, est relié à ce formulaire par son attribut form : Entrée enregistre. -->
+        <form id="issuer-form" class="issuer-form" novalidate @submit.prevent="save" @input="clearFieldError">
           <div class="field-grid">
             <div class="field">
               <label for="issuer-name">Nom ou raison sociale</label>
@@ -126,7 +132,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
             </div>
             <div class="field">
               <label for="issuer-siret">SIRET <span class="optional">facultatif</span></label>
-              <input id="issuer-siret" v-model="issuer.siret" class="input mono" inputmode="numeric" placeholder="14 chiffres" />
+              <input id="issuer-siret" v-model="issuer.siret" class="input mono" inputmode="numeric" placeholder="14 chiffres" spellcheck="false" />
             </div>
             <div class="field">
               <span id="issuer-logo" class="field-label">Logo <span class="optional">facultatif</span></span>
@@ -138,14 +144,14 @@ async function sendKey(method: 'POST' | 'DELETE') {
                 Choisir un fichier SVG ou PNG
               </button>
               <input ref="logoInput" type="file" accept="image/png,image/svg+xml" hidden @change="pickLogo" />
-              <p v-if="logoError" class="small critical-text">{{ logoError }}</p>
+              <p v-if="logoError" class="small critical-text" role="alert">{{ logoError }}</p>
             </div>
           </div>
           <label class="check">
             <input v-model="issuer.mentionArgos" type="checkbox" />
             Mentionner Argos en pied de rapport
           </label>
-        </div>
+        </form>
 
         <div class="preview">
           <p class="small subtle">Aperçu de l’en-tête</p>
@@ -200,9 +206,17 @@ async function sendKey(method: 'POST' | 'DELETE') {
               </a>
             </span>
           </p>
-          <form class="key-form" @submit.prevent="sendKey('POST')">
-            <input v-model="keyInput" class="input mono" placeholder="AIza…" aria-label="Clé API PageSpeed" autocomplete="off" required />
-            <button class="btn btn-primary" type="submit" :disabled="demo || keyBusy || !keyInput.trim()">Enregistrer la clé</button>
+          <form class="key-form" novalidate @submit.prevent="sendKey('POST', $event)" @input="clearFieldError">
+            <input
+              v-model="keyInput"
+              class="input mono"
+              placeholder="AIza…"
+              aria-label="Clé API PageSpeed"
+              autocomplete="off"
+              spellcheck="false" autocapitalize="none" autocorrect="off"
+              required
+            />
+            <button class="btn btn-primary" type="submit" :disabled="demo || keyBusy">Enregistrer la clé</button>
             <button v-if="replacing" type="button" class="btn btn-ghost" @click="replacing = false">Annuler</button>
           </form>
         </template>
@@ -220,7 +234,7 @@ async function sendKey(method: 'POST' | 'DELETE') {
     <div class="footer">
       <p v-if="failure" class="small critical-text" role="alert">{{ failure }}</p>
       <button type="button" class="btn btn-ghost" :disabled="!dirty || saving" @click="reset">Annuler</button>
-      <button type="button" class="btn btn-primary" :disabled="demo || !dirty || saving" @click="save">
+      <button type="submit" form="issuer-form" class="btn btn-primary" :disabled="demo || !dirty || saving">
         {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
       </button>
     </div>

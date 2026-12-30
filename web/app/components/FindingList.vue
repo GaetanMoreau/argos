@@ -92,14 +92,26 @@ function observeSummary(el: Element | ComponentPublicInstance | null) {
 }
 onBeforeUnmount(() => summaryObserver?.disconnect());
 
-const copied = ref<string | null>(null);
+// Résultat de la copie, écrit dans une région live à côté du bouton (pas dedans : le contenu d'un bouton
+// n'est pas annoncé de façon fiable). Le presse-papiers peut être refusé : l'échec s'affiche aussi.
+const copied = ref<{ command: string; ok: boolean } | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 async function copy(command: string) {
-  await navigator.clipboard.writeText(command);
-  copied.value = command;
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(command);
+  } catch {
+    ok = false;
+  }
   clearTimeout(copiedTimer);
-  copiedTimer = setTimeout(() => (copied.value = null), 2000);
+  // Vidée puis remplie : deux copies de suite sont annoncées deux fois.
+  copied.value = null;
+  await nextTick();
+  copied.value = { command, ok };
+  copiedTimer = setTimeout(() => (copied.value = null), ok ? 2000 : 5000);
 }
+const copyStatus = (command: string) =>
+  copied.value?.command === command ? (copied.value.ok ? 'Copié' : 'Échec de la copie') : '';
 onBeforeUnmount(() => clearTimeout(copiedTimer));
 
 const editing = ref<number | null>(null);
@@ -131,12 +143,15 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
           </p>
           <div v-if="UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)" class="command">
             <code>{{ UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component) }}</code>
+            <span class="copy-status" role="status">
+              {{ copyStatus(UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)!) }}
+            </span>
             <button
               type="button"
               class="copy"
               @click="copy(UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)!)"
             >
-              {{ copied === UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component) ? 'Copié' : 'Copier' }}
+              Copier
             </button>
           </div>
           <p v-else class="small">
@@ -274,6 +289,10 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
 }
 .copy:hover {
   background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.copy-status {
+  margin-left: auto;
+  font-size: 13px;
 }
 .items {
   margin: 0;
