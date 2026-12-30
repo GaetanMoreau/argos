@@ -138,7 +138,7 @@ const extras = (s: SiteRow) =>
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>Impossible de lire la base Argos</h2>
+    <h1>Impossible de lire la base Argos</h1>
     <p class="muted">{{ error.statusMessage || error.message }}</p>
   </div>
 
@@ -185,7 +185,7 @@ const extras = (s: SiteRow) =>
       </button>
     </div>
 
-    <section v-if="progress" class="panel scan-progress" aria-label="Progression du scan">
+    <div v-if="progress" class="panel scan-progress">
       <div class="scan-head">
         <Loader2 :size="16" class="spin" aria-hidden="true" />
         <strong>Scan en cours</strong>
@@ -213,7 +213,7 @@ const extras = (s: SiteRow) =>
           </span>
         </li>
       </ul>
-    </section>
+    </div>
 
     <section v-if="!data.totals.sites" class="panel empty">
       <!-- Le symbole d'Argos au trait : un œil encore vide. -->
@@ -223,7 +223,7 @@ const extras = (s: SiteRow) =>
         <circle cx="14" cy="18.8" r="3" />
       </svg>
       <div class="empty-text">
-        <h2>Aucun site suivi pour l’instant</h2>
+        <h1>Aucun site suivi pour l’instant</h1>
         <p>
           Ajoutez le dossier d’un projet. Argos reconnaît WordPress, Kirby, les projets PHP gérés par Composer et les
           projets JavaScript.
@@ -255,7 +255,7 @@ const extras = (s: SiteRow) =>
           <div class="bar" aria-hidden="true">
             <span v-for="l in legend" :key="l.key" :class="['segment', l.status]" :style="{ flexGrow: l.count }" />
           </div>
-          <div class="legend" aria-label="Filtrer les sites par état">
+          <div class="legend" role="group" aria-label="Filtrer les sites par état">
             <button
               v-for="l in legend"
               :key="l.key"
@@ -274,16 +274,17 @@ const extras = (s: SiteRow) =>
       </section>
 
       <div class="board">
-        <section class="panel table-wrap" aria-label="Sites suivis">
+        <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="sites-caption">
           <table class="table sites">
+            <caption id="sites-caption" class="sr-only">Sites suivis</caption>
             <thead>
               <tr>
-                <th>Site</th>
-                <th title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
-                <th title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
-                <th>À faire</th>
-                <th class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
-                <th class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
+                <th scope="col">Site</th>
+                <th scope="col" title="Site en ligne : HTTPS, certificat, fichiers exposés, domaine, e-mail">Config.</th>
+                <th scope="col" title="Cœur, plugins, paquets et runtimes de la copie locale">Dépendances</th>
+                <th scope="col">À faire</th>
+                <th scope="col" class="center" title="Note des en-têtes de sécurité du site en ligne">HTTP</th>
+                <th scope="col" class="num" title="Performance mobile (PageSpeed Insights)">Perf</th>
               </tr>
             </thead>
             <tbody>
@@ -314,7 +315,7 @@ const extras = (s: SiteRow) =>
                 </td>
                 <td class="center"><GradeTag :grade="site.httpGrade" /></td>
                 <td class="num">
-                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" aria-label="Analyse PageSpeed en cours" />
+                  <Loader2 v-if="site.perfRunning" :size="14" class="spin subtle" role="img" aria-label="Analyse PageSpeed en cours" />
                   <span v-else-if="site.perfScore != null" :class="`${scoreStatus(site.perfScore)}-text`">{{ site.perfScore }}</span>
                   <span v-else class="subtle">—</span>
                 </td>
@@ -322,7 +323,7 @@ const extras = (s: SiteRow) =>
             </tbody>
           </table>
           <p v-if="!sites.length" class="no-match muted">Aucun site ne correspond à ce filtre.</p>
-        </section>
+        </div>
 
         <aside class="panel changes" aria-labelledby="changes-title">
           <h2 id="changes-title" class="panel-title">Depuis le dernier scan</h2>
@@ -411,14 +412,14 @@ const extras = (s: SiteRow) =>
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   line-height: 1.4;
 }
 .change-at {
-  font-size: 11.5px;
+  font-size: 0.71875rem;
 }
 .change-site {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .change-site:hover {
   color: var(--text);
@@ -438,7 +439,7 @@ const extras = (s: SiteRow) =>
 }
 .date {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .of {
   color: var(--text-3);
@@ -477,13 +478,21 @@ const extras = (s: SiteRow) =>
 .segment.unknown {
   border-radius: var(--radius-pill);
 }
+/* Couleurs forcées : segments et pastilles de la légende sont des fonds, qui disparaîtraient.
+   Leurs couleurs portent l'état, on les garde. */
+@media (forced-colors: active) {
+  .segment,
+  .swatch {
+    forced-color-adjust: none;
+  }
+}
 .legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 16px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .legend-item {
   display: inline-flex;
@@ -516,7 +525,7 @@ const extras = (s: SiteRow) =>
 }
 .sites {
   min-width: 720px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .sites th,
 .sites td {
@@ -541,10 +550,10 @@ const extras = (s: SiteRow) =>
 }
 .site-meta {
   color: var(--text-4);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .todo {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .todo > span {
   display: block;
@@ -578,14 +587,14 @@ const extras = (s: SiteRow) =>
   flex-direction: column;
   gap: 10px;
 }
-.empty-text h2 {
-  font-size: 24px;
+.empty-text h1 {
+  font-size: 1.5rem;
   letter-spacing: -0.02em;
 }
 .empty-text > p:first-of-type {
   max-width: 620px;
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .empty-actions {
   margin: 8px 0 4px;
@@ -612,13 +621,26 @@ const extras = (s: SiteRow) =>
   height: 100%;
   background: var(--accent);
   transform-origin: left;
-  transition: transform 300ms ease-out;
+  /* La barre glisse d'une étape à l'autre, ou saute directement si l'utilisateur demande moins de mouvement. */
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 300ms ease-out;
+  }
+}
+/* Couleurs forcées : piste cerclée, remplissage en Highlight, sinon la barre disparaît. */
+@media (forced-colors: active) {
+  .scan-bar {
+    outline: 1px solid CanvasText;
+  }
+  .scan-bar span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 .scan-steps {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .scan-steps li {
   display: flex;
@@ -642,9 +664,9 @@ const extras = (s: SiteRow) =>
   color: var(--accent);
 }
 .step-waiting {
-  color: var(--unknown);
+  color: var(--text-4);
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .empty {
     gap: 24px;
     padding: 28px 20px;

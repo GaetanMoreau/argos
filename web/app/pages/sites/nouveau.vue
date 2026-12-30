@@ -76,21 +76,29 @@ const pathState = computed(() => {
 const RUNTIMES: Record<string, string> = { nodejs: 'Node', php: 'PHP' };
 const folder = computed(() => (inspection.value?.exists && !checking.value ? inspection.value.folder : null));
 
-const canSubmit = computed(
-  () =>
-    !demo &&
-    inspection.value?.exists &&
-    !inspection.value.registered &&
-    !checking.value &&
-    (clientMode.value === 'existing' ? clientId.value : newClient.value.trim()),
-);
+/** Refus du dossier à la soumission (le bouton reste actif, voir checkForm). */
+const pathProblem = computed(() => {
+  if (!path.value.trim()) return 'Indiquez le dossier du projet.';
+  if (checking.value || !inspection.value) return 'Vérification du dossier en cours, réessayez dans un instant.';
+  if (!inspection.value.exists) return 'Dossier introuvable : vérifiez le chemin.';
+  if (inspection.value.registered) return 'Ce dossier est déjà suivi.';
+  return null;
+});
 
 const saving = ref(false);
 const failure = ref<string | null>(null);
 const { run } = useScan();
 
-async function submit() {
-  if (!canSubmit.value) return;
+async function submit(event: Event) {
+  if (demo) return;
+  const ok = checkForm(event.currentTarget as HTMLFormElement, [
+    [document.getElementById('site-path') as HTMLInputElement, pathProblem.value],
+    [
+      document.getElementById('site-new-client') as HTMLInputElement | null,
+      clientMode.value === 'new' ? blankMessage(newClient.value, 'Indiquez le nom du client.') : null,
+    ],
+  ]);
+  if (!ok) return;
   saving.value = true;
   failure.value = null;
   try {
@@ -123,9 +131,11 @@ onMounted(() => document.getElementById('site-path')?.focus());
 <template>
   <div class="add">
     <nav class="crumbs" aria-label="Fil d’Ariane">
-      <NuxtLink to="/">Parc</NuxtLink>
-      <span aria-hidden="true">›</span>
-      <span>Ajouter un site</span>
+      <ol>
+        <li><NuxtLink to="/">Parc</NuxtLink></li>
+        <!-- Lien vers la page même : NuxtLink y pose aria-current="page". -->
+        <li><NuxtLink to="/sites/nouveau">Ajouter un site</NuxtLink></li>
+      </ol>
     </nav>
     <header class="page-head">
       <h1>Ajouter un site</h1>
@@ -133,7 +143,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
     </header>
 
     <div class="layout">
-      <form class="panel form" @submit.prevent="submit">
+      <form class="panel form" novalidate @submit.prevent="submit" @input="clearFieldError">
         <div class="field">
           <label for="site-path">Dossier du projet</label>
           <input
@@ -142,6 +152,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
             class="input mono"
             :class="pathState && `input-${pathState.tone}`"
             list="path-suggestions"
+            aria-describedby="site-path-state"
             :placeholder="system?.pathPlaceholder"
             autocomplete="off"
             spellcheck="false"
@@ -151,7 +162,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
             <option v-for="s in inspection?.suggestions ?? []" :key="s" :value="s" />
           </datalist>
           <p v-if="checking" class="hint subtle"><FolderSearch :size="13" aria-hidden="true" /> Vérification…</p>
-          <p v-else-if="pathState" class="hint" :class="`hint-${pathState.tone}`" role="status">
+          <p v-else-if="pathState" id="site-path-state" class="hint" :class="`hint-${pathState.tone}`" role="status">
             <Check v-if="pathState.tone === 'ok'" :size="14" aria-hidden="true" />
             <FolderSearch v-else-if="pathState.tone === 'neutral'" :size="14" aria-hidden="true" />
             <AlertCircle v-else :size="14" aria-hidden="true" />
@@ -177,16 +188,14 @@ onMounted(() => document.getElementById('site-path')?.focus());
           <legend class="field-label">Client</legend>
           <div class="client-row">
             <div class="segmented" role="radiogroup" aria-label="Type de client">
-              <button
-                type="button"
-                role="radio"
-                :aria-checked="clientMode === 'existing'"
-                :disabled="!clients?.length"
-                @click="clientMode = 'existing'"
-              >
-                Existant
-              </button>
-              <button type="button" role="radio" :aria-checked="clientMode === 'new'" @click="clientMode = 'new'">Nouveau</button>
+              <label>
+                <input v-model="clientMode" type="radio" name="client-mode" value="existing" :disabled="!clients?.length" />
+                <span>Existant</span>
+              </label>
+              <label>
+                <input v-model="clientMode" type="radio" name="client-mode" value="new" />
+                <span>Nouveau</span>
+              </label>
             </div>
             <template v-if="clientMode === 'existing'">
               <label for="site-client" class="sr-only">Client existant</label>
@@ -205,8 +214,15 @@ onMounted(() => document.getElementById('site-path')?.focus());
         <div class="field-grid">
           <div class="field">
             <label for="site-name">Nom du site</label>
-            <input id="site-name" v-model="name" class="input" placeholder="Nom du dossier" @input="nameTouched = true" />
-            <p v-if="!nameTouched && name" class="small subtle">Proposé d’après le nom du dossier</p>
+            <input
+              id="site-name"
+              v-model="name"
+              class="input"
+              placeholder="Nom du dossier"
+              aria-describedby="site-name-hint"
+              @input="nameTouched = true"
+            />
+            <p v-if="!nameTouched && name" id="site-name-hint" class="small subtle">Proposé d’après le nom du dossier</p>
           </div>
           <div class="field">
             <label for="site-hosting">Hébergement <span class="optional">facultatif</span></label>
@@ -216,8 +232,17 @@ onMounted(() => document.getElementById('site-path')?.focus());
 
         <div class="field">
           <label for="site-url">Adresse du site en ligne <span class="optional">facultatif</span></label>
-          <input id="site-url" v-model="url" class="input" type="text" inputmode="url" placeholder="https://mon-site.fr" />
-          <p class="small subtle">
+          <input
+            id="site-url"
+            v-model="url"
+            class="input"
+            type="text"
+            inputmode="url"
+            placeholder="https://mon-site.fr"
+            aria-describedby="site-url-hint"
+            spellcheck="false" autocapitalize="none" autocorrect="off"
+          />
+          <p id="site-url-hint" class="small subtle">
             Ajoute les vérifications en ligne : HTTPS et certificat, en-têtes, fichiers exposés, nom de domaine, e-mail et
             vitesse.
           </p>
@@ -228,13 +253,28 @@ onMounted(() => document.getElementById('site-path')?.focus());
           <div class="field-grid">
             <div class="field">
               <label for="site-php">Version de PHP en production <span class="optional">facultatif</span></label>
-              <input id="site-php" v-model="phpVersion" class="input mono" inputmode="decimal" placeholder="8.3" />
-              <p class="small subtle">Vide : Argos l’estime au scan.</p>
+              <input
+                id="site-php"
+                v-model="phpVersion"
+                class="input mono"
+                inputmode="decimal"
+                placeholder="8.3"
+                aria-describedby="site-php-hint"
+                spellcheck="false"
+              />
+              <p id="site-php-hint" class="small subtle">Vide : Argos l’estime au scan.</p>
             </div>
             <div class="field">
               <label for="site-dkim">Sélecteur DKIM <span class="optional">facultatif</span></label>
-              <input id="site-dkim" v-model="dkimSelector" class="input mono" placeholder="s2024" />
-              <p class="small subtle">Le nom avant « ._domainkey ». Vide : sélecteurs courants.</p>
+              <input
+                id="site-dkim"
+                v-model="dkimSelector"
+                class="input mono"
+                placeholder="s2024"
+                aria-describedby="site-dkim-hint"
+                spellcheck="false" autocapitalize="none" autocorrect="off"
+              />
+              <p id="site-dkim-hint" class="small subtle">Le nom avant « ._domainkey ». Vide : sélecteurs courants.</p>
             </div>
           </div>
         </details>
@@ -251,7 +291,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
               type="submit"
               class="btn"
               :class="{ 'btn-primary': !demo }"
-              :disabled="!canSubmit || saving"
+              :disabled="demo || saving"
               :title="demo ? 'Démonstration : lecture seule' : undefined"
             >
               {{ saving ? 'Ajout…' : 'Ajouter le site' }}
@@ -343,7 +383,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .hint-ok {
   color: var(--ok);
@@ -392,7 +432,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
 }
 .advanced summary {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   cursor: pointer;
 }
 .advanced[open] summary {
@@ -408,7 +448,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
 }
 .footer .check {
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .actions {
   display: flex;
@@ -427,14 +467,14 @@ onMounted(() => document.getElementById('site-path')?.focus());
   grid-template-columns: auto 1fr;
   gap: 10px 16px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .folder-facts dt {
   color: var(--text-4);
 }
 .folder-facts dd {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .folder-note {
@@ -442,9 +482,9 @@ onMounted(() => document.getElementById('site-path')?.focus());
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .form {
     padding: 20px;
   }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, ExternalLink } from 'lucide-vue-next';
+import type { ComponentPublicInstance } from 'vue';
 import type { listFindings } from '../../../src/core/queries.ts';
 import { compareVersions } from '../../../src/core/version.ts';
 
@@ -64,20 +65,53 @@ function expand(key: string) {
   expanded.value = new Set([...expanded.value, key]);
 }
 
-// Certaines sources livrent une description complète en guise de titre : deux lignes, puis clic pour tout lire.
+// Certaines sources livrent une description complète en guise de titre : deux lignes, puis un bouton pour tout lire.
+// Le bouton n'apparaît que si le texte est vraiment coupé : un ResizeObserver compare la hauteur du texte
+// à celle de sa boîte, au montage puis à chaque changement de largeur.
 const fullText = ref(new Set<number>());
-function showFull(id: number) {
-  fullText.value = new Set([...fullText.value, id]);
+const truncated = ref(new Set<number>());
+function toggleFull(id: number) {
+  const next = new Set(fullText.value);
+  if (!next.delete(id)) next.add(id);
+  fullText.value = next;
 }
+let summaryObserver: ResizeObserver | undefined;
+function observeSummary(el: Element | ComponentPublicInstance | null) {
+  if (!(el instanceof HTMLElement)) return;
+  summaryObserver ??= new ResizeObserver((entries) => {
+    const next = new Set(truncated.value);
+    for (const { target } of entries) {
+      const box = target as HTMLElement;
+      const id = Number(box.dataset.id);
+      if (box.scrollHeight > box.clientHeight + 1) next.add(id);
+      else next.delete(id);
+    }
+    truncated.value = next;
+  });
+  summaryObserver.observe(el);
+}
+onBeforeUnmount(() => summaryObserver?.disconnect());
 
-const copied = ref<string | null>(null);
+// Résultat de la copie, écrit dans une région live à côté du bouton (pas dedans : le contenu d'un bouton
+// n'est pas annoncé de façon fiable). Le presse-papiers peut être refusé : l'échec s'affiche aussi.
+const copied = ref<{ command: string; ok: boolean } | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 async function copy(command: string) {
-  await navigator.clipboard.writeText(command);
-  copied.value = command;
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(command);
+  } catch {
+    ok = false;
+  }
   clearTimeout(copiedTimer);
-  copiedTimer = setTimeout(() => (copied.value = null), 2000);
+  // Vidée puis remplie : deux copies de suite sont annoncées deux fois.
+  copied.value = null;
+  await nextTick();
+  copied.value = { command, ok };
+  copiedTimer = setTimeout(() => (copied.value = null), ok ? 2000 : 5000);
 }
+const copyStatus = (command: string) =>
+  copied.value?.command === command ? (copied.value.ok ? 'Copié' : 'Échec de la copie') : '';
 onBeforeUnmount(() => clearTimeout(copiedTimer));
 
 const editing = ref<number | null>(null);
@@ -109,12 +143,15 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
           </p>
           <div v-if="UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)" class="command">
             <code>{{ UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component) }}</code>
+            <span class="copy-status" role="status">
+              {{ copyStatus(UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)!) }}
+            </span>
             <button
               type="button"
               class="copy"
               @click="copy(UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component)!)"
             >
-              {{ copied === UPDATE_COMMANDS[group.head.fixPath.manager](group.head.component) ? 'Copié' : 'Copier' }}
+              Copier
             </button>
           </div>
           <p v-else class="small">
@@ -133,14 +170,18 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
         <li v-for="f in visible(group.key, group.items)" :key="f.id" class="item" :class="{ dim: f.status !== 'open' }">
           <SeverityTag :severity="f.severity" :kev="f.isKev" class="sev" />
           <div class="body">
-            <p
-              class="summary"
-              :class="{ clamped: !fullText.has(f.id) }"
-              :title="fullText.has(f.id) ? undefined : 'Cliquer pour lire en entier'"
-              @click="showFull(f.id)"
-            >
+            <p :ref="observeSummary" class="summary" :class="{ clamped: !fullText.has(f.id) }" :data-id="f.id">
               {{ f.summary ?? f.vulnId }}
             </p>
+            <button
+              v-if="truncated.has(f.id) || fullText.has(f.id)"
+              type="button"
+              class="link small read-more"
+              :aria-expanded="fullText.has(f.id)"
+              @click="toggleFull(f.id)"
+            >
+              {{ fullText.has(f.id) ? 'Réduire' : 'Lire en entier' }}
+            </button>
             <p class="meta dot-list small subtle">
               <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="link mono">
                 {{ f.vulnId }} <ExternalLink :size="11" aria-hidden="true" />
@@ -206,7 +247,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 600;
 }
 .target .mono {
@@ -237,17 +278,21 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
 }
 .copy {
   flex: none;
-  height: 28px;
+  min-block-size: 1.75rem;
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, currentColor 14%, transparent);
   color: inherit;
-  font: 400 13px/1 var(--font);
+  font: 400 0.8125rem/1 var(--font);
   cursor: pointer;
 }
 .copy:hover {
   background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.copy-status {
+  margin-left: auto;
+  font-size: 0.8125rem;
 }
 .items {
   margin: 0;
@@ -280,7 +325,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   opacity: 0.6;
 }
 .summary {
-  font-size: 14.5px;
+  font-size: 0.90625rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -289,7 +334,9 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  cursor: pointer;
+}
+.read-more {
+  margin-top: 2px;
 }
 .meta {
   margin-top: 4px;
@@ -306,7 +353,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   margin: 0 20px 14px calc(20px + 86px + 16px);
   font-weight: 500;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .summary.clamped {
     -webkit-line-clamp: 4;
   }

@@ -47,4 +47,15 @@ const text = computed(() => props.label ?? LABELS[props.status]);
   background: transparent;
   border: 1.5px dashed var(--unknown);
 }
+/* Couleurs forcées : le point plein n'est qu'un fond et disparaîtrait. Sa couleur est l'information
+   (colonnes du Parc, liste des clients), on la garde, cerclée de CanvasText pour rester visible sur un
+   fond système clair comme sombre. Le pointillé de l'inconnu, une bordure, reste visible seul. */
+@media (forced-colors: active) {
+  .critical,
+  .warning,
+  .ok {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
 </style>

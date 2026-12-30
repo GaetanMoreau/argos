@@ -29,6 +29,43 @@ describe('rejectRequest', () => {
   });
 });
 
+describe('Fetch Metadata', () => {
+  const browser = (fetchSite: string, fetchMode: string, fetchDest: string, method = 'GET') => ({
+    ...local,
+    method,
+    fetchSite,
+    fetchMode,
+    fetchDest,
+  });
+
+  it('accepte l’interface elle-même, la barre d’adresse et les liens vers l’interface', () => {
+    expect(rejectRequest(browser('same-origin', 'cors', 'empty'))).toBeNull();
+    expect(rejectRequest(browser('same-origin', 'no-cors', 'script'))).toBeNull();
+    expect(rejectRequest(browser('none', 'navigate', 'document'))).toBeNull();
+    expect(rejectRequest(browser('cross-site', 'navigate', 'document'))).toBeNull();
+    expect(rejectRequest(browser('same-site', 'navigate', 'document'))).toBeNull();
+  });
+
+  it('refuse les requêtes déclenchées par une autre page, même en lecture', () => {
+    const refused = 'Requête d’un autre site refusée';
+    // <img src="http://localhost:4000/api/inspect?path=…"> ou fetch(…, { mode: 'no-cors' }) depuis un site tiers.
+    expect(rejectRequest(browser('cross-site', 'no-cors', 'image'))).toBe(refused);
+    expect(rejectRequest(browser('cross-site', 'cors', 'empty'))).toBe(refused);
+    expect(rejectRequest(browser('cross-site', 'navigate', 'iframe'))).toBeNull();
+    expect(rejectRequest(browser('cross-site', 'navigate', 'object'))).toBe(refused);
+    expect(rejectRequest(browser('cross-site', 'navigate', 'embed'))).toBe(refused);
+    // Formulaire posté depuis un site tiers : une navigation, mais pas un GET.
+    expect(rejectRequest(browser('cross-site', 'navigate', 'document', 'POST'))).toBe(refused);
+    // Une autre application sur localhost (autre port) est same-site : refusée aussi.
+    expect(rejectRequest(browser('same-site', 'no-cors', 'image'))).toBe(refused);
+  });
+
+  it('sans en-tête Sec-Fetch (outils en ligne de commande, navigateurs anciens), les règles habituelles s’appliquent', () => {
+    expect(rejectRequest({ ...local, method: 'GET' })).toBeNull();
+    expect(rejectRequest({ host: 'evil.example:4000', method: 'GET', fetchSite: 'same-origin' })).toBe('Hôte non autorisé');
+  });
+});
+
 describe('mode démonstration', () => {
   it('lecture seule : les lectures passent, toute modification est refusée', () => {
     const json = 'application/json';

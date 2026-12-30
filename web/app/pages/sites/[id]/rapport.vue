@@ -34,7 +34,7 @@ const print = () => window.print();
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h2>
+    <h1>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h1>
     <NuxtLink to="/" class="link">Retour aux sites</NuxtLink>
   </div>
 
@@ -44,9 +44,10 @@ const print = () => window.print();
         <ChevronLeft :size="14" aria-hidden="true" /> {{ site.name }}
       </NuxtLink>
       <div class="segmented" role="radiogroup" aria-label="Période">
-        <button v-for="[value, label] in PERIODS" :key="value" role="radio" :aria-checked="days === value" @click="days = value">
-          {{ label }}
-        </button>
+        <label v-for="[value, label] in PERIODS" :key="value">
+          <input v-model="days" type="radio" name="period" :value="value" />
+          <span>{{ label }}</span>
+        </label>
       </div>
       <button class="btn btn-primary" @click="print">
         <Printer :size="14" aria-hidden="true" />
@@ -182,7 +183,7 @@ const print = () => window.print();
   gap: 28px;
   background: var(--sheet);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 .info {
@@ -206,7 +207,7 @@ section {
   gap: 6px;
 }
 section h2 {
-  font-size: 14px;
+  font-size: 0.875rem;
   letter-spacing: 0;
 }
 section p {
@@ -220,7 +221,7 @@ th {
   padding: 8px 10px 8px 0;
   border-bottom: 1.5px solid var(--text);
   color: var(--text-4);
-  font-size: 11.5px;
+  font-size: 0.71875rem;
   font-weight: 500;
   text-align: left;
 }
@@ -272,6 +273,13 @@ td {
 .mark-planned {
   border: 1.5px solid var(--warning);
 }
+/* Couleurs forcées : le carré plein (un fond) resterait vide, comme le carré « à planifier ». */
+@media (forced-colors: active) {
+  .mark-priority {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 /* Retrait suspendu : une action sur deux lignes reste alignée à droite du carré. */
 .action {
   padding-left: 18px;
@@ -281,7 +289,7 @@ td {
   display: flex;
   gap: 16px;
   color: var(--text-4);
-  font-size: 11.5px;
+  font-size: 0.71875rem;
 }
 .legend .mark {
   margin-right: 6px;
@@ -295,7 +303,7 @@ td {
   gap: 24px;
   border-top: 1px solid var(--border);
   color: var(--text-4);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .method {
   max-width: 520px;
@@ -303,9 +311,9 @@ td {
 .mark-argos {
   flex: none;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .sheet {
     padding: 28px 20px;
   }

@@ -34,6 +34,17 @@ const tab = computed<Tab>(() =>
   ['components', 'http', 'perf', 'history'].includes(route.query.tab as string) ? (route.query.tab as Tab) : 'todo',
 );
 const setTab = (t: Tab) => navigateTo({ query: t === 'todo' ? {} : { tab: t } }, { replace: true });
+const tablist = ref<HTMLElement>();
+onMounted(() => revealSelectedTab(tablist.value));
+watch(tab, () => nextTick(() => revealSelectedTab(tablist.value)));
+/** Attributs d'un onglet : seul l'onglet choisi entre dans l'ordre de tabulation, les flèches mènent aux autres. */
+const tabAttrs = (t: Tab) => ({
+  id: `tab-${t}`,
+  type: 'button' as const,
+  role: 'tab',
+  'aria-selected': tab.value === t,
+  tabindex: tab.value === t ? 0 : -1,
+});
 
 /** La techno détectée, avec la version de la copie locale quand Argos la connaît (« WordPress 6.8.2 »). */
 const stackTags = computed(() =>
@@ -236,15 +247,16 @@ async function removeSite() {
 
 <template>
   <div v-if="error" class="panel notice">
-    <h2>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h2>
+    <h1>{{ error.statusCode === 404 ? 'Ce site n’existe pas' : 'Erreur de chargement' }}</h1>
     <NuxtLink to="/" class="link">Retour au parc</NuxtLink>
   </div>
 
   <div v-else-if="data" class="site">
     <nav class="crumbs" aria-label="Fil d’Ariane">
-      <NuxtLink to="/">Parc</NuxtLink>
-      <span aria-hidden="true">›</span>
-      <NuxtLink :to="{ path: '/', query: { client: data.client.id } }">{{ data.client.name }}</NuxtLink>
+      <ol>
+        <li><NuxtLink to="/">Parc</NuxtLink></li>
+        <li><NuxtLink :to="{ path: '/', query: { client: data.client.id } }">{{ data.client.name }}</NuxtLink></li>
+      </ol>
     </nav>
 
     <header class="site-head">
@@ -419,28 +431,28 @@ async function removeSite() {
       </div>
     </dl>
 
-    <div class="tabs" role="tablist" aria-label="Onglets du site">
-      <button role="tab" :aria-selected="tab === 'todo'" class="pill" @click="setTab('todo')">
+    <div ref="tablist" class="tabs" role="tablist" aria-label="Onglets du site" @keydown="onTablistKeydown">
+      <button v-bind="tabAttrs('todo')" class="pill" @click="setTab('todo')">
         À traiter <span class="pill-count">{{ toHandle }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'components'" class="pill" @click="setTab('components')">
+      <button v-bind="tabAttrs('components')" class="pill" @click="setTab('components')">
         Composants <span class="pill-count">{{ directComponents.length }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'http'" class="pill" @click="setTab('http')">
+      <button v-bind="tabAttrs('http')" class="pill" @click="setTab('http')">
         Sécurité en ligne
         <span v-if="data.http?.grade" class="pill-count" :title="`Note des en-têtes de sécurité : ${data.http.grade}`">
           {{ data.http.grade }}
         </span>
       </button>
-      <button role="tab" :aria-selected="tab === 'perf'" class="pill" @click="setTab('perf')">
+      <button v-bind="tabAttrs('perf')" class="pill" @click="setTab('perf')">
         Performance
-        <Loader2 v-if="perfRunning" :size="13" class="spin" aria-label="Analyse en cours" />
+        <Loader2 v-if="perfRunning" :size="13" class="spin" role="img" aria-label="Analyse en cours" />
         <span v-else-if="data.pagespeed?.result" class="pill-count">{{ data.pagespeed.result.scores.performance }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'history'" class="pill" @click="setTab('history')">Historique</button>
+      <button v-bind="tabAttrs('history')" class="pill" @click="setTab('history')">Historique</button>
     </div>
 
-    <section v-if="tab === 'todo'" role="tabpanel" class="tab-panel">
+    <section v-if="tab === 'todo'" role="tabpanel" aria-labelledby="tab-todo" tabindex="0" class="tab-panel">
       <label v-if="devCount" class="check small muted">
         <input v-model="showDev" type="checkbox" />
         Inclure les dépendances de dev ({{ devCount }})
@@ -479,15 +491,17 @@ async function removeSite() {
       </div>
     </section>
 
-    <section v-else-if="tab === 'components'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'components'" role="tabpanel" aria-labelledby="tab-components" class="tab-panel">
       <div class="toolbar">
         <div class="segmented" role="radiogroup" aria-label="Portée">
-          <button role="radio" :aria-checked="compScope === 'direct'" @click="compScope = 'direct'">
-            Directes · {{ directComponents.length }}
-          </button>
-          <button role="radio" :aria-checked="compScope === 'all'" @click="compScope = 'all'">
-            Toutes · {{ data.components.length }}
-          </button>
+          <label>
+            <input v-model="compScope" type="radio" name="comp-scope" value="direct" />
+            <span>Directes · {{ directComponents.length }}</span>
+          </label>
+          <label>
+            <input v-model="compScope" type="radio" name="comp-scope" value="all" />
+            <span>Toutes · {{ data.components.length }}</span>
+          </label>
         </div>
         <label class="searchbar">
           <Search :size="16" aria-hidden="true" />
@@ -511,16 +525,17 @@ async function removeSite() {
           Non suivis · {{ untrackedCount }}
         </button>
       </div>
-      <div class="panel table-wrap">
+      <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="components-caption">
         <table class="table components">
+          <caption id="components-caption" class="sr-only">Composants du site</caption>
           <thead>
             <tr>
-              <th>Composant</th>
-              <th>Type</th>
-              <th>Installée</th>
-              <th>Dernière</th>
-              <th>Retard</th>
-              <th>État</th>
+              <th scope="col">Composant</th>
+              <th scope="col">Type</th>
+              <th scope="col">Installée</th>
+              <th scope="col">Dernière</th>
+              <th scope="col">Retard</th>
+              <th scope="col">État</th>
             </tr>
           </thead>
           <tbody>
@@ -553,10 +568,10 @@ async function removeSite() {
       </p>
     </section>
 
-    <section v-else-if="tab === 'perf'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'perf'" role="tabpanel" aria-labelledby="tab-perf" class="tab-panel">
       <PageSpeedPanel :site-id="data.site.id" :url="data.site.url" :view="data.pagespeed" @changed="refresh" />
     </section>
-    <section v-else-if="tab === 'http'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'http'" role="tabpanel" aria-labelledby="tab-http" class="tab-panel">
       <HttpSecurity
         :site-id="data.site.id"
         :url="data.site.url"
@@ -567,17 +582,18 @@ async function removeSite() {
       />
     </section>
 
-    <section v-else role="tabpanel" class="tab-panel">
-      <div class="panel table-wrap">
+    <section v-else role="tabpanel" aria-labelledby="tab-history" class="tab-panel">
+      <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="history-caption">
         <table class="table history">
+          <caption id="history-caption" class="sr-only">Historique des scans</caption>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Résultat</th>
-              <th class="num">Nouveaux</th>
-              <th class="num">Corrigés</th>
-              <th>HTTP</th>
-              <th>Détail</th>
+              <th scope="col">Date</th>
+              <th scope="col">Résultat</th>
+              <th scope="col" class="num">Nouveaux</th>
+              <th scope="col" class="num">Corrigés</th>
+              <th scope="col">HTTP</th>
+              <th scope="col">Détail</th>
             </tr>
           </thead>
           <tbody>
@@ -665,9 +681,9 @@ async function removeSite() {
   gap: 10px;
 }
 .stack {
-  height: 24px;
+  min-block-size: 1.5rem;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 400;
 }
 .indicators {
@@ -676,7 +692,7 @@ async function removeSite() {
   align-items: center;
   gap: 6px 18px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .perf-running {
   display: inline-flex;
@@ -746,21 +762,21 @@ async function removeSite() {
   min-width: 0;
 }
 .alert-body h2 {
-  font-size: 14px;
+  font-size: 0.875rem;
   letter-spacing: 0;
 }
 .alert-body p {
   max-width: 90ch;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .alert-body p:not(.small) {
   color: var(--text-2);
 }
 .alert-body p.small {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .alert-body .mono {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .scan-error {
   overflow-wrap: anywhere;
@@ -780,10 +796,10 @@ async function removeSite() {
 }
 .facts {
   grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10.625rem, 100%), 1fr));
 }
 .facts dd {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .cut {
   overflow: hidden;
@@ -801,9 +817,9 @@ async function removeSite() {
 }
 .php-control {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  white-space: nowrap;
+  gap: 0 8px;
 }
 .php-form {
   display: flex;
@@ -811,12 +827,7 @@ async function removeSite() {
 }
 .php-form .input {
   width: 90px;
-  height: 32px;
-}
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  min-block-size: 2rem;
 }
 .tab-panel {
   display: flex;

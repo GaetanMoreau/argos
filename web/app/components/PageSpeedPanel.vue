@@ -25,7 +25,9 @@ async function analyze() {
 
 const keyInput = ref('');
 const savingKey = ref(false);
-async function saveKey() {
+async function saveKey(event: Event) {
+  const form = event.currentTarget as HTMLFormElement;
+  if (!checkForm(form, [[form.querySelector('input'), blankMessage(keyInput.value, 'Collez la clé API PageSpeed.')]])) return;
   savingKey.value = true;
   failure.value = null;
   try {
@@ -91,9 +93,17 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
           Obtenir une clé <ExternalLink :size="11" aria-hidden="true" />
         </a>
       </p>
-      <form class="key-form" @submit.prevent="saveKey">
-        <input v-model="keyInput" class="input mono" placeholder="AIza…" aria-label="Clé API PageSpeed" autocomplete="off" required />
-        <button class="btn btn-primary" type="submit" :disabled="savingKey || !keyInput.trim()">
+      <form class="key-form" novalidate @submit.prevent="saveKey" @input="clearFieldError">
+        <input
+          v-model="keyInput"
+          class="input mono"
+          placeholder="AIza…"
+          aria-label="Clé API PageSpeed"
+          autocomplete="off"
+          spellcheck="false" autocapitalize="none" autocorrect="off"
+          required
+        />
+        <button class="btn btn-primary" type="submit" :disabled="savingKey">
           {{ savingKey ? 'Enregistrement…' : 'Enregistrer et analyser' }}
         </button>
       </form>
@@ -263,11 +273,11 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   color: var(--accent);
 }
 .running-head .subtle {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .running-scores {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
   gap: 10px;
 }
 .running-scores .skeleton {
@@ -296,14 +306,14 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   border-bottom: 1px solid var(--border-soft);
 }
 .summary-head h2 {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .relaunch {
   margin-left: auto;
 }
 .scores {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(9.375rem, 100%), 1fr));
   margin: 0;
 }
 .scores > div {
@@ -319,13 +329,13 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
 .scores dd {
   order: -1;
   margin: 0;
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .scores dt {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .metrics {
   display: flex;
@@ -333,7 +343,7 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   gap: 8px 28px;
   padding: 14px 22px;
   border-top: 1px solid var(--border-soft);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .metrics .value {
   margin-left: 4px;
@@ -344,7 +354,7 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
 }
 .issues h2 {
   padding: 16px 22px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .issue {
   display: flex;
@@ -366,12 +376,12 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   min-width: 0;
 }
 .body h3 {
-  font-size: 14.5px;
+  font-size: 0.90625rem;
   font-weight: 600;
 }
 .description {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .body a,
 .external {
@@ -380,7 +390,7 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   gap: 3px;
 }
 .saving {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -408,13 +418,13 @@ const RATING_TONES: Record<string, string> = { good: 'ok-text', average: 'warnin
   border-left: 1px solid var(--border);
 }
 .elements code {
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 .el-label {
   font-weight: 500;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .scores > div:nth-child(odd) {
     border-left: 0;
   }

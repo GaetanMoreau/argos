@@ -37,6 +37,9 @@ const siteFilter = computed(() => {
   return sites.value.flatMap((c) => c.sites).find((s) => s.id === id) ?? null;
 });
 const showDev = computed(() => route.query.dev === '1');
+const tablist = ref<HTMLElement>();
+onMounted(() => revealSelectedTab(tablist.value));
+watch(tab, () => nextTick(() => revealSelectedTab(tablist.value)));
 const setQuery = (key: 'status' | 'severity' | 'site' | 'dev', value?: string) =>
   router.replace({ query: { ...route.query, [key]: value } });
 
@@ -150,13 +153,16 @@ const EMPTY: Record<Tab, string> = {
     </header>
 
     <div class="toolbar">
-      <div class="tabs" role="tablist" aria-label="Statut des failles">
+      <div ref="tablist" class="tabs" role="tablist" aria-label="Statut des failles" @keydown="onTablistKeydown">
         <button
           v-for="t in TABS"
+          :id="`failles-tab-${t.value}`"
           :key="t.value"
+          type="button"
           role="tab"
           class="pill"
           :aria-selected="tab === t.value"
+          :tabindex="tab === t.value ? 0 : -1"
           @click="setQuery('status', t.value === 'open' ? undefined : t.value)"
         >
           {{ t.label }} <span class="pill-count">{{ counts[t.value] }}</span>
@@ -220,89 +226,100 @@ const EMPTY: Record<Tab, string> = {
       Inclure les dépendances de dev
     </label>
 
-    <div v-if="loading === 'pending' && !findings" class="panel loading">
-      <div v-for="i in 5" :key="i" class="skeleton" />
-    </div>
-    <div v-else-if="rows.length" class="panel table-wrap" :class="{ refreshing: loading === 'pending' }">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Priorité</th>
-            <th>Faille</th>
-            <th>Composant</th>
-            <th>Site</th>
-            <th class="num">EPSS</th>
-            <th class="num">{{ tab === 'fixed' ? 'Corrigée' : 'Vue' }}</th>
-            <th><span class="sr-only">Action</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="f in rows" :key="f.id">
-            <tr :class="{ dim: f.status !== 'open', editing: editing === f.id }">
-              <td><span class="tag priority" :class="priorityTag(f).tone">{{ priorityTag(f).label }}</span></td>
-              <td class="finding">
-                <p class="finding-summary">{{ f.summary ?? f.vulnId }}</p>
-                <p class="meta dot-list small subtle">
-                  <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="link mono">
-                    {{ f.vulnId }} <ExternalLink :size="11" aria-hidden="true" />
-                  </a>
-                  <span v-else class="mono">{{ f.vulnId }}</span>
-                  <span v-if="f.isKev">CISA KEV</span>
-                </p>
-                <p v-if="f.status === 'ignored' && f.note" class="note small">« {{ f.note }} »</p>
-              </td>
-              <td>
-                <span class="comp-name">{{ f.component }}</span>
-                <span v-if="f.isDev" class="tag dev">dev</span>
-                <div class="mono subtle">
-                  {{ f.version }}<template v-if="f.fixedIn"> → {{ f.fixedIn }}</template>
-                </div>
-              </td>
-              <td>
-                <NuxtLink :to="`/sites/${f.siteId}`" class="site">{{ f.siteName }}</NuxtLink>
-                <div class="small subtle">{{ f.clientName }}</div>
-              </td>
-              <td class="num">
-                <span
-                  v-if="f.epss != null"
-                  :class="{ 'epss-high': isNotableEpss(f.epss) }"
-                  :title="epssTitle(f.epss, f.epssPercentile)"
-                >
-                  {{ formatEpss(f.epss) }}
-                </span>
-                <span v-else class="subtle">—</span>
-              </td>
-              <td class="num muted nowrap">{{ fromNow(tab === 'fixed' ? f.lastSeenAt : f.firstSeenAt) }}</td>
-              <td class="action">
-                <button
-                  v-if="f.status === 'open' && editing !== f.id"
-                  class="btn btn-ghost btn-sm"
-                  @click="editing = f.id"
-                >
-                  Ignorer
-                </button>
-                <button
-                  v-else-if="f.status === 'ignored'"
-                  class="btn btn-sm"
-                  :disabled="reactivating"
-                  @click="reactivate(f.id)"
-                >
-                  Réactiver
-                </button>
-              </td>
+    <!-- Le panneau de l'onglet : la liste du statut choisi (recherche et filtres valent pour tous les onglets). -->
+    <div role="tabpanel" :aria-labelledby="`failles-tab-${tab}`">
+      <div v-if="loading === 'pending' && !findings" class="panel loading">
+        <div v-for="i in 5" :key="i" class="skeleton" />
+      </div>
+      <div
+        v-else-if="rows.length"
+        class="panel table-wrap"
+        :class="{ refreshing: loading === 'pending' }"
+        tabindex="0"
+        role="region"
+        aria-labelledby="findings-caption"
+      >
+        <table class="table">
+          <caption id="findings-caption" class="sr-only">Failles : {{ TABS.find((t) => t.value === tab)?.label }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Priorité</th>
+              <th scope="col">Faille</th>
+              <th scope="col">Composant</th>
+              <th scope="col">Site</th>
+              <th scope="col" class="num">EPSS</th>
+              <th scope="col" class="num">{{ tab === 'fixed' ? 'Corrigée' : 'Vue' }}</th>
+              <th scope="col"><span class="sr-only">Action</span></th>
             </tr>
-            <tr v-if="editing === f.id" class="form-row">
-              <td colspan="7">
-                <IgnoreForm :finding-id="f.id" @saved="ignored" @cancel="editing = null" />
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
-    <div v-else class="panel notice">
-      <h2>Rien ici</h2>
-      <p class="muted">{{ floor || siteFilter || search.trim() ? 'Aucune faille ne correspond à ces filtres.' : EMPTY[tab] }}</p>
+          </thead>
+          <tbody>
+            <template v-for="f in rows" :key="f.id">
+              <tr :class="{ dim: f.status !== 'open', editing: editing === f.id }">
+                <td><span class="tag priority" :class="priorityTag(f).tone">{{ priorityTag(f).label }}</span></td>
+                <td class="finding">
+                  <p class="finding-summary">{{ f.summary ?? f.vulnId }}</p>
+                  <p class="meta dot-list small subtle">
+                    <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="link mono">
+                      {{ f.vulnId }} <ExternalLink :size="11" aria-hidden="true" />
+                    </a>
+                    <span v-else class="mono">{{ f.vulnId }}</span>
+                    <span v-if="f.isKev">CISA KEV</span>
+                  </p>
+                  <p v-if="f.status === 'ignored' && f.note" class="note small">« {{ f.note }} »</p>
+                </td>
+                <td>
+                  <span class="comp-name">{{ f.component }}</span>
+                  <span v-if="f.isDev" class="tag dev">dev</span>
+                  <div class="mono subtle">
+                    {{ f.version }}<template v-if="f.fixedIn"> → {{ f.fixedIn }}</template>
+                  </div>
+                </td>
+                <td>
+                  <NuxtLink :to="`/sites/${f.siteId}`" class="site">{{ f.siteName }}</NuxtLink>
+                  <div class="small subtle">{{ f.clientName }}</div>
+                </td>
+                <td class="num">
+                  <span
+                    v-if="f.epss != null"
+                    :class="{ 'epss-high': isNotableEpss(f.epss) }"
+                    :title="epssTitle(f.epss, f.epssPercentile)"
+                  >
+                    {{ formatEpss(f.epss) }}
+                  </span>
+                  <span v-else class="subtle">—</span>
+                </td>
+                <td class="num muted nowrap">{{ fromNow(tab === 'fixed' ? f.lastSeenAt : f.firstSeenAt) }}</td>
+                <td class="action">
+                  <button
+                    v-if="f.status === 'open' && editing !== f.id"
+                    class="btn btn-ghost btn-sm"
+                    @click="editing = f.id"
+                  >
+                    Ignorer
+                  </button>
+                  <button
+                    v-else-if="f.status === 'ignored'"
+                    class="btn btn-sm"
+                    :disabled="reactivating"
+                    @click="reactivate(f.id)"
+                  >
+                    Réactiver
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="editing === f.id" class="form-row">
+                <td colspan="7">
+                  <IgnoreForm :finding-id="f.id" @saved="ignored" @cancel="editing = null" />
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="panel notice">
+        <h2>Rien ici</h2>
+        <p class="muted">{{ floor || siteFilter || search.trim() ? 'Aucune faille ne correspond à ces filtres.' : EMPTY[tab] }}</p>
+      </div>
     </div>
   </div>
 </template>
@@ -315,18 +332,13 @@ const EMPTY: Record<Tab, string> = {
 }
 .summary {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .searchbar {
   flex: 1 1 300px;
@@ -348,7 +360,7 @@ const EMPTY: Record<Tab, string> = {
 }
 .menu-title {
   color: var(--text-4);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .menu-options {
   display: flex;
@@ -357,9 +369,9 @@ const EMPTY: Record<Tab, string> = {
   margin-bottom: 6px;
 }
 .menu-options .pill {
-  height: 32px;
+  min-block-size: 2rem;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .check {
   align-self: flex-start;

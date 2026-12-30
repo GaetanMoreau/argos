@@ -70,7 +70,7 @@ const STATES = { ok: 'Correct', warning: 'À revoir', critical: 'Problème', neu
   margin-left: auto;
   overflow: hidden;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -78,6 +78,6 @@ const STATES = { ok: 'Correct', warning: 'À revoir', critical: 'Problème', neu
 .sub {
   margin-top: 2px;
   color: var(--text-4);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 </style>

@@ -33,6 +33,7 @@ watch(
 
 <template>
   <div class="shell">
+    <a href="#contenu" class="skip-link no-print">Aller au contenu</a>
     <aside class="sidebar no-print" @keydown.esc="menuOpen = false">
       <div class="sidebar-head">
         <NuxtLink to="/" class="brand" aria-label="Argos, accueil"><BrandMark /></NuxtLink>
@@ -49,7 +50,7 @@ watch(
       </div>
 
       <div id="menu" class="menu" :class="{ open: menuOpen }">
-        <nav class="nav" aria-label="Navigation principale">
+        <nav class="nav" aria-label="Principale">
           <NuxtLink to="/" class="nav-link" :class="{ active: inParc }" :aria-current="inParc ? 'page' : undefined">
             <LayoutGrid :size="16" aria-hidden="true" />
             Parc
@@ -90,8 +91,8 @@ watch(
       </div>
     </aside>
 
-    <main class="page">
-      <section v-if="demo" class="panel demo-banner no-print" aria-label="Mode démonstration">
+    <main id="contenu" class="page" tabindex="-1">
+      <div v-if="demo" class="panel demo-banner no-print">
         <p class="demo-strip">
           <span class="tag demo-pill">Démo</span>
           Données fictives, en lecture seule. Les scans et les modifications sont désactivés.
@@ -100,11 +101,14 @@ watch(
           Pour suivre vos propres sites, relancez <span class="mono">argos serve</span> sans l’option
           <span class="mono">--demo</span>.
         </p>
-      </section>
+      </div>
       <NuxtPage />
     </main>
 
-    <div v-if="message" class="toast no-print" role="status">
+    <!-- Région live présente dès le chargement : une région créée en même temps que son texte n'est souvent pas lue.
+         La notification visible, elle, n'apparaît qu'avec un message. -->
+    <div class="sr-only" role="status">{{ message?.text }}</div>
+    <div v-if="message" class="toast no-print">
       <span class="toast-dot" :class="`toast-dot-${message.tone}`" aria-hidden="true" />
       <span>{{ message.text }}</span>
       <NuxtLink v-if="message.to && message.to !== route.fullPath" :to="message.to" class="toast-link" @click="message = null">
@@ -120,7 +124,8 @@ watch(
 <style scoped>
 .shell {
   display: flex;
-  min-height: 100vh;
+  /* dvh : la hauteur visible, barre d'adresse mobile comprise ou non. */
+  min-height: 100dvh;
 }
 .sidebar {
   position: sticky;
@@ -130,7 +135,7 @@ watch(
   flex-direction: column;
   gap: 26px;
   width: 240px;
-  height: 100vh;
+  height: 100dvh;
   padding: 22px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--border-soft);
@@ -144,7 +149,7 @@ watch(
 }
 .brand {
   display: flex;
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 .menu-toggle {
   display: none;
@@ -180,7 +185,7 @@ watch(
 .client-link {
   padding: 7px 12px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   line-height: 1.3;
 }
 .nav-link:hover,
@@ -193,10 +198,19 @@ watch(
   color: var(--text);
   font-weight: 600;
 }
+/* Couleurs forcées : le fond de la page courante disparaîtrait, elle prend la paire de sélection du système. */
+@media (forced-colors: active) {
+  .nav-link.active,
+  .client-link.active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
 .clients-title {
   padding: 0 12px 8px;
   color: var(--text-4);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 .last-scan {
@@ -205,7 +219,7 @@ watch(
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .last-scan-at {
   color: var(--text);
@@ -218,7 +232,7 @@ watch(
 .demo-banner {
   overflow: hidden;
   margin-bottom: 22px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .demo-strip {
   display: flex;
@@ -256,6 +270,12 @@ watch(
   color: var(--sheet);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 18%, transparent);
 }
+/* Couleurs forcées : sans fond encre ni ombre, la notification se confondrait avec la page. */
+@media (forced-colors: active) {
+  .toast {
+    outline: 1px solid CanvasText;
+  }
+}
 /* Sur le fond encre, les couleurs d'état et de lien sont éclaircies pour rester lisibles. */
 .toast-dot {
   flex: none;
@@ -288,7 +308,7 @@ watch(
 }
 
 /* Mobile : la barre latérale devient une barre du haut compacte, le reste passe dans le menu. */
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .shell {
     flex-direction: column;
   }
@@ -313,7 +333,7 @@ watch(
     left: 0;
     right: 0;
     display: flex;
-    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
     padding: 16px 14px 20px;
     overflow-y: auto;
     border-bottom: 1px solid var(--border-soft);
