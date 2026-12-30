@@ -273,16 +273,16 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
 }
 .check {
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .logo-pick {
-  height: 42px;
+  min-block-size: 2.625rem;
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-3);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   cursor: pointer;
 }
 .logo-pick:hover {
@@ -294,7 +294,7 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 42px;
+  min-block-size: 2.625rem;
   padding: 0 4px 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -335,7 +335,7 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
 }
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
   gap: 22px;
 }
 .key {
@@ -345,7 +345,7 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
   padding: 14px 16px;
   border-radius: var(--radius-sm);
   background: var(--bg);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .key-title {
   font-weight: 600;
@@ -364,10 +364,10 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
 }
 .data-text {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .data-text .mono {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .footer {
   display: flex;
@@ -378,7 +378,7 @@ async function sendKey(method: 'POST' | 'DELETE', event?: Event) {
 .footer p {
   margin-right: auto;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .block {
     padding: 20px;
   }

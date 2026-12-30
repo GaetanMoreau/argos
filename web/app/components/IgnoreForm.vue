@@ -59,7 +59,6 @@ async function save(event: Event) {
   font-weight: 600;
 }
 textarea {
-  height: auto;
   padding: 10px 14px;
   line-height: 1.5;
   resize: vertical;

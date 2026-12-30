@@ -149,7 +149,7 @@ watch(
 }
 .brand {
   display: flex;
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 .menu-toggle {
   display: none;
@@ -185,7 +185,7 @@ watch(
 .client-link {
   padding: 7px 12px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   line-height: 1.3;
 }
 .nav-link:hover,
@@ -210,7 +210,7 @@ watch(
 .clients-title {
   padding: 0 12px 8px;
   color: var(--text-4);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 .last-scan {
@@ -219,7 +219,7 @@ watch(
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .last-scan-at {
   color: var(--text);
@@ -232,7 +232,7 @@ watch(
 .demo-banner {
   overflow: hidden;
   margin-bottom: 22px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .demo-strip {
   display: flex;
@@ -308,7 +308,7 @@ watch(
 }
 
 /* Mobile : la barre latérale devient une barre du haut compacte, le reste passe dans le menu. */
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .shell {
     flex-direction: column;
   }

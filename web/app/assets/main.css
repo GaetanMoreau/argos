@@ -59,7 +59,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 14px/1.5 var(--font);
+  font: 400 0.875rem/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -76,16 +76,16 @@ h3 {
   text-wrap: balance;
 }
 h1 {
-  font-size: 30px;
+  font-size: 1.875rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   letter-spacing: -0.01em;
 }
 h3 {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 p {
   margin: 0;
@@ -118,7 +118,7 @@ button.link {
 code,
 .mono {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 
 :focus-visible {
@@ -153,7 +153,7 @@ code,
   color: var(--text-4);
 }
 .small {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 
 .panel {
@@ -163,7 +163,7 @@ code,
 }
 /* Titre d'un panneau latéral (« Dans ce dossier », « Depuis le dernier scan »). */
 .panel-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -172,15 +172,15 @@ code,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 16px;
+  min-block-size: 2.5rem;
+  padding: 0.25rem 16px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
-  font: 400 14px/1 var(--font);
+  font: 400 0.875rem/1.2 var(--font);
+  text-align: center;
   cursor: pointer;
-  white-space: nowrap;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .btn:hover {
@@ -220,20 +220,20 @@ code,
   color: var(--text);
 }
 .btn-sm {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
+  min-block-size: 2rem;
+  padding: 0.25rem 12px;
+  font-size: 0.8125rem;
 }
 
 .input,
 .select {
-  height: 42px;
+  min-block-size: 2.625rem;
   padding: 0 14px;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: var(--sheet);
   color: var(--text);
-  font: 400 14px/1 var(--font);
+  font: 400 0.875rem/1 var(--font);
 }
 /* Chevron dans la couleur de --text-4 : une image ne lit pas les variables CSS. */
 .select {
@@ -247,7 +247,7 @@ code,
 /* Chemin, version, identifiant saisis : en IBM Plex Mono, que la police de .input écraserait sinon. */
 .input.mono {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .input::placeholder {
   color: var(--text-4);
@@ -271,7 +271,7 @@ code,
   padding: 0;
   list-style: none;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .crumbs li + li::before {
   content: '›';
@@ -302,7 +302,7 @@ code,
 }
 .field label,
 .field-label {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 600;
 }
 .field .input,
@@ -336,7 +336,7 @@ code,
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 40px;
+  min-block-size: 2.5rem;
   padding: 0 14px;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-pill);
@@ -365,13 +365,13 @@ code,
   flex: none;
   align-items: center;
   gap: 2px;
-  height: 24px;
+  min-block-size: 1.5rem;
   padding: 0 2px 0 8px;
   border-radius: var(--radius-xs);
   background: var(--border-soft);
   color: var(--text);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   white-space: nowrap;
 }
 .chip-key {
@@ -397,7 +397,7 @@ code,
 .table th {
   padding: 14px 16px;
   text-align: left;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--text-4);
   border-bottom: 1px solid var(--border-soft);
@@ -429,12 +429,12 @@ code,
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  min-block-size: 1.375rem;
   padding: 0 9px;
   border-radius: var(--radius-pill);
   background: var(--border-soft);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -489,7 +489,10 @@ code,
   }
 }
 
+/* position: relative garde dans le cadre qui défile les libellés .sr-only (en position absolue) des en-têtes :
+   sans cela, ils prennent la page pour repère et l'élargissent dès que le tableau déborde. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -511,13 +514,13 @@ code,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
+  min-block-size: 2.375rem;
   padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text-2);
-  font: 400 14px/1 var(--font);
+  font: 400 0.875rem/1 var(--font);
   white-space: nowrap;
   cursor: pointer;
   transition: border-color 150ms ease, color 150ms ease;
@@ -542,7 +545,7 @@ code,
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   background: var(--border-soft);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -576,11 +579,11 @@ code,
 .segmented span {
   display: inline-flex;
   align-items: center;
-  height: 30px;
+  min-block-size: 1.875rem;
   padding: 0 14px;
   border-radius: var(--radius-pill);
   color: var(--text-3);
-  font: 400 13px/1 var(--font);
+  font: 400 0.8125rem/1 var(--font);
   transition: background-color 150ms ease, color 150ms ease;
 }
 .segmented label:hover span {
@@ -618,7 +621,7 @@ code,
 }
 .facts dt {
   color: var(--text-4);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 .facts dd {
@@ -633,7 +636,7 @@ code,
 }
 /* Encart qui tient lieu de page (erreur, introuvable) : son titre est le h1, à la taille d'un h2. */
 .notice h1 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: inherit;
   letter-spacing: -0.01em;
 }
@@ -749,7 +752,7 @@ main[tabindex='-1']:focus {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .facts {
     grid-auto-flow: row;
     grid-template-columns: 1fr 1fr;

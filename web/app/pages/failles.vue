@@ -332,7 +332,7 @@ const EMPTY: Record<Tab, string> = {
 }
 .summary {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .toolbar {
   display: flex;
@@ -360,7 +360,7 @@ const EMPTY: Record<Tab, string> = {
 }
 .menu-title {
   color: var(--text-4);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .menu-options {
   display: flex;
@@ -369,9 +369,9 @@ const EMPTY: Record<Tab, string> = {
   margin-bottom: 6px;
 }
 .menu-options .pill {
-  height: 32px;
+  min-block-size: 2rem;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .check {
   align-self: flex-start;

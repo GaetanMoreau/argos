@@ -22,6 +22,9 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'fr' },
       title: 'Argos',
+      // Les tailles de texte sont en rem : la page peut suivre la taille de texte choisie dans le système
+      // (navigateurs qui connaissent cette balise ; les autres l'ignorent).
+      meta: [{ name: 'text-scale', content: 'scale' }],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=3' }],
     },
   },

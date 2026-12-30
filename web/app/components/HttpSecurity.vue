@@ -412,11 +412,11 @@ const mtaSts = computed(() => {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 84px;
-  height: 84px;
+  min-inline-size: 84px;
+  min-block-size: 84px;
   border-radius: var(--radius);
   background: color-mix(in srgb, currentColor 10%, transparent);
-  font-size: 44px;
+  font-size: 2.75rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -437,11 +437,11 @@ const mtaSts = computed(() => {
   gap: 6px;
 }
 .grade-text h2 {
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 .grade-text p {
   color: var(--text-3);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .grade-text a {
   display: inline-flex;
@@ -450,7 +450,7 @@ const mtaSts = computed(() => {
 }
 .checked-at {
   color: var(--text-4);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .blocks {
   columns: 2 380px;
@@ -465,12 +465,12 @@ const mtaSts = computed(() => {
 }
 .block h2 {
   margin-bottom: 8px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .block-help {
   margin: -4px 0 8px;
   color: var(--text-4);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .checked summary {
   width: fit-content;
@@ -494,9 +494,9 @@ const mtaSts = computed(() => {
 }
 .dkim-form .input {
   width: 140px;
-  height: 32px;
+  min-block-size: 2rem;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .url-form {
     flex-direction: column;
   }

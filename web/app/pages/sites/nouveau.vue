@@ -383,7 +383,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .hint-ok {
   color: var(--ok);
@@ -432,7 +432,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
 }
 .advanced summary {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   cursor: pointer;
 }
 .advanced[open] summary {
@@ -448,7 +448,7 @@ onMounted(() => document.getElementById('site-path')?.focus());
 }
 .footer .check {
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .actions {
   display: flex;
@@ -467,14 +467,14 @@ onMounted(() => document.getElementById('site-path')?.focus());
   grid-template-columns: auto 1fr;
   gap: 10px 16px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .folder-facts dt {
   color: var(--text-4);
 }
 .folder-facts dd {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .folder-note {
@@ -482,9 +482,9 @@ onMounted(() => document.getElementById('site-path')?.focus());
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .form {
     padding: 20px;
   }

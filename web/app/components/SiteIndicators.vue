@@ -40,8 +40,13 @@ const items = computed(() => [
 <style scoped>
 .indicator {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  white-space: nowrap;
+}
+/* Pastille centrée sur la première ligne, aussi quand le libellé passe à la ligne (texte agrandi, écran
+   étroit). La valeur en em sert de repli aux navigateurs sans l'unité lh. */
+.indicator > :first-child {
+  margin-block-start: 0.3em;
+  margin-block-start: calc((1lh - 9px) / 2);
 }
 </style>

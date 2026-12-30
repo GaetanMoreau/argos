@@ -412,14 +412,14 @@ const extras = (s: SiteRow) =>
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   line-height: 1.4;
 }
 .change-at {
-  font-size: 11.5px;
+  font-size: 0.71875rem;
 }
 .change-site {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .change-site:hover {
   color: var(--text);
@@ -439,7 +439,7 @@ const extras = (s: SiteRow) =>
 }
 .date {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .of {
   color: var(--text-3);
@@ -492,7 +492,7 @@ const extras = (s: SiteRow) =>
   align-items: center;
   gap: 6px 16px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .legend-item {
   display: inline-flex;
@@ -525,7 +525,7 @@ const extras = (s: SiteRow) =>
 }
 .sites {
   min-width: 720px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .sites th,
 .sites td {
@@ -550,10 +550,10 @@ const extras = (s: SiteRow) =>
 }
 .site-meta {
   color: var(--text-4);
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .todo {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .todo > span {
   display: block;
@@ -588,13 +588,13 @@ const extras = (s: SiteRow) =>
   gap: 10px;
 }
 .empty-text h1 {
-  font-size: 24px;
+  font-size: 1.5rem;
   letter-spacing: -0.02em;
 }
 .empty-text > p:first-of-type {
   max-width: 620px;
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .empty-actions {
   margin: 8px 0 4px;
@@ -640,7 +640,7 @@ const extras = (s: SiteRow) =>
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .scan-steps li {
   display: flex;
@@ -666,7 +666,7 @@ const extras = (s: SiteRow) =>
 .step-waiting {
   color: var(--text-4);
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .empty {
     gap: 24px;
     padding: 28px 20px;

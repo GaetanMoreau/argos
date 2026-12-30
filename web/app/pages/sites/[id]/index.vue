@@ -681,9 +681,9 @@ async function removeSite() {
   gap: 10px;
 }
 .stack {
-  height: 24px;
+  min-block-size: 1.5rem;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 400;
 }
 .indicators {
@@ -692,7 +692,7 @@ async function removeSite() {
   align-items: center;
   gap: 6px 18px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .perf-running {
   display: inline-flex;
@@ -762,21 +762,21 @@ async function removeSite() {
   min-width: 0;
 }
 .alert-body h2 {
-  font-size: 14px;
+  font-size: 0.875rem;
   letter-spacing: 0;
 }
 .alert-body p {
   max-width: 90ch;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
 }
 .alert-body p:not(.small) {
   color: var(--text-2);
 }
 .alert-body p.small {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .alert-body .mono {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 .scan-error {
   overflow-wrap: anywhere;
@@ -796,10 +796,10 @@ async function removeSite() {
 }
 .facts {
   grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10.625rem, 100%), 1fr));
 }
 .facts dd {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .cut {
   overflow: hidden;
@@ -817,9 +817,9 @@ async function removeSite() {
 }
 .php-control {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  white-space: nowrap;
+  gap: 0 8px;
 }
 .php-form {
   display: flex;
@@ -827,7 +827,7 @@ async function removeSite() {
 }
 .php-form .input {
   width: 90px;
-  height: 32px;
+  min-block-size: 2rem;
 }
 .tab-panel {
   display: flex;

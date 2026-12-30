@@ -247,7 +247,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 600;
 }
 .target .mono {
@@ -278,13 +278,13 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
 }
 .copy {
   flex: none;
-  height: 28px;
+  min-block-size: 1.75rem;
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, currentColor 14%, transparent);
   color: inherit;
-  font: 400 13px/1 var(--font);
+  font: 400 0.8125rem/1 var(--font);
   cursor: pointer;
 }
 .copy:hover {
@@ -292,7 +292,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
 }
 .copy-status {
   margin-left: auto;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .items {
   margin: 0;
@@ -325,7 +325,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   opacity: 0.6;
 }
 .summary {
-  font-size: 14.5px;
+  font-size: 0.90625rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -353,7 +353,7 @@ const { reactivating, reactivate } = useReactivate(() => emit('changed'));
   margin: 0 20px 14px calc(20px + 86px + 16px);
   font-weight: 500;
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .summary.clamped {
     -webkit-line-clamp: 4;
   }
