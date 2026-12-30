@@ -177,16 +177,14 @@ onMounted(() => document.getElementById('site-path')?.focus());
           <legend class="field-label">Client</legend>
           <div class="client-row">
             <div class="segmented" role="radiogroup" aria-label="Type de client">
-              <button
-                type="button"
-                role="radio"
-                :aria-checked="clientMode === 'existing'"
-                :disabled="!clients?.length"
-                @click="clientMode = 'existing'"
-              >
-                Existant
-              </button>
-              <button type="button" role="radio" :aria-checked="clientMode === 'new'" @click="clientMode = 'new'">Nouveau</button>
+              <label>
+                <input v-model="clientMode" type="radio" name="client-mode" value="existing" :disabled="!clients?.length" />
+                <span>Existant</span>
+              </label>
+              <label>
+                <input v-model="clientMode" type="radio" name="client-mode" value="new" />
+                <span>Nouveau</span>
+              </label>
             </div>
             <template v-if="clientMode === 'existing'">
               <label for="site-client" class="sr-only">Client existant</label>

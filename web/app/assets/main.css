@@ -473,6 +473,19 @@ code,
   overflow-x: auto;
 }
 
+/* Rangée d'onglets : toujours sur une ligne, elle défile si elle déborde (une rangée repliée brouille l'ordre
+   des onglets). Le retrait de 4px laisse la place à l'anneau de focus, que le défilement rognerait. */
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+}
+.tabs > .pill {
+  flex: none;
+}
+
 /* Onglets et filtres en pilule ; l'état actif (onglet choisi, filtre enclenché) passe en encre. */
 .pill {
   display: inline-flex;
@@ -525,24 +538,48 @@ code,
   border-radius: var(--radius-pill);
   background: var(--border-soft);
 }
-.segmented button {
+/* De vrais boutons radio : flèches, Tab et groupe viennent du navigateur. Le rond natif est transparent,
+   posé sur toute la pastille qu'il dessine (le libellé), et garde le clic et le focus. */
+.segmented label {
+  position: relative;
+  display: inline-flex;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented span {
+  display: inline-flex;
+  align-items: center;
   height: 30px;
   padding: 0 14px;
-  border: 0;
   border-radius: var(--radius-pill);
-  background: none;
   color: var(--text-3);
   font: 400 13px/1 var(--font);
-  cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.segmented button:hover {
+.segmented label:hover span {
   color: var(--text);
 }
-.segmented button[aria-checked='true'] {
+.segmented input:checked + span {
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
+}
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.segmented input:disabled {
+  cursor: not-allowed;
+}
+.segmented input:disabled + span {
+  color: var(--text-4);
 }
 
 /* Une colonne par case, quel que soit leur nombre (4 ou 5 sur la fiche site). */
@@ -640,7 +677,7 @@ code,
      ils prennent la paire de sélection du système. */
   .pill[aria-selected='true'],
   .pill[aria-pressed='true'],
-  .segmented button[aria-checked='true'] {
+  .segmented input:checked + span {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;

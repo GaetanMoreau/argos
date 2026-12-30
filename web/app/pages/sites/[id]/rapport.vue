@@ -44,9 +44,10 @@ const print = () => window.print();
         <ChevronLeft :size="14" aria-hidden="true" /> {{ site.name }}
       </NuxtLink>
       <div class="segmented" role="radiogroup" aria-label="Période">
-        <button v-for="[value, label] in PERIODS" :key="value" role="radio" :aria-checked="days === value" @click="days = value">
-          {{ label }}
-        </button>
+        <label v-for="[value, label] in PERIODS" :key="value">
+          <input v-model="days" type="radio" name="period" :value="value" />
+          <span>{{ label }}</span>
+        </label>
       </div>
       <button class="btn btn-primary" @click="print">
         <Printer :size="14" aria-hidden="true" />

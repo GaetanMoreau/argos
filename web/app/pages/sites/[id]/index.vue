@@ -34,6 +34,17 @@ const tab = computed<Tab>(() =>
   ['components', 'http', 'perf', 'history'].includes(route.query.tab as string) ? (route.query.tab as Tab) : 'todo',
 );
 const setTab = (t: Tab) => navigateTo({ query: t === 'todo' ? {} : { tab: t } }, { replace: true });
+const tablist = ref<HTMLElement>();
+onMounted(() => revealSelectedTab(tablist.value));
+watch(tab, () => nextTick(() => revealSelectedTab(tablist.value)));
+/** Attributs d'un onglet : seul l'onglet choisi entre dans l'ordre de tabulation, les flèches mènent aux autres. */
+const tabAttrs = (t: Tab) => ({
+  id: `tab-${t}`,
+  type: 'button' as const,
+  role: 'tab',
+  'aria-selected': tab.value === t,
+  tabindex: tab.value === t ? 0 : -1,
+});
 
 /** La techno détectée, avec la version de la copie locale quand Argos la connaît (« WordPress 6.8.2 »). */
 const stackTags = computed(() =>
@@ -419,28 +430,28 @@ async function removeSite() {
       </div>
     </dl>
 
-    <div class="tabs" role="tablist" aria-label="Onglets du site">
-      <button role="tab" :aria-selected="tab === 'todo'" class="pill" @click="setTab('todo')">
+    <div ref="tablist" class="tabs" role="tablist" aria-label="Onglets du site" @keydown="onTablistKeydown">
+      <button v-bind="tabAttrs('todo')" class="pill" @click="setTab('todo')">
         À traiter <span class="pill-count">{{ toHandle }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'components'" class="pill" @click="setTab('components')">
+      <button v-bind="tabAttrs('components')" class="pill" @click="setTab('components')">
         Composants <span class="pill-count">{{ directComponents.length }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'http'" class="pill" @click="setTab('http')">
+      <button v-bind="tabAttrs('http')" class="pill" @click="setTab('http')">
         Sécurité en ligne
         <span v-if="data.http?.grade" class="pill-count" :title="`Note des en-têtes de sécurité : ${data.http.grade}`">
           {{ data.http.grade }}
         </span>
       </button>
-      <button role="tab" :aria-selected="tab === 'perf'" class="pill" @click="setTab('perf')">
+      <button v-bind="tabAttrs('perf')" class="pill" @click="setTab('perf')">
         Performance
         <Loader2 v-if="perfRunning" :size="13" class="spin" aria-label="Analyse en cours" />
         <span v-else-if="data.pagespeed?.result" class="pill-count">{{ data.pagespeed.result.scores.performance }}</span>
       </button>
-      <button role="tab" :aria-selected="tab === 'history'" class="pill" @click="setTab('history')">Historique</button>
+      <button v-bind="tabAttrs('history')" class="pill" @click="setTab('history')">Historique</button>
     </div>
 
-    <section v-if="tab === 'todo'" role="tabpanel" class="tab-panel">
+    <section v-if="tab === 'todo'" role="tabpanel" aria-labelledby="tab-todo" tabindex="0" class="tab-panel">
       <label v-if="devCount" class="check small muted">
         <input v-model="showDev" type="checkbox" />
         Inclure les dépendances de dev ({{ devCount }})
@@ -479,15 +490,17 @@ async function removeSite() {
       </div>
     </section>
 
-    <section v-else-if="tab === 'components'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'components'" role="tabpanel" aria-labelledby="tab-components" class="tab-panel">
       <div class="toolbar">
         <div class="segmented" role="radiogroup" aria-label="Portée">
-          <button role="radio" :aria-checked="compScope === 'direct'" @click="compScope = 'direct'">
-            Directes · {{ directComponents.length }}
-          </button>
-          <button role="radio" :aria-checked="compScope === 'all'" @click="compScope = 'all'">
-            Toutes · {{ data.components.length }}
-          </button>
+          <label>
+            <input v-model="compScope" type="radio" name="comp-scope" value="direct" />
+            <span>Directes · {{ directComponents.length }}</span>
+          </label>
+          <label>
+            <input v-model="compScope" type="radio" name="comp-scope" value="all" />
+            <span>Toutes · {{ data.components.length }}</span>
+          </label>
         </div>
         <label class="searchbar">
           <Search :size="16" aria-hidden="true" />
@@ -553,10 +566,10 @@ async function removeSite() {
       </p>
     </section>
 
-    <section v-else-if="tab === 'perf'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'perf'" role="tabpanel" aria-labelledby="tab-perf" class="tab-panel">
       <PageSpeedPanel :site-id="data.site.id" :url="data.site.url" :view="data.pagespeed" @changed="refresh" />
     </section>
-    <section v-else-if="tab === 'http'" role="tabpanel" class="tab-panel">
+    <section v-else-if="tab === 'http'" role="tabpanel" aria-labelledby="tab-http" class="tab-panel">
       <HttpSecurity
         :site-id="data.site.id"
         :url="data.site.url"
@@ -567,7 +580,7 @@ async function removeSite() {
       />
     </section>
 
-    <section v-else role="tabpanel" class="tab-panel">
+    <section v-else role="tabpanel" aria-labelledby="tab-history" tabindex="0" class="tab-panel">
       <div class="panel table-wrap">
         <table class="table history">
           <thead>
@@ -812,11 +825,6 @@ async function removeSite() {
 .php-form .input {
   width: 90px;
   height: 32px;
-}
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .tab-panel {
   display: flex;
