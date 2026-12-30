@@ -31,6 +31,8 @@ export default defineNuxtConfig({
     '/**': {
       headers: {
         'X-Frame-Options': 'DENY',
+        // Pour les réponses autres que les pages (API, fichiers) ; les pages reçoivent la politique complète
+        // de server/plugins/security-headers.ts, qui remplace celle-ci.
         'Content-Security-Policy': "frame-ancestors 'none'",
         'X-Content-Type-Options': 'nosniff',
         // Les liens vers les fiches CVE ne révèlent pas les adresses locales (noms de sites, identifiants).
